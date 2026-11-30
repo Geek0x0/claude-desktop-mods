@@ -17,9 +17,30 @@ const SKIP_ORIGINS = new Set([
   'projects-relay',
 ])
 
+const REWRITE_REQUEST =
+  "The prose of your last reply was in English, but conversational replies to the user must be in Chinese. Rewrite that same reply in Chinese now. Keep any text meant for other people or systems (drafts, code, commands) in English, inside a fenced code block."
+
+// Prose outside fenced code blocks and blockquote lines has no CJK and is not tiny.
+const needsRewrite = (text: string) => {
+  const prose = text.replace(/```[\s\S]*?(```|$)/g, '').replace(/^[ \t]*>.*$/gm, '').trim()
+  return prose.length > 40 && !/[\u3400-\u9fff\uf900-\ufaff]/.test(prose)
+}
+
 export const register: Register = on => {
+  // Origin of the latest prompt, i.e. of the turn that ends next.
+  let skipTurn = false
+
   on('prompt.submit', async ($, e, next) => {
+    skipTurn = SKIP_ORIGINS.has(e.origin.kind) || (e.origin.kind === 'plugin' && e.origin.name === 'zh-reply')
     if (SKIP_ORIGINS.has(e.origin.kind)) return next(e)
     return next({ ...e, context: [...(e.context ?? []), `${RULE}\n${REMINDER}`] })
+  })
+
+  // Ask for a Chinese rewrite in a follow-up turn, at most once per original turn.
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined && e.reason === 'answer' && !skipTurn && needsRewrite(e.answer)) {
+      $.prompt.submit({ text: REWRITE_REQUEST }).catch(() => {})
+    }
+    return next(e)
   })
 }
