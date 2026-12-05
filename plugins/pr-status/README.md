@@ -1,6 +1,6 @@
 # pr-status
 
-For the **Code tab of Claude Desktop**: a band above the prompt lists the GitHub PRs the session touched, and `/pr-status` opens a pane with the details. Current version: **1.0.0**.
+For the **Code tab of Claude Desktop**: a band above the prompt lists the GitHub PRs the session touched, and `/pr-status` opens a pane with the details. Current version: **1.1.0**.
 
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic or GitHub.
 
