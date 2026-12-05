@@ -66,16 +66,16 @@ test('a URL in a Bash result adds one PR, deduped, and the pane shows it', async
 
   for (const surface of surfaces) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ type: 'Text', text: /acme\/app#7|Fix it/ })).toBeDefined()
-    const row = await ui.find({ type: 'Text', text: /DRAFT/ })
+    expect(await text(ui, /Fix it/)).toBe('Fix it')
+    expect(await ui.find({ type: 'Link', text: /#7/ })).toBeDefined()
+    expect(await text(ui, /Draft/)).toBe('Draft \u00b7 conflicts')
+    expect(await text(ui, /Approved/)).toBe('Approved')
     expect(await text(ui, /successful/)).toBe('1 successful')
-    expect(await text(ui, /skipped/)).toBe('0 skipped')
+    expect(await text(ui, /skipped/)).toBeUndefined()
     expect(await text(ui, /in progress/)).toBe('1 in progress')
     expect(await text(ui, /pending/)).toBe('1 pending')
     expect(await text(ui, /failing/)).toBe('1 failing')
-    expect(row?.text).toContain('CONFLICTING/DIRTY')
-    expect(row?.text).toContain('APPROVED')
-    expect(await ui.find({ type: 'Text', text: /No PRs/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /No pull requests/ })).toBeUndefined()
     await ui.unmount()
   }
 })
@@ -86,7 +86,26 @@ test('malformed gh output shows an error', async ($, on) => {
   await $.tool.call({ tool: 'Bash', command: 'x' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /error:/ }))?.text).toContain('fetch failed')
+  expect((await ui.find({ type: 'Text', text: /Couldn't load this PR/ }))?.text).toContain('fetch failed')
+  await ui.unmount()
+})
+
+test('the empty pane says there are no pull requests yet', async ($, on) => {
+  stub(on, () => '{}', 'nothing here')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await text(ui, /No pull requests yet\./)).toBe('No pull requests yet.')
+  await ui.unmount()
+})
+
+test('the widget placement renders one glance line', async ($, on) => {
+  stub(on, () => JSON.stringify({ state: 'OPEN', statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }), URL)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'x' })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'widget' } })
+  expect(await text(ui, /^PRs:/)).toBe('PRs: 1 open, 1 failing CI')
   await ui.unmount()
 })
 

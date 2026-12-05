@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { BoxProps, ElementConstructor, EngineInterface, Register, TextProps } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import type { Pr } from '../types'
 
@@ -264,46 +264,110 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Link, Button } = $.ui.resolve(e)
+    const tbl = $.ui.resolve(e)
+    const { Box, Text, Link, Button, Progress } = tbl
     const list = await read($, prs)
     const when = await read($, at)
+    const isDone = (q: Pr) => q.state === 'MERGED' || q.state === 'CLOSED'
+    const nOpen = list.filter(q => !isDone(q)).length
+    const nMerged = list.filter(q => q.state === 'MERGED').length
+    const nClosed = list.filter(q => q.state === 'CLOSED').length
+
+    if (e.props.placement === 'widget') {
+      const nFail = list.filter(q => (q.failing ?? 0) > 0).length
+      const glance = list.length
+        ? `PRs: ${nOpen} open${nFail ? `, ${nFail} failing CI` : ''}`
+        : 'No PRs yet'
+
+      return <Text wrap="truncate-end">{glance}</Text>
+    }
+
+    const summary = [`${nOpen} open`, `${nMerged} merged`, `${nClosed} closed`]
+      .filter((_, i) => [nOpen, nMerged, nClosed][i])
+      .join(', ')
+    const sorted = [...list.filter(q => !isDone(q)), ...list.filter(isDone)]
+    const isWide = e.props.bodyColumns >= 60
 
     return (
-      <Box flexDirection="column">
-        <Box>
-          <Button key="refresh" onPress={() => refreshAll($, false)}>
-            Refresh
-          </Button>
-          <Text dimColor>
-            {' '}
-            {when === null ? 'not refreshed yet' : `refreshed ${new Date(when).toISOString().slice(11, 19)}Z`}
-          </Text>
-        </Box>
-        {list.length === 0 && <Text dimColor>No PRs touched yet.</Text>}
-        {list.map(p => (
-          <Box flexDirection="column">
-            <Box>
-              <Link href={p.url} label={`${p.owner}/${p.repo}#${p.number}`} />
-              <Text> {p.title ?? ''}</Text>
-            </Box>
-            {p.error ? (
-              <Text color="red">  error: {p.error}</Text>
-            ) : p.state === undefined ? (
-              <Text dimColor>  loading...</Text>
-            ) : (
-              <Box flexDirection="column">
-                <Text dimColor>
-                  {'  '}
-                  {p.state} | merge {p.mergeable ?? '?'}/{p.mergeState ?? '?'} | review {p.review ?? 'none'}
-                </Text>
-                <Box>
-                  <Text dimColor>{'  CI '}</Text>
-                  {counts(Box, Text, p)}
-                </Box>
-              </Box>
-            )}
+      <Box flexDirection="column" gap="md">
+        <Box justifyContent="space-between" alignItems="center">
+          <Text weight="semibold">{summary}</Text>
+          <Box gap="sm" alignItems="center">
+            <Text color="subtle" size="caption">
+              {when === null ? 'Not refreshed yet' : `Updated ${new Date(when).toISOString().slice(11, 16)} UTC`}
+            </Text>
+            <Button key="refresh" onPress={() => refreshAll($, false)}>
+              Refresh
+            </Button>
           </Box>
-        ))}
+        </Box>
+        {list.length === 0 && (
+          <Box flexDirection="column" gap="xs">
+            <Text color="subtle">No pull requests yet.</Text>
+            <Text color="subtle">GitHub pull request links that appear in this session show up here.</Text>
+          </Box>
+        )}
+        {sorted.map(p => {
+          const st = stateText(p)
+          const review = p.review ? REVIEW_WORD[p.review] : undefined
+
+          return (
+            <Box flexDirection="column" gap="xs">
+              <Box justifyContent="space-between" alignItems="center" gap="sm">
+                <Box gap="sm" alignItems="center" flexGrow={1} flexShrink={1}>
+                  {'Svg' in tbl ? (
+                    <tbl.Svg source={BRANCH_SVG} alt="branch" width={16} height={16} />
+                  ) : (
+                    <Text color="merged">⑂</Text>
+                  )}
+                  <Link href={p.url} label={`#${p.number}`} />
+                  <Box flexGrow={1} flexShrink={1}>
+                    <Text wrap="truncate-end">{p.title ?? ''}</Text>
+                  </Box>
+                </Box>
+                {p.state !== undefined && !p.error && <Text color={st.color}>{st.text}</Text>}
+              </Box>
+              {p.error ? (
+                <Box flexDirection="column">
+                  <Text color="error">{`Couldn't load this PR: ${p.error}`}</Text>
+                  <Text color="subtle">Check that gh is installed and signed in.</Text>
+                </Box>
+              ) : p.state === undefined ? (
+                <Text color="subtle">Loading…</Text>
+              ) : (
+                <Box gap="sm" alignItems="center">
+                  {isWide && <Text color="subtle" size="footnote">{`${p.owner}/${p.repo}`}</Text>}
+                  {isWide && p.head && <Text color="subtle" size="footnote" mono>{p.head}</Text>}
+                  {p.adds !== undefined && <Text color="success" size="footnote" tabular>{`+${p.adds}`}</Text>}
+                  {p.dels !== undefined && <Text color="error" size="footnote" tabular>{`\u2212${p.dels}`}</Text>}
+                  {review && <Text color="subtle" size="footnote">{review}</Text>}
+                </Box>
+              )}
+              {!p.error && p.state !== undefined && (
+                total(p) === 0 ? (
+                  <Text color="subtle" size="footnote">No checks</Text>
+                ) : (
+                  <Box flexDirection="column" gap="xs">
+                    <Progress
+                      label="CI checks"
+                      value={(p.success ?? 0) + (p.skipped ?? 0)}
+                      max={total(p)}
+                      valueText={`${(p.success ?? 0) + (p.skipped ?? 0)} of ${total(p)}`}
+                      color={ciTone(p)}
+                    />
+                    <Box gap="sm" flexWrap="wrap">
+                      {buckets(p)
+                        .filter(b => b.n)
+                        .map(b => (
+                          <Text color={b.color} size="footnote">{`${b.n} ${b.label}`}</Text>
+                        ))}
+                    </Box>
+                  </Box>
+                )
+              )}
+            </Box>
+          )
+        })}
       </Box>
     )
   })
@@ -320,23 +384,14 @@ const buckets = (p: Pr) => [
   { label: 'failing', n: p.failing ?? 0, color: 'error' },
 ]
 
-const counts = (
-  Box: ElementConstructor<BoxProps>,
-  Text: ElementConstructor<TextProps>,
-  p: Pr,
-) =>
-  total(p) === 0 ? (
-    <Text dimColor>no checks</Text>
-  ) : (
-    <Box gap={1}>
-      {buckets(p).flatMap((b, i) => [
-        ...(i > 0 ? [<Text dimColor>/</Text>] : []),
-        <Text color={b.n ? b.color : undefined} dimColor={!b.n}>
-          {b.n} {b.label}
-        </Text>,
-      ])}
-    </Box>
-  )
+const ciTone = (p: Pr) =>
+  (p.failing ?? 0) === 0 ? ('success' as const) : ('error' as const)
+
+const REVIEW_WORD: Record<string, string> = {
+  APPROVED: 'Approved',
+  CHANGES_REQUESTED: 'Changes requested',
+  REVIEW_REQUIRED: 'Review required',
+}
 
 const BRANCH_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#a371f7" stroke-width="1.5"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="5" r="1.8"/><path d="M4.5 5.3v5.4M11.5 6.8c0 3-7 1.5-7 3.9"/></svg>'
