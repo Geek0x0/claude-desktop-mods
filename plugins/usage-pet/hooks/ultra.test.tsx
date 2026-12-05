@@ -96,14 +96,19 @@ test('收起成细条：同样只有三项', ZH, async ($, on) => {
   expect(source.match(/class="mval"/g)).toHaveLength(3)
 })
 
-test('终端：只有上下文和每周两个读数', ZH, async ($, on) => {
+test('终端：状态行只有上下文和每周两个读数', ZH, async ($, on) => {
+  const statuses: (string | undefined)[] = []
+  on('session.surfaces', () => ({ value: ['terminal'] }))
+  on('ui.status', ($, e) => {
+    statuses.push(e.text)
+
+    return { value: undefined }
+  })
   await setup($, on)
   await $.session.measure(measure([WEEK]) as never)
-  const ui = await $.ui.mount(BAND('terminal'))
-  const percents = await ui.findAll({ type: 'Text', text: /%$/ })
-  expect(percents.map(t => t.text)).toEqual(['42%', '50%'])
-  // 空读数显示成「—」，不以 % 结尾：上面那条抓不到，要单独看标签
-  expect(await ui.findAll({ type: 'Text', text: /5 小时/ })).toEqual([])
+  expect(statuses.at(-1)).toMatch(/42%.*50%/)
+  expect(statuses.at(-1)).not.toMatch(/5 小时/)
+  expect(statuses.at(-1)).not.toContain('—')
 })
 
 test('Max / Pro：两个额度都有，还是四项，不写任何记录', ZH, async ($, on) => {

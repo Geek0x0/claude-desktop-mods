@@ -92,6 +92,13 @@ async function setup(
   hangFirstFetch = false,
 ) {
   const network = { fetches: 0 }
+  const statuses: (string | undefined)[] = []
+  on('session.surfaces', () => ({ value: ['terminal'] }))
+  on('ui.status', ($, e) => {
+    statuses.push(e.text)
+
+    return { value: undefined }
+  })
   mock.store(on, {})
   const clock = mock.clock(on, { now: Date.UTC(2026, 9, 15, 12) })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -114,11 +121,11 @@ async function setup(
   await $.session.measure(MEASURE)
   await $.command.run({ command: 'clawd', args: '' } as never)
 
-  return { clock, network }
+  return { clock, network, statuses }
 }
 
 test('session.start 读取大小写不敏感的 Fable 每周额度，后续用量更新仍保留它', { options: { language: 'en' } }, async ($, on) => {
-  const { network, clock } = await setup($, on, [fableResponse(31), fableResponse(31)])
+  const { network, clock, statuses } = await setup($, on, [fableResponse(31), fableResponse(31)])
   await Promise.resolve()
   await $.session.measure(MEASURE)
   expect(network.fetches).toBe(1)
@@ -136,9 +143,7 @@ test('session.start 读取大小写不敏感的 Fable 每周额度，后续用�
   expect(svg).toContain('<title>Fable weekly 31%')
   expect(String(gaugesSvg.props?.alt)).toContain('Fable weekly 31%')
 
-  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await terminal.find({ type: 'Text', text: 'Fable weekly' })).toBeDefined()
-  expect(await terminal.find({ type: 'Text', text: '31%' })).toBeDefined()
+  expect(statuses.at(-1)).toContain('Fable weekly 31%')
 
   const narrow = await $.ui.mount(NARROW_BAND)
   const narrowSvgs = await narrow.findAll({ type: 'Svg' })
@@ -215,7 +220,7 @@ test('Fable 用量 JSON 格式错误时不影响普通信息栏', { options: { l
 })
 
 test('终端重置时间：无法解析的日期显示为空，不出现 NaN:NaN', { options: { language: 'en' } }, async ($, on) => {
-  await setup($, on, [], null)
+  const { statuses } = await setup($, on, [], null)
   await $.session.measure({
     context: { window: 200000, tokens: 84000, percent: 42 },
     rateLimits: [
@@ -224,8 +229,7 @@ test('终端重置时间：无法解析的日期显示为空，不出现 NaN:NaN
     ],
     changed: ['context', 'rateLimits'],
   } as never)
-  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  const labels = (await terminal.findAll({ type: 'Text' })).map(node => String(node.props?.children ?? '')).join(' ')
+  const labels = String(statuses.at(-1))
   expect(labels.includes('NaN:NaN')).toBe(false)
   expect(labels.includes('undefined')).toBe(false)
 })

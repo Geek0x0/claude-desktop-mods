@@ -16,7 +16,7 @@ import {
 } from './band'
 import { canReplaceActivity, iconForTool, isFrustratedPrompt, reactionForToolResult, updateTantrumWindow } from './activity'
 import { CARD_H, CARD_W, type CardData, cardAlt, cardSvg } from './card'
-import { type Lang, type LangChoice, langFromTags, parseAppleLanguages, T, weekday } from './i18n'
+import { type Lang, type LangChoice, langFromTags, parseAppleLanguages, T } from './i18n'
 import { moodAt } from './mood'
 import { mergePetProgress, type Achievement, isHalloween, levelOf, NEW_PET, normalize, onTurn, threshold } from './pet'
 import { addTurn, isStale, LEDGER_PREFIX, mergeLedgers, partialSince, SINCE_KEY, sumWeek, toLedger } from './weekly'
@@ -814,6 +814,7 @@ async function record($: EngineInterface, snap: Omit<Snap, 'fable'> & { fable?: 
   if (changed) {
     $.clock.after(1300, () => void updateIfChanged($, barsAtom, bars => (sameSnap(bars.from, bars.to) ? bars : { from: bars.to, to: bars.to })))
   }
+  await syncStatus($)
 }
 
 async function updateFableOnLatestBars($: EngineInterface, fable: Window | null) {
@@ -834,6 +835,7 @@ async function updateFableOnLatestBars($: EngineInterface, fable: Window | null)
     return { from: bars.to, to }
   })
   if (!changed) return
+  await syncStatus($)
 
   try {
     $.clock.after(1300, () => void updateIfChanged($, barsAtom, bars => (sameSnap(bars.from, bars.to) ? bars : { from: bars.to, to: bars.to })))
@@ -979,26 +981,36 @@ function weekLine(week: Week, lang: Lang, now: number): string | undefined {
   return T[lang].weekTokens(tokensText(total), since ? T[lang].monthDay(since) : undefined)
 }
 
-// 终端读数：进度条颜色、重置时间（24 小时内写剩余多久，否则写周几几点）
-function termBarColor(percent: number): string {
-  return percent >= 95 ? '#E5484D' : percent >= 80 ? '#E8913A' : '#3B7BF0'
+// record() 在 register 作用域之外，语言选项从这里取
+let statusChoice: LangChoice = 'auto'
+
+// 终端读数写进页脚状态行（不再画信息栏）；桌面端另有信息栏，不重复
+async function syncStatus($: EngineInterface) {
+  try {
+    await syncStatusNow($)
+  } catch (error) {
+    debugError($, 'status line update failed', error)
+  }
 }
 
-function termReset(resetsAt: string | undefined, lang: Lang): string {
-  if (!resetsAt) {
-    return ''
+async function syncStatusNow($: EngineInterface) {
+  if (!(await $.session.surfaces()).includes('terminal')) {
+    return
   }
-  const at = Date.parse(resetsAt)
-  if (!Number.isFinite(at)) {
-    return ''
+  const snap = (await read($, barsAtom)).to
+  if (!snap) {
+    return $.ui.status(undefined)
   }
-  const minutes = Math.max(0, Math.round((at - Date.now()) / 60000))
-  if (minutes < 24 * 60) {
-    return T[lang].left(minutes < 60 ? minutes : Math.floor(minutes / 60), minutes < 60 ? 'm' : 'hm', minutes % 60)
-  }
-  const d = new Date(at)
-
-  return T[lang].resetDay(weekday(lang, d.getDay()), `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+  const t = T[await langOf($, statusChoice)]
+  const pct = (p: number | undefined) => (p === undefined ? '—' : `${Math.round(p)}%`)
+  const parts = [
+    `${t.context} ${pct(snap.contextPercent)}`,
+    ...(snap.noFiveHour ? [] : [`${t.session} ${pct(snap.session?.percent)}`]),
+    `${t.weekly} ${pct(snap.weekly?.percent)}`,
+    ...(snap.fable ? [`${t.fable} ${pct(snap.fable.percent)}`] : []),
+    ...(snap.cost ? [formatCost(snap.cost.usd)] : []),
+  ]
+  $.ui.status(parts.join(' · '))
 }
 
 // 万圣节的日期和讨糖计时读插件时钟：测试用 mock.clock 把日期拨到万圣节前后。
@@ -1378,6 +1390,7 @@ async function loadSession($: EngineInterface, choice: LangChoice, registerComma
 
 export const register: Register = (on, options) => {
   const choice = (options?.language ?? 'auto') as LangChoice
+  statusChoice = choice
   // 节日装扮：/config 里 seasonal 填 off 就不换（不分大小写、去掉首尾空格；以前是下拉，现在是文本框）
   const seasonal = String(options?.seasonal ?? 'auto').trim().toLowerCase() !== 'off'
   const tantrumsEnabled = String(options?.tantrums ?? 'on').trim().toLowerCase() !== 'off'
@@ -1709,7 +1722,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     let passthrough = false
     try {
-      passthrough = e.props.hasSurvey || (e.surface !== 'desktop' && e.surface !== 'terminal')
+      passthrough = e.props.hasSurvey || e.surface !== 'desktop'
     } catch (error) {
       debugError($, 'AbovePrompt render failed', error)
 
@@ -1807,52 +1820,7 @@ export const register: Register = (on, options) => {
         )
       }
 
-      const { Box, Text } = $.ui.resolve(e)
-      const snap = bars.to
-      const t = T[lang]
-      // 终端画上下文、额度读数和缓存：标签、右侧注释和百分比，下面一条进度条。
-      // 以前用 Client 加载 stats.tsx 做数字滚动，但 Anthropic 插件目录的扫描器认不出它的路径、拦下提交，所以改成直接画
-      const meter = (key: string, label: string, percent: number | undefined, note: string) => {
-        const p = Math.min(100, Math.max(0, percent ?? 0))
-
-        return (
-          <Box key={key} flexDirection="column" flexGrow={1} flexShrink={1} minWidth={18}>
-            <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
-              <Text wrap="truncate">{label}</Text>
-              <Box flexDirection="row" columnGap={1}>
-                <Text dimColor wrap="truncate">
-                  {note}
-                </Text>
-                <Text>{percent === undefined ? '—' : `${Math.round(percent)}%`}</Text>
-              </Box>
-            </Box>
-            <Box width="100%" height={1} backgroundColor="#80808033">
-              <Box width={`${Math.round(p)}%`} height={1} backgroundColor={termBarColor(p)} />
-            </Box>
-          </Box>
-        )
-      }
-      const ctxNote = snap?.contextTokens !== undefined ? `${tokensText(snap.contextTokens)} / ${tokensText(snap.contextWindow)}` : ''
-
-      return (
-        <Box paddingX={1} flexDirection="row" columnGap={3}>
-          {meter('ctx', t.context, snap?.contextPercent, ctxNote)}
-          {snap?.noFiveHour ? null : meter('session', t.session, snap?.session?.percent, termReset(snap?.session?.resetsAt, lang))}
-          {meter('weekly', t.weekly, snap?.weekly?.percent, termReset(snap?.weekly?.resetsAt, lang))}
-          {snap?.fable ? meter('fable', t.fable, snap.fable.percent, termReset(snap.fable.resetsAt, lang)) : null}
-          {snap?.cost ? (
-            <Box key="cost" flexDirection="column" flexGrow={1} flexShrink={1} minWidth={18}>
-              <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
-                <Text wrap="truncate">{t.cost}</Text>
-                <Text>{formatCost(snap.cost.usd)}</Text>
-              </Box>
-              <Text dimColor wrap="truncate">
-                {t.thisSession}
-              </Text>
-            </Box>
-          ) : null}
-        </Box>
-      )
+      return next(e)
     } catch (error) {
       debugError($, 'AbovePrompt render failed', error)
 

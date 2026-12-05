@@ -13,7 +13,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 - **Four base rings**: context, 5-hour limit, weekly limit and cache hit rate (cumulative for the main conversation this session; subagents excluded), plus an optional fifth Fable weekly ring. Rings, labels and percentages are larger than in earlier versions. Hover for exact numbers. The context ring marks where auto-compaction kicks in (hidden when auto-compact is off); hover to see tokens left, or "compacting soon" at or past the mark. If a 5-hour, weekly or Fable weekly limit may run out before reset, hover to see when (hidden in the first 10% of a window); otherwise it shows time left. Plans without a 5-hour limit (verified Ultra) don't show the 5-hour meter.
 - **Optional Fable weekly ring**: appears after Weekly when the account has that allowance, with percent used and reset time; it uses the same amber/red thresholds. Clawd sweats when any 5-hour, weekly or Fable limit reaches 90%. It appears only with an eligible first-party OAuth Claude subscription login. API keys, Bedrock/Vertex, gateways, no login or a failed request leave it hidden; a failed later refresh keeps the last good value.
 - **Cache countdown**: hidden while Claude works; appears next to Cache hit after the first reply (about 1 hour on a subscription, 5 minutes on an API key). It turns amber in the last 5 minutes and says "cold" once expired.
-- **Session cost**: shown after Cache hit as a $ badge and `Cost $… This session` when expanded, or `Cost $…` in the collapsed strip; also shown in the terminal and as a `/clawd-card` tile. It matches `/cost`'s API-equivalent total; subscription amounts are estimates, not bills. Hidden when the host reports no cost.
+- **Session cost**: shown after Cache hit as a $ badge and `Cost $… This session` when expanded, or `Cost $…` in the collapsed strip; also shown in the terminal status line and as a `/clawd-card` tile. It matches `/cost`'s API-equivalent total; subscription amounts are estimates, not bills. Hidden when the host reports no cost.
 - **Clawd's activity and moods**: matching tool icons while Claude works, with a purple pixel dither across the band in dark mode; run `/clawd-dither on|off` to control it. Breathing, blinking and sleep after 10 idle minutes. Permission requests and plan approval (`ExitPlanMode`) show "!"; the mark clears when that tool finishes or is denied. `AskUserQuestion` shows "?". He reacts to test pass/fail, tool errors and frustration (three frustrated composer prompts in 20 minutes trigger a tantrum; `tantrums: off` disables it). Sunglasses require cache hit ≥90% and no limit at 90%+; hover him for hearts, click for a flip. While subagents run, a purple "×N" badge beside Clawd shows the count; hover Clawd to see each subagent's type and short description, with "99+" above 99 and no badge when none are running (desktop band only).
 - **Tool icons**: Bash/PowerShell → terminal; Edit/Write/MultiEdit/NotebookEdit → pencil; Read/Grep/Glob → magnifier; WebFetch/WebSearch → globe; Agent/Task → bolt; MCP tools → mini icon; other tools → spinner.
 - **Seasonal moods**: northern-hemisphere seasons; coffee 06:00–10:00, nightcap 22:00–06:00, Christmas Dec 20–26, New Year Dec 31–Jan 1. `seasonal: off` disables time-of-day, seasonal and holiday looks.
@@ -22,7 +22,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 - **Report card**: `/clawd-card` makes a card of this session (duration, turns, tool calls, files edited, tokens, cache hit, cost when available, level, achievements unlocked this session), copies it to the clipboard and saves it to Pictures/Clawd Reports (keeps the latest 20; older ones go to the Trash), ready to paste into X (exported with Quick Look on macOS; on Windows with Edge, or Chrome, and older cards go to the Recycle Bin; on Linux with Chrome, Chromium or Edge, to the clipboard with wl-copy or xclip, and older cards go to the Trash).
 - **Halloween** (Oct 25 to Nov 1): Clawd wears a witch hat and carries a pumpkin pail; while Claude works he turns into a bedsheet ghost and candy floats up instead of code. After each turn he holds out his pail for **trick or treat**: click him once to give candy (he's happy for 3 seconds), twice for a flip, three times and he jumps for joy and throws candy. Ignore him for 12 seconds and he stomps in a huff until you click. Turn time-of-day, seasonal and holiday looks off with `seasonal: off` in `/config`.
 - **Collapses out of the way**: stays collapsed as a 30px strip until you click ▲ or run `/clawd` to expand it; click ▼ or run `/clawd` again to collapse it. In very narrow windows, Cost, Fable weekly, Cache hit and then Weekly are hidden as needed; Context and 5-hour stay visible (Context and Weekly on plans without a 5-hour limit).
-- English and Chinese, light and dark appearance, macOS and Windows. The terminal shows context, 5-hour, weekly and optional Fable bars plus session cost when the host provides it, with no cache hit or Clawd; Remote Control, mobile and web show nothing.
+- English and Chinese, light and dark appearance, macOS and Windows. The terminal shows context, 5-hour, weekly and optional Fable readings plus session cost when the host provides it in the footer status line instead of a band, with no cache hit or Clawd; Remote Control, mobile and web show nothing.
 
 ## Install
 
@@ -37,7 +37,7 @@ Then run `/reload-plugins` or start a new session.
 
 ## Requirements and known issues
 
-- The **Code tab of Claude Desktop**, light or dark appearance. The terminal shows context, 5-hour, weekly and optional Fable bars plus session cost when the host provides it, with no cache hit or Clawd; Remote Control, mobile and web show nothing
+- The **Code tab of Claude Desktop**, light or dark appearance. The terminal shows context, 5-hour, weekly and optional Fable readings plus session cost when the host provides it in the footer status line instead of a band, with no cache hit or Clawd; Remote Control, mobile and web show nothing
 - Mods are on by default from Claude Code **2.1.287**; tested by the author on 2.1.286 (macOS); Windows is supported from 1.6.0
 - On Windows, exporting the report card needs Windows PowerShell 5.1 (built in) and Edge or Chrome
 - On Linux, exporting the report card needs Chrome, Chromium or Edge, and wl-copy or xclip to copy to the clipboard; older cards move to the Trash only when `gio` is installed
@@ -88,7 +88,7 @@ In `/config`, `language` accepts lowercase `auto`, `zh` or `en`; anything else m
 - **收起状态**：默认保持为 30px 的细条；点 ▲ 或运行 `/clawd` 展开，点 ▼ 或再次运行 `/clawd` 收起
 - **展开时**：圆环依次扫入、数字像老虎机一样滚动、旁边飘出「+N%」
 - **缓存倒计时**：Claude 工作时隐藏，首轮回复后才显示在缓存命中旁（订阅约 1 小时、API 密钥 5 分钟，每次回复重新计时），剩 5 分钟变色，过期显示「已过期」。缓存过期后下一轮要把整段对话重新写入缓存，更耗额度
-- **本会话费用**：在 Cache hit 后显示；展开时有 `$` 徽章和「费用 $… 本会话」，收起时显示「费用 $…」。终端和 `/clawd-card` 也显示费用。金额与 `/cost` 的 API 等价总额一致；订阅金额是估算，不是账单；宿主未提供费用时隐藏
+- **本会话费用**：在 Cache hit 后显示；展开时有 `$` 徽章和「费用 $… 本会话」，收起时显示「费用 $…」。终端在页脚状态行显示费用，`/clawd-card` 也显示费用。金额与 `/cost` 的 API 等价总额一致；订阅金额是估算，不是账单；宿主未提供费用时隐藏
 - **Clawd 的活动与心情**：工作时显示对应工具图标，深色模式下信息栏有紫色像素点阵；运行 `/clawd-dither on|off` 可控制点阵。空闲时呼吸、眨眼、张望；10 分钟无活动后睡觉。权限请求和计划批准（`ExitPlanMode`）显示「!」，对应工具完成或被拒绝后清除；`AskUserQuestion` 显示「?」。测试通过/失败、工具报错和烦躁也有专属反应（20 分钟内 3 次后跺脚，`tantrums: off` 关闭）。任何 5 小时、每周或 Fable 额度达到 90% 都会冒汗；仅当缓存命中 ≥90% 且没有额度达到 90% 才戴墨镜（点子来自 [@Joshua_WD](https://x.com/Joshua_WD)）。子代理运行时，Clawd 旁会显示紫色「×N」徽章，悬停可查看各子代理的类型和简述；超过 99 显示「99+」，无人运行时隐藏（仅桌面信息栏）。
 - **工具图标**：Bash/PowerShell 是终端，Edit/Write/MultiEdit/NotebookEdit 是铅笔，Read/Grep/Glob 是放大镜，WebFetch/WebSearch 是地球，Agent/Task 是闪电，MCP 工具是小图标，其余是转圈图标
 - **时段与季节装扮**：北半球季节；咖啡 06:00–10:00，夜帽 22:00–06:00，圣诞节 12 月 20–26 日，新年 12 月 31 日至 1 月 1 日。`seasonal: off` 关闭这些装扮
@@ -116,7 +116,7 @@ In `/config`, `language` accepts lowercase `auto`, `zh` or `en`; anything else m
 
 ### 需要什么 / 已知限制
 
-- Claude 桌面 App 的 **Code 页**支持浅色和深色。终端显示上下文、5 小时、每周（和 Fable）进度条及宿主有提供时的本会话费用，没有缓存命中或 Clawd；Remote Control、手机和网页端不显示
+- Claude 桌面 App 的 **Code 页**支持浅色和深色。终端不画信息栏，改在页脚状态行显示上下文、5 小时、每周（和 Fable）读数及宿主有提供时的本会话费用，没有缓存命中或 Clawd；Remote Control、手机和网页端不显示
 - Claude Code **2.1.287 起**默认支持 mod；作者在 2.1.286（macOS）上实测，Windows 从 1.6.0 起支持
 - Windows 导出战报图片要用 Windows PowerShell 5.1（系统自带）和 Edge 或 Chrome
 - Linux 导出战报图片要 Chrome、Chromium 或 Edge；复制到剪贴板还要 wl-copy 或 xclip；旧图移进回收站还要 gio

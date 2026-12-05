@@ -847,15 +847,35 @@ test('SVG 尺寸：五环变化、工作图标和万圣节倒计时装扮均控�
   expect(Math.max(idle.clawd.length, idle.gauges.length, working.clawd.length, working.gauges.length, decorated.clawd.length, decorated.gauges.length)).toBeLessThan(45000)
 })
 
-test('终端：直接画三个读数（不用 Client），数字、token 和进度条都在', ZH, async ($, on) => {
+test('终端：不画信息栏，读数写进页脚状态行', ZH, async ($, on) => {
+  const statuses: (string | undefined)[] = []
+  on('session.surfaces', () => ({ value: ['terminal'] }))
+  on('ui.status', ($, e) => {
+    statuses.push(e.text)
+
+    return { value: undefined }
+  })
   on('session.measure', ($, e) => ({ changed: e.changed }))
   await $.session.measure(measure(42, 8, 63))
 
+  expect(statuses.at(-1)).toMatch(/42%.*8%.*63%/)
   const ui = await $.ui.mount({ ...BAND(false), surface: 'terminal' })
-  const percents = await ui.findAll({ type: 'Text', text: /%$/ })
-  expect(percents.map(t => t.text)).toEqual(['42%', '8%', '63%'])
-  expect(await ui.find({ type: 'Text', text: '84k / 200k' })).toBeDefined()
-  expect(await ui.findAll({ type: 'Client' })).toEqual([])
+  expect(await ui.findAll({ type: 'Text' })).toEqual([])
+  expect(await ui.findAll({ type: 'Svg' })).toEqual([])
+})
+
+test('桌面：只有桌面会话时不设状态行', ZH, async ($, on) => {
+  const statuses: (string | undefined)[] = []
+  on('session.surfaces', () => ({ value: ['desktop'] }))
+  on('ui.status', ($, e) => {
+    statuses.push(e.text)
+
+    return { value: undefined }
+  })
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  await $.session.measure(measure(42, 8, 63))
+
+  expect(statuses).toEqual([])
 })
 
 test('桌面：一张显式宽高、自带底色的 SVG；变化时有扫环、滚数字、+N%、Clawd 跳，播完收成静止', ZH, async ($, on) => {

@@ -137,6 +137,13 @@ const PANES = (surface: 'desktop' | 'terminal') => ({
 
 test('费用来源：读取 session.usage，按 session.measure 更新并在无费用的新记录中保留', EN, async ($, on) => {
   let barWrites = 0
+  const statuses: (string | undefined)[] = []
+  on('session.surfaces', () => ({ value: ['terminal'] }))
+  on('ui.status', ($, e) => {
+    statuses.push(e.text)
+
+    return { value: undefined }
+  })
   mock.store(on, {})
   mock.clock(on, { now: new Date(2026, 9, 15, 12).getTime() })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -168,10 +175,8 @@ test('费用来源：读取 session.usage，按 session.measure 更新并在无�
   expect(barWrites).toBe(1)
   expect(await band()).toContain('>$1.25</text>')
 
-  const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  const labels = (await terminal.findAll({ type: 'Text' })).map(node => String(node.text))
-  expect(labels.join(' ')).toContain('Cost')
-  expect(labels.join(' ')).toContain('$1.25')
+  expect(await (await $.ui.mount({ ...BAND, surface: 'terminal' })).findAll({ type: 'Text' })).toEqual([])
+  expect(statuses.at(-1)).toBe('Context 20% · 5-hour 30% · Weekly 40% · $1.25')
 
   const card = await $.ui.mount(PANES('desktop'))
   expect(String((await card.findAll({ type: 'Svg' }))[0]!.props?.source)).toContain('>$1.25</text><text x="388" y="238" class="l">Cost</text>')

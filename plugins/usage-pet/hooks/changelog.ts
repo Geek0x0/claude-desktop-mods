@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.21.0',
+    notes: {
+      zh: ['终端不再在提示词上方画信息栏，上下文、5 小时、每周（和 Fable）读数与本会话费用改成显示在页脚状态行；桌面端不变'],
+      en: ['The terminal no longer draws the band above the prompt; context, 5-hour, weekly (and Fable) readings and session cost now appear in the footer status line instead. Desktop is unchanged'],
+    },
+  },
+  {
     version: '1.20.1',
     notes: {
       zh: ['/clear、/resume、/branch 之后，信息栏在下一次提交提示词时重新读回数据，组织的 managed settings 跳过 `classic.SessionStart` 时也一样'],
