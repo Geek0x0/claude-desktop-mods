@@ -1,0 +1,17 @@
+{
+  "name": "pr-status",
+  "version": "1.0.0",
+  "description": "A band above the prompt and a /pr-status pane for the GitHub PRs this session touched, with state, merge status, review decision and CI.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Kody"
+  },
+  "repository": "https://github.com/Geek0x0/claude-desktop-mods",
+  "license": "MIT",
+  "keywords": [
+    "mod",
+    "github",
+    "pr",
+    "desktop"
+  ]
+}

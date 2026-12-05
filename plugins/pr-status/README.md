@@ -1,0 +1,46 @@
+# pr-status
+
+For the **Code tab of Claude Desktop**: a band above the prompt lists the GitHub PRs the session touched, and `/pr-status` opens a pane with the details. Current version: **1.0.0**.
+
+> Unofficial fan project. Not affiliated with or endorsed by Anthropic or GitHub.
+
+## What it does
+
+- **Band above the prompt**: one row per PR the session touched, up to 4 rows, open PRs first. Anything beyond that shows as **`+N more`**, which opens the pane.
+- Each row shows a branch icon, `#N` linking to the PR, the repo, the head branch, +additions / −deletions, the state with the merge state (for example `Open · blocked`), and `CI` with three colored counts: in progress (running + queued), successful, failing. Under 60 columns the repo and branch are dropped.
+- **`/pr-status`** opens a pane listing every PR with its state, merge info and review decision, and CI as `N successful / N skipped / N in progress / N pending / N failing`, plus a **Refresh** button.
+- **Discovery**: `https://github.com/<owner>/<repo>/pull/<n>` URLs in the input and output of any tool call, plus the current branch's PR at session start (`gh pr view`). A PR number without a URL is not picked up. Up to 30 PRs are kept per session; past that the oldest drop off.
+- **Refresh**: a PR is fetched when it is discovered, and every 60 s for PRs that are not merged or closed. The **Refresh** button refetches all of them.
+- The text is in English only.
+
+## Install
+
+In a Code tab session in Claude Desktop:
+
+```text
+/plugin marketplace add Geek0x0/claude-desktop-mods
+/plugin install pr-status@claude-desktop-mods
+```
+
+Then run `/reload-plugins` or start a new session.
+
+## Requirements and known limits
+
+- The GitHub CLI **`gh`**, installed and authenticated. Without it a PR row shows `err` or stays at `...`.
+- A link that merely appears in a file or in output counts as a touched PR. Nothing checks that the session really worked on it.
+- Column alignment on Desktop is approximate.
+
+## What it reads, stores and sends
+
+**Reads**: the inputs and outputs of tool calls, to find PR URLs. **Stores**: the PR list and each PR's status in the session state. **Sends**: it runs `gh pr view` for each PR, so requests go to GitHub through `gh`. It makes no model calls.
+
+## Hooks and commands
+
+- `session.start`: registers `/pr-status`, looks up the current branch's PR, and starts the 60 s refresh timer.
+- `command.run` for `/pr-status`: opens the pane.
+- `tool.call`: finds PR URLs in the call's input and output.
+- `ui.render` for the band above the prompt and for the pane.
+
+## Source and license
+
+[github.com/Geek0x0/claude-desktop-mods](https://github.com/Geek0x0/claude-desktop-mods) · MIT

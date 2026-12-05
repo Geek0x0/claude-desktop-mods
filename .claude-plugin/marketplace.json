@@ -40,6 +40,13 @@
       "description": "Keeps conversational replies in Chinese; code, commits, PRs and tickets stay in English",
       "category": "productivity",
       "tags": ["mod", "language", "desktop"]
+    },
+    {
+      "name": "pr-status",
+      "source": "./plugins/pr-status",
+      "description": "Band above the prompt and a /pr-status pane for the GitHub PRs the session touched: state, merge status, review and CI",
+      "category": "productivity",
+      "tags": ["mod", "github", "desktop"]
     }
   ]
 }
