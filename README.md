@@ -23,7 +23,7 @@ Each mod is a separate plugin; install only the ones you want. Features, setting
 | [`remote-sessions`](plugins/remote-sessions) | 1.0.0 | `/remote-sessions` 面板列出开着 Remote Control 的会话，一键关闭<br>`/remote-sessions` opens a pane of sessions with Remote Control on; close each in one click |
 | [`jira-link`](plugins/jira-link) | 1.1.0 | `/jira` 面板列出关联到会话的 Jira Ticket，提示词里的编号自动关联<br>`/jira` opens a pane of the Jira tickets linked to the session; keys in your prompts are linked automatically |
 | [`zh-reply`](plugins/zh-reply) | 1.1.0 | 对话回复一律用中文，代码、提交、PR、Jira、Slack 保持英文<br>Keeps conversational replies in Chinese; code, commits, PRs and tickets stay in English |
-| [`pr-status`](plugins/pr-status) | 1.2.0 | 输入框上方的栏和 `/pr-status` 面板列出会话碰过的 GitHub PR（状态、合并情况、评审结论、CI）<br>A band above the prompt and a `/pr-status` pane for the GitHub PRs the session touched (state, merge status, review decision, CI) |
+| [`pr-status`](plugins/pr-status) | 1.2.1 | 输入框上方的栏和 `/pr-status` 面板列出会话碰过的 GitHub PR（状态、合并情况、评审结论、CI）<br>A band above the prompt and a `/pr-status` pane for the GitHub PRs the session touched (state, merge status, review decision, CI) |
 
 ## 安装 / Install
 

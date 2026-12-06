@@ -255,7 +255,7 @@ export const register: Register = on => {
           </Box>
         ))}
         {more > 0 && (
-          <Box paddingX={1}>
+          <Box paddingX={e.surface === 'terminal' ? 1 : 0}>
             <Button key="more" plain label={`View more (${more})`} onPress={open} />
           </Box>
         )}
