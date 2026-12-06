@@ -194,15 +194,23 @@ test('the band falls through with no PRs', async ($, on) => {
   await ui.unmount()
 })
 
-test('a narrow band drops the repo and the branch', async ($, on) => {
+test('the band drops columns as it narrows', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), U(5))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'x' })
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns: 50 } })
-  expect(await ui.find({ type: 'Link', text: /#5/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /feat\/x/ })).toBeUndefined()
-  await ui.unmount()
+  // [columns, repo, branch, diff]
+  const tiers = [[100, true, true, true], [85, false, true, true], [70, false, false, true], [50, false, false, false]] as const
+  for (const [bodyColumns, repo, branch, diff] of tiers) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, bodyColumns } })
+    expect(await ui.find({ type: 'Link', text: /#5/ })).toBeDefined()
+    expect((await text(ui, /^r$/)) !== undefined).toBe(repo)
+    expect((await text(ui, /feat\/x/)) !== undefined).toBe(branch)
+    expect((await text(ui, /\+248/)) !== undefined).toBe(diff)
+    expect(await text(ui, /Open/)).toBe('Open · blocked')
+    expect(await text(ui, /^CI$/)).toBe('CI')
+    await ui.unmount()
+  }
 })
 
 test('each bar shows a plain CI text and no CI button', async ($, on) => {

@@ -186,7 +186,11 @@ export const register: Register = on => {
     const sorted = [...list.filter(q => !done(q)), ...list.filter(done)]
     const shown = sorted.slice(0, 3)
     const more = sorted.length - shown.length
-    const isWide = e.props.bodyColumns >= 60
+    // Width tiers: >=100 all, 80-99 no repo, 60-79 no branch, <60 no +adds/-dels.
+    const cols = e.props.bodyColumns
+    const showRepo = cols >= 100
+    const showHead = cols >= 80
+    const showDiff = cols >= 60
     const nOf = (q: Pr) => [(q.running ?? 0) + (q.pending ?? 0), q.success ?? 0, q.failing ?? 0]
     const rowOf = (q: Pr) => ({
       adds: `+${q.adds ?? 0}`,
@@ -207,19 +211,19 @@ export const register: Register = on => {
         {shown.map(p => (
           <Box flexDirection="column">
             <Box paddingX={1} width={e.props.bodyColumns} justifyContent="space-between" alignItems="center">
-              <Box gap={1} alignItems="center">
+              <Box gap={1} alignItems="center" flexShrink={1} minWidth={0}>
                 {'Svg' in tbl ? (
                   <tbl.Svg source={BRANCH_SVG} alt="branch" width={16} height={16} />
                 ) : (
                   <Text color="merged" size="body">⑂</Text>
                 )}
                 <Link href={p.url} label={`#${p.number}`} />
-                {isWide && <Text color="subtle" size="body">{p.repo}</Text>}
-                {isWide && p.head && <Text mono size="body">{p.head}</Text>}
+                {showRepo && <Text color="subtle" size="body">{p.repo}</Text>}
+                {showHead && p.head && <Text mono size="body" wrap="truncate-end">{p.head}</Text>}
               </Box>
-              <Box gap={1} alignItems="center">
+              <Box gap={1} alignItems="center" flexShrink={0}>
                 {p.error || p.state === undefined ? (
-                  <Box width={wa + wd + ws + 2} justifyContent="flex-start">
+                  <Box width={(showDiff ? wa + wd + 2 : 0) + ws} justifyContent="flex-start">
                     {p.error ? (
                       <Text color="error" size="body">err</Text>
                     ) : (
@@ -228,12 +232,16 @@ export const register: Register = on => {
                   </Box>
                 ) : (
                   <Box gap={1} alignItems="center">
-                    <Box width={wa} justifyContent="flex-end">
-                      <Text color="success" size="body">{rowOf(p).adds}</Text>
-                    </Box>
-                    <Box width={wd} justifyContent="flex-end">
-                      <Text color="error" size="body">{rowOf(p).dels}</Text>
-                    </Box>
+                    {showDiff && (
+                      <Box width={wa} justifyContent="flex-end">
+                        <Text color="success" size="body">{rowOf(p).adds}</Text>
+                      </Box>
+                    )}
+                    {showDiff && (
+                      <Box width={wd} justifyContent="flex-end">
+                        <Text color="error" size="body">{rowOf(p).dels}</Text>
+                      </Box>
+                    )}
                     <Box width={ws} justifyContent="flex-start">
                       <Text color={stateText(p).color} size="body">{rowOf(p).st}</Text>
                     </Box>
@@ -337,7 +345,7 @@ export const register: Register = on => {
               ) : (
                 <Box gap="sm" alignItems="center">
                   {isWide && <Text color="subtle" size="footnote">{`${p.owner}/${p.repo}`}</Text>}
-                  {isWide && p.head && <Text color="subtle" size="footnote" mono>{p.head}</Text>}
+                  {isWide && p.head && <Text color="subtle" size="footnote" mono wrap="truncate-end">{p.head}</Text>}
                   {p.adds !== undefined && <Text color="success" size="footnote" tabular>{`+${p.adds}`}</Text>}
                   {p.dels !== undefined && <Text color="error" size="footnote" tabular>{`\u2212${p.dels}`}</Text>}
                   {review && <Text color="subtle" size="footnote">{review}</Text>}
