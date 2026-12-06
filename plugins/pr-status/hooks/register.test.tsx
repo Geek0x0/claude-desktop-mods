@@ -170,15 +170,15 @@ test('two PRs render two bars, open ones first', async ($, on) => {
   await ui.unmount()
 })
 
-test('6 PRs render 4 bars plus +2 more', async ($, on) => {
+test('6 PRs render 3 bars plus View more (3)', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), many(6))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'x' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await links(ui)).toEqual(['#1', '#2', '#3', '#4'])
-  expect(await ui.find({ key: 'more' })).toBeDefined()
-  expect(await text(ui, /more/)).toBeUndefined() // a Button label, not a Text
+  expect(await links(ui)).toEqual(['#1', '#2', '#3'])
+  expect((await ui.find({ key: 'more' }))?.props.label).toBe('View more (3)')
+  expect(await text(ui, /View more/)).toBeUndefined() // a Button label, not a Text
   await ui.unmount()
 })
 

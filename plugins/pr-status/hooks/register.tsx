@@ -184,7 +184,7 @@ export const register: Register = on => {
     const { Box, Button, Link, Text } = tbl
     const done = (q: Pr) => q.state === 'MERGED' || q.state === 'CLOSED'
     const sorted = [...list.filter(q => !done(q)), ...list.filter(done)]
-    const shown = sorted.slice(0, 4)
+    const shown = sorted.slice(0, 3)
     const more = sorted.length - shown.length
     const isWide = e.props.bodyColumns >= 60
     const nOf = (q: Pr) => [(q.running ?? 0) + (q.pending ?? 0), q.success ?? 0, q.failing ?? 0]
@@ -256,7 +256,7 @@ export const register: Register = on => {
         ))}
         {more > 0 && (
           <Box paddingX={1}>
-            <Button key="more" plain label={`+${more} more`} onPress={open} />
+            <Button key="more" plain label={`View more (${more})`} onPress={open} />
           </Box>
         )}
       </Box>
