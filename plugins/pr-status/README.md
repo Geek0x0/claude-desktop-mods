@@ -1,12 +1,12 @@
 # pr-status
 
-For the **Code tab of Claude Desktop**: a band above the prompt lists the GitHub PRs the session touched, and `/pr-status` opens a pane with the details. Current version: **1.3.0**.
+For the **Code tab of Claude Desktop**: a band above the prompt lists the GitHub PRs the session touched, and `/pr-status` opens a pane with the details. Current version: **1.4.0**.
 
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic or GitHub.
 
 ## What it does
 
-- **Band above the prompt**: one row per PR the session touched, up to 3 rows, open PRs first. Anything beyond that shows as **`View more (N)`**, which opens the pane.
+- **Band above the prompt**: one row per PR the session touched, up to 3 rows, open PRs first. Anything beyond that shows as **`View more (N)`**, which opens the pane. Each row ends with a **×** that hides that PR from the band for the rest of the session; the pane still shows it.
 - Each row shows a branch icon, `#N` linking to the PR, the repo, the head branch, +additions / −deletions, the state with the merge state (for example `Open · blocked`), and `CI` with three colored counts: in progress (running + queued), successful, failing. The band adapts to width: under 100 columns the repo is dropped, under 80 the branch too, and under 60 the +additions / −deletions as well.
 - **`/pr-status`** opens a pane with a summary header ("3 open, 1 merged"), the update time and a **Refresh** button. Each PR shows its title, state, repo, branch, +/- lines, review decision, and a CI progress bar with per-status counts.
 - **Discovery**: `https://github.com/<owner>/<repo>/pull/<n>` URLs in the input and output of any tool call, plus the current branch's PR at session start (`gh pr view`). A PR number without a URL is not picked up. Up to 30 PRs are kept per session; past that the oldest drop off.

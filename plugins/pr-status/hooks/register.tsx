@@ -12,6 +12,9 @@ const prs = atom({ plugin: 'pr-status', key: 'prs' } as const, [], {
 const at = atom({ plugin: 'pr-status', key: 'at' } as const, null, {
   shape: 'at-1',
 })
+const hidden = atom({ plugin: 'pr-status', key: 'hidden' } as const, [], {
+  shape: 'hidden-1',
+})
 
 const URL_RE = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/g
 const FIELDS =
@@ -177,7 +180,8 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const list = await read($, prs)
+    const gone = await read($, hidden)
+    const list = (await read($, prs)).filter(q => !gone.includes(q.key))
     if (list.length === 0 || e.props.hasSurvey) return next(e)
 
     const tbl = $.ui.resolve(e)
@@ -258,6 +262,12 @@ export const register: Register = on => {
                     </Box>
                   </Box>
                 ))}
+                <Button
+                  key={`hide:${p.key}`}
+                  plain
+                  label="×"
+                  onPress={() => update($, hidden, h => [...h, p.key])}
+                />
               </Box>
             </Box>
           </Box>

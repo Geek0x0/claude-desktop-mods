@@ -182,6 +182,41 @@ test('6 PRs render 3 bars plus View more (3)', async ($, on) => {
   await ui.unmount()
 })
 
+test('pressing x hides a PR from the band only, and the next one moves up', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), many(4))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'x' })
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await links(ui)).toEqual(['#1', '#2', '#3'])
+  await ui.press({ key: 'hide:a/r#1' })
+  await ui.redraw()
+  expect(await links(ui)).toEqual(['#2', '#3', '#4'])
+  expect(await ui.find({ key: 'more' })).toBeUndefined()
+  await ui.unmount()
+
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await pane.findAll({ type: 'Link' })).length).toBe(4)
+  await pane.unmount()
+})
+
+test('the band falls through when every PR is hidden', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), U(1))
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+
+    return <Text>engine</Text>
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'x' })
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'hide:a/r#1' })
+  await ui.redraw()
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
+  await ui.unmount()
+})
+
 test('the band falls through with no PRs', async ($, on) => {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
