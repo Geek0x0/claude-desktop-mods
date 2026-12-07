@@ -286,6 +286,7 @@ export const register: Register = on => {
     const { Box, Text, Link, Button, Progress } = tbl
     const list = await read($, prs)
     const when = await read($, at)
+    const hid = await read($, hidden)
     const isDone = (q: Pr) => q.state === 'MERGED' || q.state === 'CLOSED'
     const nOpen = list.filter(q => !isDone(q)).length
     const nMerged = list.filter(q => q.state === 'MERGED').length
@@ -328,6 +329,18 @@ export const register: Register = on => {
         {sorted.map(p => {
           const st = stateText(p)
           const review = p.review ? REVIEW_WORD[p.review] : undefined
+          const off = hid.includes(p.key)
+          const undo = (
+            <Box gap="sm" alignItems="center">
+              <Text color="subtle" size="footnote">Hidden from band</Text>
+              <Button
+                key={`show:${p.key}`}
+                plain
+                label="Show in band"
+                onPress={() => update($, hidden, h => h.filter(k => k !== p.key))}
+              />
+            </Box>
+          )
 
           return (
             <Box flexDirection="column" gap="xs">
@@ -349,9 +362,13 @@ export const register: Register = on => {
                 <Box flexDirection="column">
                   <Text color="error">{`Couldn't load this PR: ${p.error}`}</Text>
                   <Text color="subtle">Check that gh is installed and signed in.</Text>
+                  {off && undo}
                 </Box>
               ) : p.state === undefined ? (
-                <Text color="subtle">Loading…</Text>
+                <Box flexDirection="column">
+                  <Text color="subtle">Loading…</Text>
+                  {off && undo}
+                </Box>
               ) : (
                 <Box gap="sm" alignItems="center">
                   {isWide && <Text color="subtle" size="footnote">{`${p.owner}/${p.repo}`}</Text>}
@@ -359,6 +376,7 @@ export const register: Register = on => {
                   {p.adds !== undefined && <Text color="success" size="footnote" tabular>{`+${p.adds}`}</Text>}
                   {p.dels !== undefined && <Text color="error" size="footnote" tabular>{`\u2212${p.dels}`}</Text>}
                   {review && <Text color="subtle" size="footnote">{review}</Text>}
+                  {off && undo}
                 </Box>
               )}
               {!p.error && p.state !== undefined && (

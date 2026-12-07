@@ -200,6 +200,28 @@ test('pressing x hides a PR from the band only, and the next one moves up', asyn
   await pane.unmount()
 })
 
+test('the pane lets a hidden PR back into the band', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), many(2))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'x' })
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'hide:a/r#1' })
+  await ui.redraw()
+  expect(await links(ui)).toEqual(['#2'])
+
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await pane.findAll({ type: 'Text', text: 'Hidden from band' })).length).toBe(1)
+  expect((await pane.findAll({ key: 'show:a/r#1' })).length).toBe(1)
+  expect(await pane.find({ key: 'show:a/r#2' })).toBeUndefined()
+  await pane.press({ key: 'show:a/r#1' })
+  await pane.unmount()
+
+  await ui.redraw()
+  expect(await links(ui)).toEqual(['#1', '#2'])
+  await ui.unmount()
+})
+
 test('the band falls through when every PR is hidden', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), U(1))
   on('ui.render', ($, e) => {
