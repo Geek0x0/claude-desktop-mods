@@ -1,0 +1,24 @@
+{
+  "name": "commit-guard",
+  "version": "0.2.0",
+  "description": "Guards git operations the model runs through Bash: keeps docs/superpowers local, blocks blanket staging, asks before push and PR create/merge.",
+  "author": {
+    "name": "Kody.S",
+    "url": "https://github.com/Geek0x0"
+  },
+  "repository": "https://github.com/Geek0x0/claude-desktop-mods",
+  "license": "MIT",
+  "keywords": [
+    "mod",
+    "git",
+    "desktop"
+  ],
+  "userConfig": {
+    "protectedPaths": {
+      "type": "string",
+      "title": "Protected paths / 受保护路径",
+      "description": "Comma-separated repo-relative paths that must never be staged or committed; leave empty to turn path protection off · 用逗号分隔的仓库内相对路径，禁止暂存或提交；留空则关闭路径保护",
+      "default": "docs/superpowers/"
+    }
+  }
+}

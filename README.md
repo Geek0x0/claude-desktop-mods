@@ -24,6 +24,7 @@ Each mod is a separate plugin; install only the ones you want. Features, setting
 | [`jira-link`](plugins/jira-link) | 1.1.0 | `/jira` 面板列出关联到会话的 Jira Ticket，提示词里的编号自动关联<br>`/jira` opens a pane of the Jira tickets linked to the session; keys in your prompts are linked automatically |
 | [`zh-reply`](plugins/zh-reply) | 1.1.0 | 对话回复一律用中文，代码、提交、PR、Jira、Slack 保持英文<br>Keeps conversational replies in Chinese; code, commits, PRs and tickets stay in English |
 | [`pr-status`](plugins/pr-status) | 1.5.0 | 输入框上方的栏和 `/pr-status` 面板列出会话碰过的 GitHub PR（状态、合并情况、评审结论、CI）<br>A band above the prompt and a `/pr-status` pane for the GitHub PRs the session touched (state, merge status, review decision, CI) |
+| [`commit-guard`](plugins/commit-guard) | 0.2.0 | 守住模型经 Bash 执行的 git 操作：`docs/superpowers/` 不入库，禁止 `git add -A` 这类一把梭暂存，`git push` 和 `gh pr create/merge` 先问你<br>Guards git run through Bash: keeps `docs/superpowers/` out of commits, blocks blanket staging like `git add -A`, asks before `git push` and `gh pr create/merge` |
 
 ## 安装 / Install
 
@@ -39,6 +40,7 @@ claude plugin install remote-sessions@claude-desktop-mods
 claude plugin install jira-link@claude-desktop-mods
 claude plugin install zh-reply@claude-desktop-mods
 claude plugin install pr-status@claude-desktop-mods
+claude plugin install commit-guard@claude-desktop-mods
 ```
 
 装完在会话里输入 `/reload-plugins`，或者新开一个会话。

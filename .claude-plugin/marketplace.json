@@ -47,6 +47,13 @@
       "description": "Band above the prompt and a /pr-status pane for the GitHub PRs the session touched: state, merge status, review and CI",
       "category": "productivity",
       "tags": ["mod", "github", "desktop"]
+    },
+    {
+      "name": "commit-guard",
+      "source": "./plugins/commit-guard",
+      "description": "Guards git through Bash: keeps docs/superpowers local, blocks blanket staging, asks before push and PR create/merge",
+      "category": "productivity",
+      "tags": ["mod", "git", "desktop"]
     }
   ]
 }
