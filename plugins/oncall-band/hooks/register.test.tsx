@@ -59,6 +59,12 @@ function setup(on: any, w: World, stored: Record<string, unknown> = {}) {
   const clock = mock.clock(on, { now: NOW })
   const toasts: string[] = []
   const prompts: string[] = []
+  const statuses: (string | undefined)[] = []
+  on('ui.status', (_: any, e: any) => {
+    statuses.push(e.text)
+
+    return { value: undefined }
+  })
   on('command.register', () => ({ value: { command: 'oncall' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
@@ -86,7 +92,7 @@ function setup(on: any, w: World, stored: Record<string, unknown> = {}) {
     return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(body) }] } }
   })
 
-  return { clock, toasts, prompts }
+  return { clock, toasts, prompts, statuses }
 }
 
 const world = (extra: Partial<World> = {}): World => ({ oncalls: [], incidents: [], calls: [], ...extra })
@@ -114,12 +120,11 @@ test('on call: the band shows name, level, time left, end and counts; Svg on des
   }
 })
 
-test('quiet band: no counts, calm colors; firing turns icon and bar to the error color', async ($, on) => {
-  const w = world({ oncalls: [SHIFT] })
+test('band: calm colors with acked only; firing turns icon and bar to the error color', async ($, on) => {
+  const w = world({ oncalls: [SHIFT], incidents: [inc('B', 'acknowledged')] })
   const { clock } = setup(on, w)
   await start($, clock)
   let ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await text(ui, /triggered|acked/)).toBeUndefined()
   let svgs = await all(ui, 'Svg')
   expect(svgs.length).toBe(2)
   for (const s of svgs) {
@@ -137,6 +142,60 @@ test('quiet band: no counts, calm colors; firing turns icon and bar to the error
   svgs = await all(ui, 'Svg')
   expect(svgs.every(s => s.props.source.includes('#f85149'))).toBe(true)
   await ui.unmount()
+})
+
+test('band hidden when on call with no incidents; footer carries it', async ($, on) => {
+  const { clock, statuses } = setup(on, world({ oncalls: [SHIFT] }))
+  on('ui.render', ($: any, e: any) => {
+    const { Text } = $.ui.resolve(e)
+
+    return <Text>engine</Text>
+  })
+  await start($, clock)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
+  await ui.unmount()
+  expect(statuses.at(-1)).toBe('☎ Linux Agent Team L2 4d left')
+})
+
+test('footer text: quiet, level, incidents, acked omitted at 0, off call, idle, no repeats', async ($, on) => {
+  const w = world({ oncalls: [{ ...SHIFT, escalation_level: 1, end: '2026-12-04T00:30:00Z' }] })
+  const { clock, statuses } = setup(on, w)
+  await start($, clock)
+  expect(statuses).toEqual(['☎ Linux Agent Team 12h left'])
+
+  await clock.advance(90_000) // unchanged data: no repeat call
+  expect(statuses.length).toBe(1)
+
+  w.incidents.push(inc('A', 'triggered'), inc('C', 'triggered'))
+  await clock.advance(90_000)
+  expect(statuses.at(-1)).toBe('☎ Linux Agent Team 12h left  2 triggered')
+
+  w.incidents.push(inc('B', 'acknowledged'))
+  await clock.advance(90_000)
+  expect(statuses.at(-1)).toBe('☎ Linux Agent Team 12h left  2 triggered  1 acked')
+})
+
+test('footer: off call with incidents is counts only; idle clears it', async ($, on) => {
+  const w = world({ incidents: [inc('A', 'triggered')] })
+  const { clock, statuses } = setup(on, w)
+  await start($, clock)
+  expect(statuses.at(-1)).toBe('☎ 1 triggered')
+
+  w.incidents.length = 0
+  await clock.advance(90_000)
+  expect(statuses.at(-1)).toBeUndefined()
+  expect(statuses.length).toBe(2)
+})
+
+test('footer from another session\'s cached result', async ($, on) => {
+  const { clock, statuses } = setup(on, world(), {
+    incidents: { at: NOW - 10_000, value: [] },
+    oncall: { at: NOW - 10_000, value: { name: 'Shared sched On-call', start: null, level: 2, end: null } },
+    userId: 'PJ0F8WD',
+  })
+  await start($, clock)
+  expect(statuses).toEqual(['☎ Shared sched L2'])
 })
 
 test('0 triggered with acked incidents is subtle', async ($, on) => {
@@ -178,7 +237,7 @@ test('time left and end formatting edges', () => {
 
 for (const [label, patch] of [['start', { start: undefined }], ['end', { end: undefined }]] as const) {
   test(`the bar is hidden without ${label}`, async ($, on) => {
-    const { clock } = setup(on, world({ oncalls: [{ ...SHIFT, ...patch }] }))
+    const { clock } = setup(on, world({ oncalls: [{ ...SHIFT, ...patch }], incidents: [inc('A', 'acknowledged')] }))
     await start($, clock)
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     expect((await all(ui, 'Svg')).length).toBe(1)
@@ -204,7 +263,7 @@ test('width tiers: <80 drops the bar, <60 drops the end time, counts and Open st
 
 for (const [tag, shown] of [['data-1', false], ['data-2', true]] as const) {
   test(`state stored under ${tag} ${shown ? 'is kept' : '(0.1.0) reads as the initial value'}`, async ($, on) => {
-    const { clock } = setup(on, world({ oncalls: [SHIFT] }))
+    const { clock } = setup(on, world({ oncalls: [SHIFT], incidents: [inc('A', 'acknowledged')] }))
     let last: any
     let seed: any
     on('state.set', ($: any, e: any, next: any) => {
@@ -229,7 +288,7 @@ for (const [tag, shown] of [['data-1', false], ['data-2', true]] as const) {
 }
 
 test('a cached oncall entry without start is stale and refetched', async ($, on) => {
-  const w = world({ oncalls: [SHIFT] })
+  const w = world({ oncalls: [SHIFT], incidents: [inc('A', 'acknowledged')] })
   const { clock } = setup(on, w, {
     oncall: { at: NOW - 10_000, value: { name: 'Old', level: 1, end: null } },
     userId: 'PJ0F8WD',

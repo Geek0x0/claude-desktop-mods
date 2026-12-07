@@ -108,6 +108,20 @@ const trimName = (n: string) => n.replace(/\s+on[- ]call$/i, '')
 const shiftText = (s: Shift, now: number) =>
   `${s.name}${s.level > 1 ? ` · L${s.level}` : ''}${s.end ? ` · ${timeLeft(s.end, now)}, ends ${fmtEnd(s.end, now)}` : ''}`
 
+// Footer line: "☎ Linux Agent Team L2 11h left  2 triggered  1 acked"; undefined when idle.
+export const statusText = (d: Data) => {
+  const trig = d.incidents.filter(i => i.status === 'triggered').length
+  const ack = d.incidents.length - trig
+  const sh = d.shift
+  const parts = [
+    sh && `${trimName(sh.name)}${sh.level > 1 ? ` L${sh.level}` : ''}${sh.end ? ` ${timeLeft(sh.end, d.at ?? 0)}` : ''}`,
+    d.incidents.length > 0 && `${trig} triggered`,
+    ack > 0 && `${ack} acked`,
+  ].filter(Boolean)
+
+  return parts.length ? `☎ ${parts.join('  ')}` : undefined
+}
+
 const BAR_W = 56
 const svg = (inner: string, w: number, h: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="color-scheme:light dark;background:transparent">${inner}</svg>`
@@ -140,7 +154,16 @@ const toastNew = async ($: EngineInterface, list: Incident[]) => {
   }
 }
 
-const pollIncidents = async ($: EngineInterface, server: string, force: boolean) => {
+// Footer status, set from hooks only (never a render hook); an unchanged text is not set again.
+let lastStatus: string | undefined | null = null
+const pushStatus = async ($: EngineInterface) => {
+  const t = statusText(await read($, data))
+  if (t === lastStatus) return
+  lastStatus = t
+  $.ui.status(t)
+}
+
+const pollIncidents = async ($: EngineInterface, server: string, force: boolean, push = true) => {
   const now = await $.clock.now()
   const cached = (await $.store.get('incidents')) as Cache<Incident[]> | undefined
   let list: Incident[] | undefined
@@ -166,9 +189,10 @@ const pollIncidents = async ($: EngineInterface, server: string, force: boolean)
     at: now,
     incErr: err,
   }))
+  if (push) await pushStatus($)
 }
 
-const pollOncall = async ($: EngineInterface, server: string, force: boolean) => {
+const pollOncall = async ($: EngineInterface, server: string, force: boolean, push = true) => {
   const now = await $.clock.now()
   const cached = (await $.store.get('oncall')) as Cache<Shift | null> | undefined
   let shift: Shift | null | undefined
@@ -197,10 +221,12 @@ const pollOncall = async ($: EngineInterface, server: string, force: boolean) =>
     shift: shift !== undefined ? shift : cached ? cached.value : d.shift,
     ocErr: err,
   }))
+  if (push) await pushStatus($)
 }
 
 const pollAll = async ($: EngineInterface, server: string, force: boolean) => {
-  await Promise.all([pollOncall($, server, force), pollIncidents($, server, force)])
+  await Promise.all([pollOncall($, server, force, false), pollIncidents($, server, force, false)])
+  await pushStatus($)
 }
 
 const investigate = (i: Incident) =>
@@ -213,6 +239,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'oncall', description: 'Show on-call pane; /oncall investigate <number> asks Claude to investigate' })
+    lastStatus = null
     void pollAll($, server, false).catch(() => {})
     $.clock.every(INC_EVERY, () => void pollIncidents($, server, false).catch(() => {}))
     $.clock.every(OC_EVERY, () => void pollOncall($, server, false).catch(() => {}))
@@ -238,7 +265,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const d = await read($, data)
-    if ((!d.shift && d.incidents.length === 0) || e.props.hasSurvey) return next(e)
+    if (d.incidents.length === 0 || e.props.hasSurvey) return next(e)
 
     const tbl = $.ui.resolve(e)
     const { Box, Button, Text } = tbl
