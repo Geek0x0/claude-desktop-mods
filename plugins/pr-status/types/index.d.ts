@@ -22,6 +22,11 @@ export type Pr = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'pr-status': { prs: Shaped<Pr[]>; at: Shaped<number | null>; hidden: Shaped<string[]> }
+    'pr-status': {
+      prs: Shaped<Pr[]>
+      at: Shaped<number | null>
+      hidden: Shaped<string[]>
+      expanded: Shaped<boolean>
+    }
   }
 }

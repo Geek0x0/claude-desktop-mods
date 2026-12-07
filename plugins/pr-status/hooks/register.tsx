@@ -15,6 +15,9 @@ const at = atom({ plugin: 'pr-status', key: 'at' } as const, null, {
 const hidden = atom({ plugin: 'pr-status', key: 'hidden' } as const, [], {
   shape: 'hidden-1',
 })
+const expanded = atom({ plugin: 'pr-status', key: 'expanded' } as const, false, {
+  shape: 'expanded-1',
+})
 
 const URL_RE = /https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/g
 const FIELDS =
@@ -188,8 +191,11 @@ export const register: Register = on => {
     const { Box, Button, Link, Text } = tbl
     const done = (q: Pr) => q.state === 'MERGED' || q.state === 'CLOSED'
     const sorted = [...list.filter(q => !done(q)), ...list.filter(done)]
-    const shown = sorted.slice(0, 3)
-    const more = sorted.length - shown.length
+    const open = await read($, expanded)
+    const shown = open ? sorted : sorted.slice(0, 3)
+    const more = sorted.length - 3
+    // Inline control on the last row: "+N" when collapsed, "Less" when expanded.
+    const label = sorted.length <= 3 ? '' : open ? 'Less' : `+${more}`
     // Width tiers: >=100 all, 80-99 no repo, 60-79 no branch, <60 no +adds/-dels.
     const cols = e.props.bodyColumns
     const showRepo = cols >= 100
@@ -207,12 +213,12 @@ export const register: Register = on => {
     const wa = widest(q => rowOf(q).adds)
     const wd = widest(q => rowOf(q).dels)
     const ws = widest(q => rowOf(q).st)
+    const ctl = label.length
     const wc = [0, 1, 2].map(i => Math.max(...shown.map(q => String(nOf(q)[i]).length)))
-    const open = () => $.ui.open({ id: PANE, title: 'PR status' })
 
     return (
       <Box flexDirection="column" width={e.props.bodyColumns}>
-        {shown.map(p => (
+        {shown.map((p, i) => (
           <Box flexDirection="column">
             <Box paddingX={1} width={e.props.bodyColumns} justifyContent="space-between" alignItems="center">
               <Box gap={1} alignItems="center" flexShrink={1} minWidth={0}>
@@ -268,15 +274,20 @@ export const register: Register = on => {
                   label="×"
                   onPress={() => update($, hidden, h => [...h, p.key])}
                 />
+                <Box width={ctl} flexShrink={0} justifyContent="flex-end">
+                  {label && i === shown.length - 1 && (
+                    <Button
+                      key={open ? 'less' : 'more'}
+                      plain
+                      label={label}
+                      onPress={() => update($, expanded, x => !x)}
+                    />
+                  )}
+                </Box>
               </Box>
             </Box>
           </Box>
         ))}
-        {more > 0 && (
-          <Box paddingX={e.surface === 'terminal' ? 1 : 0}>
-            <Button key="more" plain label={`View more (${more})`} onPress={open} />
-          </Box>
-        )}
       </Box>
     )
   })

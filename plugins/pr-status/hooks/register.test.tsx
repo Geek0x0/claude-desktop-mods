@@ -170,15 +170,23 @@ test('two PRs render two bars, open ones first', async ($, on) => {
   await ui.unmount()
 })
 
-test('6 PRs render 3 bars plus View more (3)', async ($, on) => {
+test('6 PRs: +3 expands in place to all six, Less collapses back', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), many(6))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'x' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await links(ui)).toEqual(['#1', '#2', '#3'])
-  expect((await ui.find({ key: 'more' }))?.props.label).toBe('View more (3)')
-  expect(await text(ui, /View more/)).toBeUndefined() // a Button label, not a Text
+  expect((await ui.find({ key: 'more' }))?.props.label).toBe('+3')
+  await ui.press({ key: 'more' })
+  await ui.redraw()
+  expect(await links(ui)).toEqual(['#1', '#2', '#3', '#4', '#5', '#6'])
+  expect((await ui.find({ key: 'less' }))?.props.label).toBe('Less')
+  expect(await ui.find({ key: 'more' })).toBeUndefined()
+  await ui.press({ key: 'less' })
+  await ui.redraw()
+  expect(await links(ui)).toEqual(['#1', '#2', '#3'])
+  expect((await ui.find({ key: 'more' }))?.props.label).toBe('+3')
   await ui.unmount()
 })
 
@@ -322,10 +330,11 @@ test('the right-side columns have equal widths across bars', async ($, on) => {
     const ui = await $.ui.mount({ ...BAND, surface })
     const cells = (await ui.findAll({ type: 'Box' })).filter((b: any) => b.props.justifyContent?.startsWith('flex') && typeof b.props.width === 'number')
     const widths = cells.map((b: any) => b.props.width)
-    expect(widths.length).toBe(12) // 6 per bar: adds, dels, state, 3 counts
-    expect(widths.slice(0, 6)).toEqual(widths.slice(6))
+    expect(widths.length).toBe(14) // 7 per bar: adds, dels, state, 3 counts, control cell
+    expect(widths.slice(0, 7)).toEqual(widths.slice(7))
     expect(widths.slice(0, 3)).toEqual([4, 2, 'Open · blocked'.length])
     expect(widths.slice(3, 6)).toEqual([1, 2, 2]) // digits of 0, 27, 12
+    expect(widths[6]).toBe(0) // no control with 2 PRs
     await ui.unmount()
   }
 })
