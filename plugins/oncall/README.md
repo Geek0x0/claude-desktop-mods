@@ -1,14 +1,14 @@
-# oncall-band
+# oncall
 
 中文在前，English below.
 
-为 **Claude 桌面 App 的 Code 页** 做的 mod：输入框上方的栏和页脚状态行显示你的 PagerDuty 值班状态和分配给你的 incident，`/oncall` 打开面板。当前版本：**0.3.0**。
+为 **Claude 桌面 App 的 Code 页** 做的 mod：输入框上方的栏和页脚状态行显示你的 PagerDuty 值班状态和分配给你的 incident，`/oncall` 打开面板。当前版本：**0.4.0**。
 
 > 非官方项目，与 Anthropic、PagerDuty 无关。
 
 ## 功能
 
-- **页脚状态行**：值班时在输入框下方的页脚显示 `☎ Linux Agent Team 11h left`（排班名、级别大于 1 时加 `L2`、剩余时间）；有 incident 时再追加 `2 triggered  1 acked`（acked 为 0 不显示）；没值班但有 incident 就只显示 ☎ 和数量；都没有时清空。
+- **页脚状态行**：值班时在输入框下方的页脚显示 `oncall  ☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 11h`（排班名、级别大于 1 时加 `L2`、剩余时间）；有 incident 时再追加 `2 triggered  1 acked`（acked 为 0 不显示）；没值班但有 incident 就只显示 ☎ 和数量；都没有时清空。
 - **栏**：只在有分配给你的 incident（triggered 或 acknowledged）时显示，值班但无 incident 时只有页脚状态行。靠左一行：寻呼机图标（有 triggered 时变红）、排班名（去掉结尾的 On-call）、级别（大于 1 才显示）、本班已过比例的细进度条、剩余时间（如 `18h left`）和结束的本地时间（`ends Sun 11:00`，超过 6 天带日期）；有 incident 时再显示 `● N triggered`（红色）和 `○ N acked`。窗口窄时先去掉进度条（小于 80 列），再去掉结束时间（小于 60 列）。点右侧 **Open** 或输入 `/oncall` 打开面板。
 - **面板**：分配给你的 incident 列表（状态、优先级、服务、已过时间、标题链接到 PagerDuty），每条带 **Investigate** 按钮，会以你的名义发一条提示词，让 Claude 排查该 incident；下面是值班信息，最后是最近一次错误。**Refresh** 立即重新拉取。
 - **弹提示**：每个新出现的 triggered incident 弹一次（标题和服务）；acknowledged 的不弹；多个会话之间不会重复弹。
@@ -27,7 +27,7 @@
 
 ```text
 /plugin marketplace add Geek0x0/claude-desktop-mods
-/plugin install oncall-band@claude-desktop-mods
+/plugin install oncall@claude-desktop-mods
 ```
 
 然后 `/reload-plugins` 或新开会话。
@@ -48,15 +48,15 @@
 
 ---
 
-# oncall-band (English)
+# oncall (English)
 
-For the **Code tab of Claude Desktop**: a footer status line and a band above the prompt show your PagerDuty on-call state and assigned incidents, and `/oncall` opens a pane. Current version: **0.3.0**.
+For the **Code tab of Claude Desktop**: a footer status line and a band above the prompt show your PagerDuty on-call state and assigned incidents, and `/oncall` opens a pane. Current version: **0.4.0**.
 
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic or PagerDuty.
 
 ## What it does
 
-- **Footer status line**: when on call, `☎ Linux Agent Team 11h left` (schedule name, `L2` when the level is above 1, time left) under the prompt; with incidents, `2 triggered  1 acked` is appended (acked omitted at 0); not on call but with incidents, just the ☎ and the counts; cleared when there is neither.
+- **Footer status line**: when on call, `oncall  ☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 11h` (schedule name, `L2` when the level is above 1, a 10-cell bar of the shift so far, time left) under the prompt; with incidents, `2 triggered  1 acked` is appended (acked omitted at 0); not on call but with incidents, just the ☎ and the counts; cleared when there is neither.
 - **Band**: shown only while you have at least one assigned incident (triggered or acknowledged); on call with none, only the footer line shows. One left-aligned row: a pager icon (turns red while any incident is triggered), the schedule name (trailing On-call trimmed), the escalation level (only above 1), a thin progress bar of the shift so far, the time left (e.g. `18h left`) and the local end time (`ends Sun 11:00`, with the date beyond 6 days); when you have incidents, `● N triggered` (red) and `○ N acked`. On a narrow window the bar goes first (under 80 columns), then the end time (under 60). **Open** on the right or `/oncall` opens the pane.
 - **Pane**: your assigned incidents (status, priority, service, age, title linking to PagerDuty), each with an **Investigate** button that submits a prompt as you asking Claude to investigate that incident; then the shift line, then the last error if any. **Refresh** fetches now.
 - **Toast**: once per newly seen triggered incident (title and service); not for acknowledged ones, and not repeated across sessions.
@@ -75,7 +75,7 @@ In a Code tab session in Claude Desktop:
 
 ```text
 /plugin marketplace add Geek0x0/claude-desktop-mods
-/plugin install oncall-band@claude-desktop-mods
+/plugin install oncall@claude-desktop-mods
 ```
 
 Then run `/reload-plugins` or start a new session.

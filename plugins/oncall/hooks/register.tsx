@@ -3,9 +3,9 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Data, Incident, Shift } from '../types'
 
-const PANE = 'oncall-band'
+const PANE = 'oncall'
 const data = atom(
-  { plugin: 'oncall-band', key: 'data' } as const,
+  { plugin: 'oncall', key: 'data' } as const,
   { shift: null, incidents: [], at: null, ocErr: null, incErr: null },
   { shape: 'data-2' },
 )
@@ -108,13 +108,22 @@ const trimName = (n: string) => n.replace(/\s+on[- ]call$/i, '')
 const shiftText = (s: Shift, now: number) =>
   `${s.name}${s.level > 1 ? ` · L${s.level}` : ''}${s.end ? ` · ${timeLeft(s.end, now)}, ends ${fmtEnd(s.end, now)}` : ''}`
 
-// Footer line: "☎ Linux Agent Team L2 11h left  2 triggered  1 acked"; undefined when idle.
+// " ▰▰▰▰▰▰▰▰▱▱" (10 cells, elapsed filled), or '' without both ends.
+const textBar = (s: Shift, now: number) => {
+  const f = progress(s, now)
+  if (f === null) return ''
+  const n = Math.round(f * 10)
+
+  return ` ${'▰'.repeat(n)}${'▱'.repeat(10 - n)}`
+}
+
+// Footer line: "☎ Linux Agent Team L2 ▰▰▰▰▰▰▰▰▱▱ 11h  2 triggered  1 acked"; undefined when idle.
 export const statusText = (d: Data) => {
   const trig = d.incidents.filter(i => i.status === 'triggered').length
   const ack = d.incidents.length - trig
   const sh = d.shift
   const parts = [
-    sh && `${trimName(sh.name)}${sh.level > 1 ? ` L${sh.level}` : ''}${sh.end ? ` ${timeLeft(sh.end, d.at ?? 0)}` : ''}`,
+    sh && `${trimName(sh.name)}${sh.level > 1 ? ` L${sh.level}` : ''}${textBar(sh, d.at ?? 0)}${sh.end ? ` ${timeLeft(sh.end, d.at ?? 0).replace(' left', '')}` : ''}`,
     d.incidents.length > 0 && `${trig} triggered`,
     ack > 0 && `${ack} acked`,
   ].filter(Boolean)

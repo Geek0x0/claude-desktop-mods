@@ -1,13 +1,13 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { fmtEnd, timeLeft } from './register'
+import { fmtEnd, statusText, timeLeft } from './register'
 
 const NOW = Date.parse('2026-12-03T12:00:00Z')
 
 const PANE = {
-  plugin: 'oncall-band',
+  plugin: 'oncall',
   component: 'Pane',
-  requestId: 'oncall-band',
+  requestId: 'oncall',
   props: {
     title: 'On call',
     isFocused: false,
@@ -19,7 +19,7 @@ const PANE = {
 } as const
 
 const BAND = {
-  plugin: 'oncall-band',
+  plugin: 'oncall',
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
@@ -155,25 +155,25 @@ test('band hidden when on call with no incidents; footer carries it', async ($, 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
   await ui.unmount()
-  expect(statuses.at(-1)).toBe('☎ Linux Agent Team L2 4d left')
+  expect(statuses.at(-1)).toBe('☎ Linux Agent Team L2 ▰▰▰▰▱▱▱▱▱▱ 4d')
 })
 
 test('footer text: quiet, level, incidents, acked omitted at 0, off call, idle, no repeats', async ($, on) => {
   const w = world({ oncalls: [{ ...SHIFT, escalation_level: 1, end: '2026-12-04T00:30:00Z' }] })
   const { clock, statuses } = setup(on, w)
   await start($, clock)
-  expect(statuses).toEqual(['☎ Linux Agent Team 12h left'])
+  expect(statuses).toEqual(['☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 12h'])
 
   await clock.advance(90_000) // unchanged data: no repeat call
   expect(statuses.length).toBe(1)
 
   w.incidents.push(inc('A', 'triggered'), inc('C', 'triggered'))
   await clock.advance(90_000)
-  expect(statuses.at(-1)).toBe('☎ Linux Agent Team 12h left  2 triggered')
+  expect(statuses.at(-1)).toBe('☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 12h  2 triggered')
 
   w.incidents.push(inc('B', 'acknowledged'))
   await clock.advance(90_000)
-  expect(statuses.at(-1)).toBe('☎ Linux Agent Team 12h left  2 triggered  1 acked')
+  expect(statuses.at(-1)).toBe('☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 12h  2 triggered  1 acked')
 })
 
 test('footer: off call with incidents is counts only; idle clears it', async ($, on) => {
@@ -217,6 +217,19 @@ test('level 1 is not shown, and the live entry wins over an expired one', async 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await text(ui, /Linux/)).toBe('Linux Agent Team')
   await ui.unmount()
+})
+
+test('footer text bar: 0%, 100%, rounding, none without start/end', () => {
+  const T0 = Date.parse('2026-12-03T00:00:00Z')
+  const sh = { name: 'Q On-call', level: 1, start: '2026-12-03T00:00:00Z', end: '2026-12-04T00:00:00Z' }
+  const line = (shift: any, frac: number) =>
+    statusText({ shift, incidents: [], at: T0 + frac * 86_400_000, ocErr: null, incErr: null })
+  expect(line(sh, 0)).toBe('☎ Q ▱▱▱▱▱▱▱▱▱▱ 1d')
+  expect(line(sh, 1)).toBe('☎ Q ▰▰▰▰▰▰▰▰▰▰ <1m')
+  expect(line(sh, 0.84)).toContain(' ▰▰▰▰▰▰▰▰▱▱ ')
+  expect(line(sh, 0.86)).toContain(' ▰▰▰▰▰▰▰▰▰▱ ')
+  expect(line({ ...sh, start: null }, 0.5)).toBe('☎ Q 12h')
+  expect(line({ ...sh, end: null }, 0.5)).toBe('☎ Q')
 })
 
 test('time left and end formatting edges', () => {

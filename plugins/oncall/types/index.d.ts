@@ -26,6 +26,6 @@ export type Data = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'oncall-band': { data: Shaped<Data> }
+    'oncall': { data: Shaped<Data> }
   }
 }

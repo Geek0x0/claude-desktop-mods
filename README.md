@@ -25,7 +25,7 @@ Each mod is a separate plugin; install only the ones you want. Features, setting
 | [`zh-reply`](plugins/zh-reply) | 1.1.0 | 对话回复一律用中文，代码、提交、PR、Jira、Slack 保持英文<br>Keeps conversational replies in Chinese; code, commits, PRs and tickets stay in English |
 | [`pr-status`](plugins/pr-status) | 1.6.0 | 输入框上方的栏和 `/pr-status` 面板列出会话碰过的 GitHub PR（状态、合并情况、评审结论、CI）<br>A band above the prompt and a `/pr-status` pane for the GitHub PRs the session touched (state, merge status, review decision, CI) |
 | [`commit-guard`](plugins/commit-guard) | 0.2.0 | 守住模型经 Bash 执行的 git 操作：`docs/superpowers/` 不入库，禁止 `git add -A` 这类一把梭暂存，`git push` 和 `gh pr create/merge` 先问你<br>Guards git run through Bash: keeps `docs/superpowers/` out of commits, blocks blanket staging like `git add -A`, asks before `git push` and `gh pr create/merge` |
-| [`oncall-band`](plugins/oncall-band) | 0.3.0 | 输入框上方的栏和 `/oncall` 面板显示你的 PagerDuty 值班状态和分配给你的 incident，新的 triggered 弹提示，一键让 Claude 去排查<br>A band above the prompt and an `/oncall` pane for your PagerDuty on-call shift and assigned incidents, a toast for each new triggered one, and a button that asks Claude to investigate |
+| [`oncall`](plugins/oncall) | 0.4.0 | 输入框上方的栏和 `/oncall` 面板显示你的 PagerDuty 值班状态和分配给你的 incident，新的 triggered 弹提示，一键让 Claude 去排查<br>A band above the prompt and an `/oncall` pane for your PagerDuty on-call shift and assigned incidents, a toast for each new triggered one, and a button that asks Claude to investigate |
 
 ## 安装 / Install
 
@@ -42,7 +42,7 @@ claude plugin install jira-link@claude-desktop-mods
 claude plugin install zh-reply@claude-desktop-mods
 claude plugin install pr-status@claude-desktop-mods
 claude plugin install commit-guard@claude-desktop-mods
-claude plugin install oncall-band@claude-desktop-mods
+claude plugin install oncall@claude-desktop-mods
 ```
 
 装完在会话里输入 `/reload-plugins`，或者新开一个会话。
