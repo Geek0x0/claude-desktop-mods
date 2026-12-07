@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { fmtEnd, timeLeft } from './register'
+
 const NOW = Date.parse('2026-12-03T12:00:00Z')
 
 const PANE = {
@@ -91,19 +93,59 @@ const world = (extra: Partial<World> = {}): World => ({ oncalls: [], incidents: 
 const start = ($: any, clock: any) =>
   $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true }).then(() => clock.settle())
 
-test('on call: the band shows schedule, level, end and counts on every surface', async ($, on) => {
+const all = async (ui: any, type: string) => (await ui.findAll({ type })) as any[]
+
+test('on call: the band shows name, level, time left, end and counts; Svg on desktop', async ($, on) => {
   const w = world({ oncalls: [SHIFT], incidents: [inc('A', 'triggered'), inc('B', 'acknowledged'), inc('C', 'triggered')] })
   const { clock } = setup(on, w)
   await start($, clock)
 
   for (const surface of surfaces) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await text(ui, /^On call/)).toMatch(/^On call · Linux Agent Team On-call · L2 · until \w{3} \d+ \d\d:\d\d$/)
-    expect(await text(ui, /triggered/)).toBe('2 triggered')
+    expect(await text(ui, /Linux/)).toBe('Linux Agent Team  L2')
+    expect(await text(ui, /left$/)).toBe('4d left')
+    expect(await text(ui, /^ends /)).toMatch(/^ends Mon \d\d:\d\d$|^ends \w{3} \d\d:\d\d$/)
+    expect(await text(ui, /triggered/)).toBe('● 2 triggered')
     expect((await ui.find({ type: 'Text', text: /triggered/ }))?.props.color).toBe('error')
-    expect(await text(ui, /acknowledged/)).toBe('1 acknowledged')
+    expect(await text(ui, /acked/)).toBe('○ 1 acked')
+    expect(await ui.find({ type: 'Button' })).toBeDefined()
+    if (surface === 'desktop') expect((await all(ui, 'Svg')).length).toBe(2)
     await ui.unmount()
   }
+})
+
+test('quiet band: no counts, calm colors; firing turns icon and bar to the error color', async ($, on) => {
+  const w = world({ oncalls: [SHIFT] })
+  const { clock } = setup(on, w)
+  await start($, clock)
+  let ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await text(ui, /triggered|acked/)).toBeUndefined()
+  let svgs = await all(ui, 'Svg')
+  expect(svgs.length).toBe(2)
+  for (const s of svgs) {
+    expect(s.props.source).not.toContain('#f85149')
+    expect(s.props.source).toContain('color-scheme:light dark;background:transparent')
+    expect(s.props.source).toContain('prefers-color-scheme:light')
+    expect(s.props.width).toBeDefined()
+    expect(s.props.height).toBeDefined()
+  }
+  await ui.unmount()
+
+  w.incidents.push(inc('A', 'triggered'))
+  await clock.advance(90_000)
+  ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  svgs = await all(ui, 'Svg')
+  expect(svgs.every(s => s.props.source.includes('#f85149'))).toBe(true)
+  await ui.unmount()
+})
+
+test('0 triggered with acked incidents is subtle', async ($, on) => {
+  const { clock } = setup(on, world({ oncalls: [SHIFT], incidents: [inc('B', 'acknowledged')] }))
+  await start($, clock)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await text(ui, /triggered/)).toBe('● 0 triggered')
+  expect((await ui.find({ type: 'Text', text: /triggered/ }))?.props.color).toBe('subtle')
+  await ui.unmount()
 })
 
 test('level 1 is not shown, and the live entry wins over an expired one', async ($, on) => {
@@ -114,7 +156,88 @@ test('level 1 is not shown, and the live entry wins over an expired one', async 
   const { clock } = setup(on, w)
   await start($, clock)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await text(ui, /^On call/)).toMatch(/^On call · Linux Agent Team On-call · until /)
+  expect(await text(ui, /Linux/)).toBe('Linux Agent Team')
+  await ui.unmount()
+})
+
+test('time left and end formatting edges', () => {
+  const t = (iso: string) => timeLeft(iso, NOW)
+  expect(t('2026-12-03T12:00:30Z')).toBe('<1m left')
+  expect(t('2026-12-03T11:00:00Z')).toBe('<1m left')
+  expect(t('2026-12-03T12:01:00Z')).toBe('1m left')
+  expect(t('2026-12-03T12:45:00Z')).toBe('45m left')
+  expect(t('2026-12-03T13:00:00Z')).toBe('1h left')
+  expect(t('2026-12-04T06:00:00Z')).toBe('18h left')
+  expect(t('2026-12-04T11:59:00Z')).toBe('23h left')
+  expect(t('2026-12-04T12:00:00Z')).toBe('1d left')
+  expect(t('2026-12-06T12:00:00Z')).toBe('3d left')
+
+  expect(fmtEnd('2026-12-09T12:00:00Z', NOW)).toMatch(/^\w{3} \d\d:\d\d$/)
+  expect(fmtEnd('2026-12-10T12:00:00Z', NOW)).toMatch(/^Dec \d+ \d\d:\d\d$/)
+})
+
+for (const [label, patch] of [['start', { start: undefined }], ['end', { end: undefined }]] as const) {
+  test(`the bar is hidden without ${label}`, async ($, on) => {
+    const { clock } = setup(on, world({ oncalls: [{ ...SHIFT, ...patch }] }))
+    await start($, clock)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect((await all(ui, 'Svg')).length).toBe(1)
+    expect(await text(ui, /Linux/)).toBeDefined()
+    expect(await text(ui, /left$/)).toBe(label === 'end' ? undefined : '4d left')
+    await ui.unmount()
+  })
+}
+
+test('width tiers: <80 drops the bar, <60 drops the end time, counts and Open stay', async ($, on) => {
+  const { clock } = setup(on, world({ oncalls: [SHIFT], incidents: [inc('A', 'triggered')] }))
+  await start($, clock)
+  for (const [cols, svgs, ends] of [[100, 2, true], [79, 1, true], [59, 1, false]] as const) {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols }, surface: 'desktop' })
+    expect((await all(ui, 'Svg')).length).toBe(svgs)
+    expect(!!(await text(ui, /^ends /))).toBe(ends)
+    expect(await text(ui, /left$/)).toBeDefined()
+    expect(await text(ui, /triggered/)).toBe('● 1 triggered')
+    expect(await ui.find({ type: 'Button' })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+for (const [tag, shown] of [['data-1', false], ['data-2', true]] as const) {
+  test(`state stored under ${tag} ${shown ? 'is kept' : '(0.1.0) reads as the initial value'}`, async ($, on) => {
+    const { clock } = setup(on, world({ oncalls: [SHIFT] }))
+    let last: any
+    let seed: any
+    on('state.set', ($: any, e: any, next: any) => {
+      last = e.value
+
+      return next(e)
+    })
+    on('state.get', ($: any, e: any, next: any) => (seed ? { value: { value: seed, version: 99 } } : next(e)))
+    on('ui.render', ($: any, e: any) => {
+      const { Text } = $.ui.resolve(e)
+
+      return <Text>engine</Text>
+    })
+    await start($, clock)
+    // What a reload finds: the value written earlier, under the old or the current tag.
+    seed = { ...last, shape: tag }
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await text(ui, /Linux/)).toBe(shown ? 'Linux Agent Team  L2' : undefined)
+    if (!shown) expect(await text(ui, /^engine$/)).toBe('engine')
+    await ui.unmount()
+  })
+}
+
+test('a cached oncall entry without start is stale and refetched', async ($, on) => {
+  const w = world({ oncalls: [SHIFT] })
+  const { clock } = setup(on, w, {
+    oncall: { at: NOW - 10_000, value: { name: 'Old', level: 1, end: null } },
+    userId: 'PJ0F8WD',
+  })
+  await start($, clock)
+  expect(w.calls.map(c => c.tool)).toContain('list_oncalls')
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await text(ui, /Linux/)).toBeDefined()
   await ui.unmount()
 })
 
@@ -131,8 +254,8 @@ test('not on call with incidents still shows the band, counts only', async ($, o
   const { clock } = setup(on, world({ incidents: [inc('A', 'triggered')] }))
   await start($, clock)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await text(ui, /^On call/)).toBeUndefined()
-  expect(await text(ui, /triggered/)).toBe('1 triggered')
+  expect(await text(ui, /left$/)).toBeUndefined()
+  expect(await text(ui, /triggered/)).toBe('● 1 triggered')
   await ui.unmount()
 })
 
@@ -173,7 +296,7 @@ test('a fetch another session did recently is skipped and its result shared', as
   const w = world({ oncalls: [SHIFT], incidents: [inc('X', 'triggered')] })
   const { clock, toasts } = setup(on, w, {
     incidents: { at: NOW - 10_000, value: [{ id: 'Z', number: 1, status: 'triggered', title: 'shared', service: 'S', createdAt: '2026-12-03T11:00:00Z' }] },
-    oncall: { at: NOW - 10_000, value: { name: 'Shared sched', level: 1, end: null } },
+    oncall: { at: NOW - 10_000, value: { name: 'Shared sched', start: null, level: 1, end: null } },
     userId: 'PJ0F8WD',
   })
   await start($, clock)
@@ -181,8 +304,8 @@ test('a fetch another session did recently is skipped and its result shared', as
   expect(toasts).toEqual([])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await text(ui, /^On call/)).toBe('On call · Shared sched')
-  expect(await text(ui, /triggered/)).toBe('1 triggered')
+  expect(await text(ui, /Shared/)).toBe('Shared sched')
+  expect(await text(ui, /triggered/)).toBe('● 1 triggered')
   await ui.unmount()
 
   await clock.advance(90_000) // now the shared copy is stale: fetch
@@ -222,8 +345,8 @@ test('an MCP failure keeps the old data and shows the error in the pane', async 
   await clock.advance(600_000)
 
   const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await text(band, /triggered/)).toBe('1 triggered')
-  expect(await text(band, /^On call/)).toBeDefined()
+  expect(await text(band, /triggered/)).toBe('● 1 triggered')
+  expect(await text(band, /Linux/)).toBeDefined()
   await band.unmount()
 
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
@@ -267,7 +390,7 @@ test('the pane lists incidents and Investigate submits a prompt', async ($, on) 
   expect(await text(ui, /^60m$|^1h$/)).toBeDefined()
   const link = await ui.find({ type: 'Link', text: /title Q2N/ })
   expect(link?.props.href).toBe('https://app.pagerduty.com/incidents/Q2N1PAC94YURAI')
-  expect(await text(ui, /^On call: Linux Agent Team On-call · L2/)).toBeDefined()
+  expect(await text(ui, /^On call: Linux Agent Team On-call · L2 · 4d left, ends /)).toBeDefined()
 
   await ui.press({ key: 'investigate:Q2N1PAC94YURAI' })
   await clock.settle()

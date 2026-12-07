@@ -2,13 +2,13 @@
 
 中文在前，English below.
 
-为 **Claude 桌面 App 的 Code 页** 做的 mod：输入框上方的栏显示你的 PagerDuty 值班状态和分配给你的 incident，`/oncall` 打开面板。当前版本：**0.1.0**。
+为 **Claude 桌面 App 的 Code 页** 做的 mod：输入框上方的栏显示你的 PagerDuty 值班状态和分配给你的 incident，`/oncall` 打开面板。当前版本：**0.2.0**。
 
 > 非官方项目，与 Anthropic、PagerDuty 无关。
 
 ## 功能
 
-- **栏**：值班时显示排班名、级别（大于 1 才显示）和换班结束的本地时间；有 incident 时再显示 triggered（红色）和 acknowledged 数量。既没值班也没有 incident 时栏隐藏。点 **Details** 或输入 `/oncall` 打开面板。
+- **栏**：靠左一行：寻呼机图标（有 triggered 时变红）、排班名（去掉结尾的 On-call）、级别（大于 1 才显示）、本班已过比例的细进度条、剩余时间（如 `18h left`）和结束的本地时间（`ends Sun 11:00`，超过 6 天带日期）；有 incident 时再显示 `● N triggered`（红色）和 `○ N acked`。窗口窄时先去掉进度条（小于 80 列），再去掉结束时间（小于 60 列）。既没值班也没有 incident 时栏隐藏。点右侧 **Open** 或输入 `/oncall` 打开面板。
 - **面板**：分配给你的 incident 列表（状态、优先级、服务、已过时间、标题链接到 PagerDuty），每条带 **Investigate** 按钮，会以你的名义发一条提示词，让 Claude 排查该 incident；下面是值班信息，最后是最近一次错误。**Refresh** 立即重新拉取。
 - **弹提示**：每个新出现的 triggered incident 弹一次（标题和服务）；acknowledged 的不弹；多个会话之间不会重复弹。
 - **轮询**：incident 约每 90 秒，值班约每 10 分钟。多个会话共用结果，别的会话刚拉过就跳过。
@@ -49,13 +49,13 @@
 
 # oncall-band (English)
 
-For the **Code tab of Claude Desktop**: a band above the prompt shows your PagerDuty on-call state and assigned incidents, and `/oncall` opens a pane. Current version: **0.1.0**.
+For the **Code tab of Claude Desktop**: a band above the prompt shows your PagerDuty on-call state and assigned incidents, and `/oncall` opens a pane. Current version: **0.2.0**.
 
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic or PagerDuty.
 
 ## What it does
 
-- **Band**: when on call, the schedule name, the escalation level (only above 1) and when the shift ends in local time; when you have incidents, the triggered (red) and acknowledged counts. Hidden when you are not on call and have no incidents. **Details** or `/oncall` opens the pane.
+- **Band**: one left-aligned row: a pager icon (turns red while any incident is triggered), the schedule name (trailing On-call trimmed), the escalation level (only above 1), a thin progress bar of the shift so far, the time left (e.g. `18h left`) and the local end time (`ends Sun 11:00`, with the date beyond 6 days); when you have incidents, `● N triggered` (red) and `○ N acked`. On a narrow window the bar goes first (under 80 columns), then the end time (under 60). Hidden when you are not on call and have no incidents. **Open** on the right or `/oncall` opens the pane.
 - **Pane**: your assigned incidents (status, priority, service, age, title linking to PagerDuty), each with an **Investigate** button that submits a prompt as you asking Claude to investigate that incident; then the shift line, then the last error if any. **Refresh** fetches now.
 - **Toast**: once per newly seen triggered incident (title and service); not for acknowledged ones, and not repeated across sessions.
 - **Polling**: incidents about every 90 s, on-call about every 10 min. Sessions share one result: a fetch another session did recently is skipped.

@@ -7,7 +7,7 @@ const PANE = 'oncall-band'
 const data = atom(
   { plugin: 'oncall-band', key: 'data' } as const,
   { shift: null, incidents: [], at: null, ocErr: null, incErr: null },
-  { shape: 'data-1' },
+  { shape: 'data-2' },
 )
 
 const INC_EVERY = 90_000
@@ -58,21 +58,25 @@ export const pickShift = (entries: Rec[], now: number): Shift | null => {
 
   return {
     name: String(live.schedule?.summary ?? live.escalation_policy?.summary ?? 'On call'),
+    start: live.start ? String(live.start) : null,
     level: Number(live.escalation_level) || 1,
     end: live.end ? String(live.end) : null,
   }
 }
 
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pad = (n: number) => String(n).padStart(2, '0')
 
-// Local time, "Dec 7 10:00".
-export const fmtEnd = (iso: string) => {
+// Local time, "Sun 11:00"; "Dec 7 11:00" when more than 6 days past `now`.
+export const fmtEnd = (iso: string, now: number | null = null) => {
   const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-  return Number.isNaN(d.getTime())
-    ? iso
-    : `${MON[d.getMonth()]} ${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return now !== null && d.getTime() - now > 6 * 86_400_000
+    ? `${MON[d.getMonth()]} ${d.getDate()} ${hm}`
+    : `${DAY[d.getDay()]} ${hm}`
 }
 
 export const age = (from: string, now: number | null) => {
@@ -82,8 +86,46 @@ export const age = (from: string, now: number | null) => {
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`
 }
 
-const shiftText = (s: Shift) =>
-  `${s.name}${s.level > 1 ? ` · L${s.level}` : ''}${s.end ? ` · until ${fmtEnd(s.end)}` : ''}`
+// "45m left", "18h left", "3d left", "<1m left".
+export const timeLeft = (end: string, now: number) => {
+  const m = Math.floor((Date.parse(end) - now) / 60_000)
+  if (!(m >= 1)) return '<1m left'
+
+  return `${m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`} left`
+}
+
+// Elapsed fraction of the shift, or null without both ends.
+export const progress = (s: Shift, now: number) => {
+  const a = s.start ? Date.parse(s.start) : NaN
+  const b = s.end ? Date.parse(s.end) : NaN
+  if (!(b > a)) return null
+
+  return Math.min(1, Math.max(0, (now - a) / (b - a)))
+}
+
+const trimName = (n: string) => n.replace(/\s+on[- ]call$/i, '')
+
+const shiftText = (s: Shift, now: number) =>
+  `${s.name}${s.level > 1 ? ` · L${s.level}` : ''}${s.end ? ` · ${timeLeft(s.end, now)}, ends ${fmtEnd(s.end, now)}` : ''}`
+
+const BAR_W = 56
+const svg = (inner: string, w: number, h: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="color-scheme:light dark;background:transparent">${inner}</svg>`
+export const barSvg = (frac: number, firing: boolean) =>
+  svg(
+    `<style>.t{fill:#ffffff26}.f{fill:${firing ? '#f85149' : '#9aa0a6'}}@media (prefers-color-scheme:light){.t{fill:#00000020}.f{fill:${firing ? '#cf222e' : '#6e7781'}}}</style>` +
+      `<rect class="t" width="${BAR_W}" height="4" y="2" rx="2"/><rect class="f" width="${Math.round(frac * BAR_W)}" height="4" y="2" rx="2"/>`,
+    BAR_W,
+    8,
+  )
+
+export const pagerSvg = (firing: boolean) =>
+  svg(
+    `<style>g{stroke:${firing ? '#f85149' : '#9aa0a6'}}@media (prefers-color-scheme:light){g{stroke:${firing ? '#cf222e' : '#6e7781'}}}</style>` +
+      '<g fill="none" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="3" width="12" height="10" rx="2"/><rect x="4.5" y="5.5" width="7" height="2.5" rx=".5"/><path d="M5 11h1.5M9 11h2"/></g>',
+    16,
+    16,
+  )
 
 // Toast each triggered incident no session has seen yet; seen ids live in $.store.
 const toastNew = async ($: EngineInterface, list: Incident[]) => {
@@ -131,7 +173,8 @@ const pollOncall = async ($: EngineInterface, server: string, force: boolean) =>
   const cached = (await $.store.get('oncall')) as Cache<Shift | null> | undefined
   let shift: Shift | null | undefined
   let err: string | null = null
-  if (!force && cached && now - cached.at < OC_FRESH) {
+  // A 0.1.0 entry has no `start`: refetch.
+  if (!force && cached && now - cached.at < OC_FRESH && !(cached.value && cached.value.start === undefined)) {
     shift = cached.value
   } else {
     try {
@@ -150,6 +193,7 @@ const pollOncall = async ($: EngineInterface, server: string, force: boolean) =>
   }
   await update($, data, d => ({
     ...d,
+    at: now,
     shift: shift !== undefined ? shift : cached ? cached.value : d.shift,
     ocErr: err,
   }))
@@ -196,24 +240,50 @@ export const register: Register = (on, options) => {
     const d = await read($, data)
     if ((!d.shift && d.incidents.length === 0) || e.props.hasSurvey) return next(e)
 
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const tbl = $.ui.resolve(e)
+    const { Box, Button, Text } = tbl
     const trig = d.incidents.filter(i => i.status === 'triggered').length
     const ack = d.incidents.filter(i => i.status === 'acknowledged').length
+    const sh = d.shift
+    const now = d.at ?? 0
+    // Width tiers: >=80 all, 60-79 no bar, <60 no end time; counts and Open stay.
+    const cols = e.props.bodyColumns
+    const frac = sh && cols >= 80 ? progress(sh, now) : null
+    const level = sh ? sh.level : 1
+    const cells = frac === null ? 0 : Math.round(frac * 10)
 
     return (
-      <Box paddingX={1} gap={1} alignItems="center" width={e.props.bodyColumns}>
-        {d.shift && (
-          <Box flexShrink={1} minWidth={0}>
-            <Text size="body" wrap="truncate-end">{`On call · ${shiftText(d.shift)}`}</Text>
-          </Box>
-        )}
-        {d.incidents.length > 0 && (
-          <Text color={trig ? 'error' : 'subtle'} size="body">{`${trig} triggered`}</Text>
-        )}
-        {d.incidents.length > 0 && (
-          <Text color="subtle" size="body">{`${ack} acknowledged`}</Text>
-        )}
-        <Button key="open" plain label="Details" onPress={() => $.ui.open({ id: PANE, title: 'On call' })} />
+      <Box paddingX={1} width={cols} justifyContent="space-between" alignItems="center">
+        <Box gap={2} alignItems="center" flexShrink={1} minWidth={0}>
+          {sh && (
+            <Box gap={1} alignItems="center" flexShrink={1} minWidth={0}>
+              {'Svg' in tbl ? (
+                <tbl.Svg source={pagerSvg(trig > 0)} alt="on call" width={16} height={16} />
+              ) : (
+                <Text color={trig ? 'error' : undefined} size="body">☎</Text>
+              )}
+              <Box flexShrink={1} minWidth={0}>
+                <Text size="body" wrap="truncate-end">{`${trimName(sh.name)}${level > 1 ? `  L${level}` : ''}`}</Text>
+              </Box>
+            </Box>
+          )}
+          {sh && frac !== null && ('Svg' in tbl ? (
+            <tbl.Svg source={barSvg(frac, trig > 0)} alt="shift progress" width={BAR_W} height={8} />
+          ) : (
+            <Text color={trig ? 'error' : undefined} dimColor size="body">{'━'.repeat(cells) + '─'.repeat(10 - cells)}</Text>
+          ))}
+          {sh?.end && <Text size="body" wrap="clip">{timeLeft(sh.end, now)}</Text>}
+          {sh?.end && cols >= 60 && (
+            <Text color="subtle" size="body" wrap="clip">{`ends ${fmtEnd(sh.end, now)}`}</Text>
+          )}
+          {d.incidents.length > 0 && (
+            <Text color={trig ? 'error' : 'subtle'} size="body" wrap="clip">{`● ${trig} triggered`}</Text>
+          )}
+          {d.incidents.length > 0 && (
+            <Text color="subtle" size="body" wrap="clip">{`○ ${ack} acked`}</Text>
+          )}
+        </Box>
+        <Button key="open" plain label="Open" onPress={() => $.ui.open({ id: PANE, title: 'On call' })} />
       </Box>
     )
   })
@@ -264,7 +334,7 @@ export const register: Register = (on, options) => {
             </Box>
           </Box>
         ))}
-        <Text color="subtle">{d.shift ? `On call: ${shiftText(d.shift)}` : 'Not on call.'}</Text>
+        <Text color="subtle">{d.shift ? `On call: ${shiftText(d.shift, d.at ?? 0)}` : 'Not on call.'}</Text>
         {errors.map(t => (
           <Text color="error">{String(t)}</Text>
         ))}

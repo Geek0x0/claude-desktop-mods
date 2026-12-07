@@ -11,13 +11,14 @@ export type Incident = {
 export type Shift = {
   name: string
   level: number
+  start: string | null
   end: string | null
 }
 
 export type Data = {
   shift: Shift | null
   incidents: Incident[]
-  // Fetch time of the last incident poll, the base for incident ages.
+  // Plugin clock at the last poll: the base for incident ages, time left and shift progress.
   at: number | null
   ocErr: string | null
   incErr: string | null
