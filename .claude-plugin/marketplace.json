@@ -54,6 +54,13 @@
       "description": "Guards git through Bash: keeps docs/superpowers local, blocks blanket staging, asks before push and PR create/merge",
       "category": "productivity",
       "tags": ["mod", "git", "desktop"]
+    },
+    {
+      "name": "oncall-band",
+      "source": "./plugins/oncall-band",
+      "description": "Band above the prompt and an /oncall pane for your PagerDuty on-call shift and assigned incidents, with toasts and an Investigate button",
+      "category": "productivity",
+      "tags": ["mod", "pagerduty", "oncall", "desktop"]
     }
   ]
 }

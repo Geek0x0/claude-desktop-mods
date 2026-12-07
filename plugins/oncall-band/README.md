@@ -1,0 +1,93 @@
+# oncall-band
+
+中文在前，English below.
+
+为 **Claude 桌面 App 的 Code 页** 做的 mod：输入框上方的栏显示你的 PagerDuty 值班状态和分配给你的 incident，`/oncall` 打开面板。当前版本：**0.1.0**。
+
+> 非官方项目，与 Anthropic、PagerDuty 无关。
+
+## 功能
+
+- **栏**：值班时显示排班名、级别（大于 1 才显示）和换班结束的本地时间；有 incident 时再显示 triggered（红色）和 acknowledged 数量。既没值班也没有 incident 时栏隐藏。点 **Details** 或输入 `/oncall` 打开面板。
+- **面板**：分配给你的 incident 列表（状态、优先级、服务、已过时间、标题链接到 PagerDuty），每条带 **Investigate** 按钮，会以你的名义发一条提示词，让 Claude 排查该 incident；下面是值班信息，最后是最近一次错误。**Refresh** 立即重新拉取。
+- **弹提示**：每个新出现的 triggered incident 弹一次（标题和服务）；acknowledged 的不弹；多个会话之间不会重复弹。
+- **轮询**：incident 约每 90 秒，值班约每 10 分钟。多个会话共用结果，别的会话刚拉过就跳过。
+- **`/oncall investigate <incident 编号>`**：和 **Investigate** 按钮发同一条提示词（按钮重绘后点不中时用它）；编号不在分配给你的列表里就只回一句说明，不发送。
+- 任何 MCP 失败都不会让 mod 报错：保留上次的数据，没有数据就隐藏栏，错误显示在面板里。
+- 文字只有英文。
+
+## 重要限制
+
+只有在 Claude 会话开着的时候才会轮询，**不能替代 PagerDuty 自己的呼叫通知**（App 推送、电话）。会话关了，就不会有任何提示。
+
+## 安装
+
+在 Code 页的会话里：
+
+```text
+/plugin marketplace add Geek0x0/claude-desktop-mods
+/plugin install oncall-band@claude-desktop-mods
+```
+
+然后 `/reload-plugins` 或新开会话。
+
+## 设置与要求
+
+- 需要已连接的 PagerDuty MCP 服务器（工具 `get_user_data`、`list_oncalls`、`list_incidents`）。
+- **`server`**：服务器名，与 `/mcp` 里显示的一致，默认 `pagerduty`。
+- 按钮偶尔会在重绘后点不中；点不动时用 `/oncall` 打开面板，或用 `/oncall investigate <编号>`。
+
+## 读取、存储、发送
+
+**读取**：通过引擎自己的 MCP 连接调用上面三个只读工具。**存储**：用户 id、最近的值班和 incident 结果与时间、已弹过提示的 incident id，存在 `$.store`（各会话共用）。**发送**：只有你按 **Investigate** 时才会向模型发一条提示词。
+
+## 源码和许可
+
+[github.com/Geek0x0/claude-desktop-mods](https://github.com/Geek0x0/claude-desktop-mods) · MIT
+
+---
+
+# oncall-band (English)
+
+For the **Code tab of Claude Desktop**: a band above the prompt shows your PagerDuty on-call state and assigned incidents, and `/oncall` opens a pane. Current version: **0.1.0**.
+
+> Unofficial fan project. Not affiliated with or endorsed by Anthropic or PagerDuty.
+
+## What it does
+
+- **Band**: when on call, the schedule name, the escalation level (only above 1) and when the shift ends in local time; when you have incidents, the triggered (red) and acknowledged counts. Hidden when you are not on call and have no incidents. **Details** or `/oncall` opens the pane.
+- **Pane**: your assigned incidents (status, priority, service, age, title linking to PagerDuty), each with an **Investigate** button that submits a prompt as you asking Claude to investigate that incident; then the shift line, then the last error if any. **Refresh** fetches now.
+- **Toast**: once per newly seen triggered incident (title and service); not for acknowledged ones, and not repeated across sessions.
+- **Polling**: incidents about every 90 s, on-call about every 10 min. Sessions share one result: a fetch another session did recently is skipped.
+- **`/oncall investigate <incident number>`** submits the same prompt as the **Investigate** button (for when a button misses a click after a redraw). A number that is not in your assigned list gets a short text reply and nothing is submitted.
+- No MCP failure throws out of a hook: the last good data stays, the band hides when there is none, and the error shows in the pane.
+- The text is in English only.
+
+## Important limit
+
+It only polls while a Claude session is open and is **not a substitute for PagerDuty's own paging** (app push, phone). With no session open you get no alert at all.
+
+## Install
+
+In a Code tab session in Claude Desktop:
+
+```text
+/plugin marketplace add Geek0x0/claude-desktop-mods
+/plugin install oncall-band@claude-desktop-mods
+```
+
+Then run `/reload-plugins` or start a new session.
+
+## Settings and requirements
+
+- A connected PagerDuty MCP server (tools `get_user_data`, `list_oncalls`, `list_incidents`).
+- **`server`**: the server's name as `/mcp` lists it; default `pagerduty`.
+- A button can miss a click right after a redraw; use `/oncall` to open the pane, or `/oncall investigate <number>`, then.
+
+## What it reads, stores and sends
+
+**Reads**: the three read-only tools above, through the engine's own MCP connection. **Stores**: your user id, the last on-call and incident results with their fetch time, and the ids of incidents already toasted, in `$.store` (shared by every session). **Sends**: a prompt to the model only when you press **Investigate**.
+
+## Source and license
+
+[github.com/Geek0x0/claude-desktop-mods](https://github.com/Geek0x0/claude-desktop-mods) · MIT

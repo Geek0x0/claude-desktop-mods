@@ -1,0 +1,26 @@
+{
+  "name": "oncall-band",
+  "version": "0.1.0",
+  "description": "A band above the prompt and an /oncall pane for your PagerDuty on-call shift and assigned incidents, with a toast for each new triggered incident and a button that asks Claude to investigate one.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Kody.S",
+    "url": "https://github.com/Geek0x0"
+  },
+  "repository": "https://github.com/Geek0x0/claude-desktop-mods",
+  "license": "MIT",
+  "keywords": [
+    "mod",
+    "pagerduty",
+    "oncall",
+    "desktop"
+  ],
+  "userConfig": {
+    "server": {
+      "type": "string",
+      "title": "PagerDuty MCP server / PagerDuty MCP 服务器",
+      "description": "Name of the PagerDuty MCP server as /mcp lists it · /mcp 里显示的 PagerDuty MCP 服务器名",
+      "default": "pagerduty"
+    }
+  }
+}
