@@ -1,6 +1,35 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
-const start = async ($: any, on: any) => {
+type World = {
+  calls: { server: string; tool: string; args: any }[]
+  nodes: Record<string, any>
+  fail?: string
+  badKeys?: string[]
+}
+const world = (): World => ({ calls: [], nodes: {} })
+const node = (key: string, summary: string, status: string, category: string) => ({
+  key,
+  fields: { summary, status: { name: status, statusCategory: { key: category } } },
+  webUrl: `https://acme.atlassian.net/browse/${key}`,
+})
+const mcp = (on: any, w: World) =>
+  on('mcp.call', (_: any, e: any) => {
+    w.calls.push(e)
+    if (w.fail) return { deny: w.fail }
+    const body =
+      e.tool === 'getAccessibleAtlassianResources'
+        ? { data: { resources: [{ cloudId: 'abc-123', url: 'https://acme.atlassian.net' }] } }
+        : { issues: { nodes: (e.args.jql.match(/[A-Z]+-\d+/g) ?? []).map((k: string) => w.nodes[k]).filter(Boolean) } }
+    if (w.badKeys?.some(k => e.args.jql?.includes(k)) && e.tool !== 'getAccessibleAtlassianResources')
+      return { value: { isError: true, content: [{ type: 'text', text: 'unknown key' }] } }
+
+    return { value: { isError: false, content: [{ type: 'text', text: JSON.stringify(body) }] } }
+  })
+
+const start = async ($: any, on: any, w: World = world()) => {
+  mock.store(on, {})
+  const clock = mock.clock(on, { now: 0 })
+  mcp(on, w)
   const seen: { toast: unknown[] } = { toast: [] }
   on('command.register', () => ({ value: { command: 'jira' } }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
@@ -15,6 +44,8 @@ const start = async ($: any, on: any) => {
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   return {
+    w,
+    clock,
     seen,
     pane,
     env,
@@ -152,4 +183,119 @@ test('with JIRA_BASE_URL the keys link to the ticket, else a hint shows', async 
   expect(await ui.find({ type: 'Text', text: /↗/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /JIRA_BASE_URL/ })).toBeTruthy()
   await ui.unmount()
+})
+
+const mount = ($: any) => $.ui.mount({ ...PANE, surface: 'desktop' })
+const searches = (w: World) => w.calls.filter(c => c.tool === 'searchJiraIssuesUsingJql')
+
+test('details are fetched on add with one JQL, cloudId looked up once and cached', async ($, on) => {
+  const w = world()
+  w.nodes = { 'FF-1': node('FF-1', 'Fix login', 'Ready for Test', 'indeterminate'), 'AB-2': node('AB-2', 'Docs', 'Done', 'done') }
+  const { jira, clock } = await start($, on, w)
+
+  await jira('link FF-1')
+  await clock.settle()
+  await jira('link ab-2')
+  await clock.settle()
+
+  expect(w.calls.filter(c => c.tool === 'getAccessibleAtlassianResources')).toHaveLength(1)
+  expect(w.calls.every(c => c.server === 'claude.ai Atlassian MCP')).toBe(true)
+  expect(searches(w).map(c => c.args)).toEqual([
+    { cloudId: 'abc-123', jql: 'key in (FF-1)', fields: ['summary', 'status'], maxResults: 50 },
+    { cloudId: 'abc-123', jql: 'key in (FF-1, AB-2)', fields: ['summary', 'status'], maxResults: 50 },
+  ])
+
+  const ui = await mount($)
+  expect(await ui.find({ type: 'Text', text: /Fix login/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /Ready for Test/ }))?.props.color).toBe('suggestion')
+  expect((await ui.find({ type: 'Text', text: /^Done$/ }))?.props.color).toBe('success')
+  expect((await ui.find({ type: 'Link' }))?.props.href).toBe('https://acme.atlassian.net/browse/AB-2')
+  expect(await ui.find({ type: 'Text', text: /JIRA_BASE_URL/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('cloudId is the JIRA_BASE_URL hostname when set', async ($, on) => {
+  const w = world()
+  const { jira, clock, env } = await start($, on, w)
+  env.base = 'https://acme.atlassian.net/'
+  await jira('link FF-1')
+  await clock.settle()
+
+  expect(w.calls.map(c => c.tool)).toEqual(['searchJiraIssuesUsingJql'])
+  expect(w.calls[0]!.args.cloudId).toBe('acme.atlassian.net')
+})
+
+test('no keys, no call; /jira show and the 5 minute timer refresh', async ($, on) => {
+  const w = world()
+  w.nodes = { 'FF-1': node('FF-1', 'Fix login', 'To Do', 'new') }
+  const { jira, clock } = await start($, on, w)
+
+  await jira('show')
+  await clock.advance(300_000)
+  expect(w.calls).toHaveLength(0)
+
+  await jira('link FF-1')
+  await clock.settle()
+  const n = w.calls.length
+  await jira('show')
+  await clock.settle()
+  expect(w.calls.length).toBe(n + 1)
+  await clock.advance(300_000)
+  expect(w.calls.length).toBe(n + 2)
+})
+
+test('auto-link refreshes too', async ($, on) => {
+  const w = world()
+  const { say, clock } = await start($, on, w)
+  await say('look at FF-9')
+  await clock.settle()
+  expect(searches(w)).toHaveLength(1)
+})
+
+test('a key the server did not return shows 未找到; a bad key does not hide the rest', async ($, on) => {
+  const w = world()
+  w.nodes = { 'FF-1': node('FF-1', 'Fix login', 'To Do', 'new') }
+  w.badKeys = ['ZZ-9']
+  const { jira, clock } = await start($, on, w)
+  await jira('link FF-1')
+  await jira('link FF-2')
+  await jira('link ZZ-9')
+  await clock.settle()
+
+  const ui = await mount($)
+  expect(await ui.find({ type: 'Text', text: /Fix login/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /^To Do$/ }))?.props.color).toBe('subtle')
+  expect(await ui.find({ type: 'Text', text: /未找到/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /获取失败/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a failed fetch keeps the old details and shows one error line', async ($, on) => {
+  const w = world()
+  w.nodes = { 'FF-1': node('FF-1', 'Fix login', 'To Do', 'new') }
+  const { jira, clock } = await start($, on, w)
+  await jira('link FF-1')
+  await clock.settle()
+
+  w.fail = 'server not connected'
+  await clock.advance(300_000)
+  const ui = await mount($)
+  expect(await ui.find({ type: 'Text', text: /Fix login/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /获取失败.*server not connected/ })).toBeTruthy()
+  await ui.unmount()
+
+  w.fail = undefined
+  await clock.advance(300_000)
+  const again = await mount($)
+  expect(await again.find({ type: 'Text', text: /获取失败/ })).toBeUndefined()
+  await again.unmount()
+})
+
+test('the server option names the server', { options: { server: 'atl-prod' } }, async ($, on) => {
+  const w = world()
+  const { jira, clock } = await start($, on, w)
+  await jira('link FF-1')
+  await clock.settle()
+  expect(w.calls.length).toBeGreaterThan(0)
+  expect(w.calls.every(c => c.server === 'atl-prod')).toBe(true)
 })
