@@ -155,32 +155,32 @@ test('band hidden when on call with no incidents; footer carries it', async ($, 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
   await ui.unmount()
-  expect(statuses.at(-1)).toBe('☎ Linux Agent Team L2 ▰▰▰▰▱▱▱▱▱▱ 4d')
+  expect(statuses.at(-1)).toBe('☎️ Linux Agent Team L2 ⣿⣿⣀⣀⣀ 4d')
 })
 
 test('footer text: quiet, level, incidents, acked omitted at 0, off call, idle, no repeats', async ($, on) => {
   const w = world({ oncalls: [{ ...SHIFT, escalation_level: 1, end: '2026-12-04T00:30:00Z' }] })
   const { clock, statuses } = setup(on, w)
   await start($, clock)
-  expect(statuses).toEqual(['☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 12h'])
+  expect(statuses).toEqual(['☎️ Linux Agent Team ⣿⣿⣿⣿⣀ 12h'])
 
   await clock.advance(90_000) // unchanged data: no repeat call
   expect(statuses.length).toBe(1)
 
   w.incidents.push(inc('A', 'triggered'), inc('C', 'triggered'))
   await clock.advance(90_000)
-  expect(statuses.at(-1)).toBe('☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 12h  2 triggered')
+  expect(statuses.at(-1)).toBe('🚨 Linux Agent Team ⣿⣿⣿⣿⣀ 12h  2 triggered')
 
   w.incidents.push(inc('B', 'acknowledged'))
   await clock.advance(90_000)
-  expect(statuses.at(-1)).toBe('☎ Linux Agent Team ▰▰▰▰▰▰▰▰▱▱ 12h  2 triggered  1 acked')
+  expect(statuses.at(-1)).toBe('🚨 Linux Agent Team ⣿⣿⣿⣿⣀ 12h  2 triggered  1 acked')
 })
 
 test('footer: off call with incidents is counts only; idle clears it', async ($, on) => {
   const w = world({ incidents: [inc('A', 'triggered')] })
   const { clock, statuses } = setup(on, w)
   await start($, clock)
-  expect(statuses.at(-1)).toBe('☎ 1 triggered')
+  expect(statuses.at(-1)).toBe('🚨 1 triggered')
 
   w.incidents.length = 0
   await clock.advance(90_000)
@@ -191,11 +191,11 @@ test('footer: off call with incidents is counts only; idle clears it', async ($,
 test('footer from another session\'s cached result', async ($, on) => {
   const { clock, statuses } = setup(on, world(), {
     incidents: { at: NOW - 10_000, value: [] },
-    oncall: { at: NOW - 10_000, value: { name: 'Shared sched On-call', start: null, level: 2, end: null } },
+    oncall: { at: NOW - 10_000, value: [{ name: 'Shared sched On-call', start: null, level: 2, end: null }] },
     userId: 'PJ0F8WD',
   })
   await start($, clock)
-  expect(statuses).toEqual(['☎ Shared sched L2'])
+  expect(statuses).toEqual(['☎️ Shared sched L2'])
 })
 
 test('0 triggered with acked incidents is subtle', async ($, on) => {
@@ -223,13 +223,21 @@ test('footer text bar: 0%, 100%, rounding, none without start/end', () => {
   const T0 = Date.parse('2026-12-03T00:00:00Z')
   const sh = { name: 'Q On-call', level: 1, start: '2026-12-03T00:00:00Z', end: '2026-12-04T00:00:00Z' }
   const line = (shift: any, frac: number) =>
-    statusText({ shift, incidents: [], at: T0 + frac * 86_400_000, ocErr: null, incErr: null })
-  expect(line(sh, 0)).toBe('☎ Q ▱▱▱▱▱▱▱▱▱▱ 1d')
-  expect(line(sh, 1)).toBe('☎ Q ▰▰▰▰▰▰▰▰▰▰ <1m')
-  expect(line(sh, 0.84)).toContain(' ▰▰▰▰▰▰▰▰▱▱ ')
-  expect(line(sh, 0.86)).toContain(' ▰▰▰▰▰▰▰▰▰▱ ')
-  expect(line({ ...sh, start: null }, 0.5)).toBe('☎ Q 12h')
-  expect(line({ ...sh, end: null }, 0.5)).toBe('☎ Q')
+    statusText({ shifts: [shift], incidents: [], at: T0 + frac * 86_400_000, ocErr: null, incErr: null })
+  expect(line(sh, 0)).toBe('☎️ Q ⣀⣀⣀⣀⣀ 1d')
+  expect(line(sh, 1)).toBeUndefined() // ended: not on call
+  expect(line(sh, 0.99999)).toBe('☎️ Q ⣿⣿⣿⣿⣿ <1m')
+  // 10 steps over 5 cells; half-step boundaries at 0.05, 0.15, ...
+  expect(line(sh, 0.04)).toContain(' ⣀⣀⣀⣀⣀ ')
+  expect(line(sh, 0.06)).toContain(' ⡇⣀⣀⣀⣀ ')
+  expect(line(sh, 0.13)).toContain(' ⡇⣀⣀⣀⣀ ')
+  expect(line(sh, 0.16)).toContain(' ⣿⣀⣀⣀⣀ ')
+  expect(line(sh, 0.47)).toContain(' ⣿⣿⡇⣀⣀ ')
+  expect(line(sh, 0.62)).toContain(' ⣿⣿⣿⣀⣀ ')
+  expect(line(sh, 0.91)).toContain(' ⣿⣿⣿⣿⡇ ')
+  expect(line(sh, 0.96)).toContain(' ⣿⣿⣿⣿⣿ ')
+  expect(line({ ...sh, start: null }, 0.5)).toBe('☎️ Q 12h')
+  expect(line({ ...sh, end: null }, 0.5)).toBe('☎️ Q')
 })
 
 test('time left and end formatting edges', () => {
@@ -274,7 +282,7 @@ test('width tiers: <80 drops the bar, <60 drops the end time, counts and Open st
   }
 })
 
-for (const [tag, shown] of [['data-1', false], ['data-2', true]] as const) {
+for (const [tag, shown] of [['data-1', false], ['data-2', false], ['data-3', true]] as const) {
   test(`state stored under ${tag} ${shown ? 'is kept' : '(0.1.0) reads as the initial value'}`, async ($, on) => {
     const { clock } = setup(on, world({ oncalls: [SHIFT], incidents: [inc('A', 'acknowledged')] }))
     let last: any
@@ -368,7 +376,7 @@ test('a fetch another session did recently is skipped and its result shared', as
   const w = world({ oncalls: [SHIFT], incidents: [inc('X', 'triggered')] })
   const { clock, toasts } = setup(on, w, {
     incidents: { at: NOW - 10_000, value: [{ id: 'Z', number: 1, status: 'triggered', title: 'shared', service: 'S', createdAt: '2026-12-03T11:00:00Z' }] },
-    oncall: { at: NOW - 10_000, value: { name: 'Shared sched', start: null, level: 1, end: null } },
+    oncall: { at: NOW - 10_000, value: [{ name: 'Shared sched', start: null, level: 1, end: null }] },
     userId: 'PJ0F8WD',
   })
   await start($, clock)
@@ -390,7 +398,11 @@ test('the user id is cached, and the server option names the server', async ($, 
   await start($, clock)
   expect(w.calls.map(c => c.tool).sort()).toEqual(['get_user_data', 'list_incidents', 'list_oncalls'])
   expect(w.calls.every(c => c.server === 'pagerduty')).toBe(true)
-  expect(w.calls.find(c => c.tool === 'list_oncalls')?.args).toEqual({ user_ids: ['PJ0F8WD'] })
+  expect(w.calls.find(c => c.tool === 'list_oncalls')?.args).toEqual({
+    user_ids: ['PJ0F8WD'],
+    since: '2026-12-03T12:00:00Z',
+    until: '2027-01-02T12:00:00Z',
+  })
   expect(w.calls.find(c => c.tool === 'list_incidents')?.args).toEqual({
     request_scope: 'assigned',
     statuses: ['triggered', 'acknowledged'],
@@ -500,4 +512,88 @@ test('/oncall investigate with an unknown number replies and submits nothing; pl
   expect((await run($, 'investigate')).text).toBe('No assigned incident #?.')
   expect(prompts).toEqual([])
   expect((await run($, '')).text).toBe('On-call pane opened.')
+})
+
+const ending = { ...SHIFT, escalation_level: 1, end: '2026-12-03T12:02:00Z' }
+const ocCalls = (w: World) => w.calls.filter(c => c.tool === 'list_oncalls').length
+
+test('an ended shift clears the footer, band and pane, and refetches on-call once', async ($, on) => {
+  const w = world({ oncalls: [ending], incidents: [inc('A', 'acknowledged')] })
+  const { clock, statuses } = setup(on, w)
+  await start($, clock)
+  expect(statuses.at(-1)).toContain('Linux Agent Team')
+  expect(ocCalls(w)).toBe(1)
+
+  w.oncalls = [] // PagerDuty: shift over
+  await clock.advance(90_000) // still inside the shift
+  expect(ocCalls(w)).toBe(1)
+  await clock.advance(90_000) // at is now past the end
+  expect(ocCalls(w)).toBe(2)
+  expect(statuses.at(-1)).toBe('🚨 0 triggered  1 acked')
+  await clock.advance(90_000)
+  expect(ocCalls(w)).toBe(2)
+
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await text(band, /left$/)).toBeUndefined()
+  await band.unmount()
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await text(pane, /^Not on call/)).toBe('Not on call.')
+  await pane.unmount()
+})
+
+test('an upcoming shift shows as soon as it starts, with no fetch in between', async ($, on) => {
+  const next = { ...SHIFT, escalation_level: 1, schedule: { summary: 'Next' }, start: ending.end, end: '2026-12-10T18:00:00Z' }
+  const w = world({ oncalls: [ending, next] })
+  const { clock, statuses } = setup(on, w)
+  await start($, clock)
+  expect(statuses.at(-1)).toContain('Linux Agent Team')
+  expect(ocCalls(w)).toBe(1)
+  await clock.advance(180_000)
+  expect(statuses.at(-1)).toContain('Next')
+  expect(ocCalls(w)).toBe(1)
+})
+
+test('a gap before the next shift is not on call, and does not refetch', async ($, on) => {
+  const next = { ...SHIFT, escalation_level: 1, schedule: { summary: 'Next' }, start: '2026-12-03T12:10:00Z', end: '2026-12-10T18:00:00Z' }
+  const w = world({ oncalls: [ending, next] })
+  const { clock, statuses } = setup(on, w)
+  await start($, clock)
+  await clock.advance(180_000)
+  expect(statuses.at(-1)).toBeUndefined()
+  expect(ocCalls(w)).toBe(2)
+  await clock.advance(450_000)
+  expect(statuses.at(-1)).toContain('Next')
+})
+
+test('an old-shape cached oncall entry is stale', async ($, on) => {
+  const w = world({ oncalls: [SHIFT] })
+  const { clock, statuses } = setup(on, w, {
+    oncall: { at: NOW - 10_000, value: { name: 'Old', start: '2026-11-30T18:00:00Z', level: 1, end: '2026-12-07T18:00:00Z' } },
+    userId: 'PJ0F8WD',
+  })
+  await start($, clock)
+  expect(ocCalls(w)).toBe(1)
+  expect(statuses.at(-1)).toContain('Linux Agent Team')
+})
+
+test('an ended shift is dropped even when the refetch fails, without looping', async ($, on) => {
+  const w = world({ oncalls: [ending] })
+  const { clock, statuses } = setup(on, w)
+  await start($, clock)
+  w.fail = 'down'
+  await clock.advance(180_000)
+  await clock.advance(90_000)
+  expect(statuses.at(-1)).toBeUndefined()
+  expect(w.calls.filter(c => c.tool === 'list_oncalls' && c.args).length).toBeLessThanOrEqual(3)
+})
+
+test('a cached oncall entry whose shift has ended is not reused', async ($, on) => {
+  const w = world({ oncalls: [] })
+  const { clock, statuses } = setup(on, w, {
+    oncall: { at: NOW - 10_000, value: [{ name: 'Gone', start: '2026-11-30T18:00:00Z', level: 1, end: '2026-12-03T11:59:00Z' }] },
+    userId: 'PJ0F8WD',
+  })
+  await start($, clock)
+  expect(ocCalls(w)).toBe(1)
+  expect(statuses.at(-1)).toBeUndefined()
 })

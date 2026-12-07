@@ -6,8 +6,8 @@ import type { Data, Incident, Shift } from '../types'
 const PANE = 'oncall'
 const data = atom(
   { plugin: 'oncall', key: 'data' } as const,
-  { shift: null, incidents: [], at: null, ocErr: null, incErr: null },
-  { shape: 'data-2' },
+  { shifts: [], incidents: [], at: null, ocErr: null, incErr: null },
+  { shape: 'data-3' },
 )
 
 const INC_EVERY = 90_000
@@ -15,6 +15,8 @@ const OC_EVERY = 600_000
 // Another session's fetch younger than this is reused instead of fetched again.
 const INC_FRESH = 60_000
 const OC_FRESH = 480_000
+// Upcoming shifts are fetched this far ahead (PagerDuty caps the window at 90 days).
+const OC_AHEAD = 30 * 86_400_000
 
 type Rec = Record<string, any>
 type Cache<T> = { at: number; value: T }
@@ -49,20 +51,22 @@ export const toIncident = (r: Rec): Incident => ({
   createdAt: String(r.created_at ?? ''),
 })
 
-// The entry covering `now` (end may be null), lowest escalation level first.
-export const pickShift = (entries: Rec[], now: number): Shift | null => {
-  const live = entries
-    .filter(e => (!e.start || Date.parse(e.start) <= now) && (!e.end || now < Date.parse(e.end)))
-    .sort((a, b) => (a.escalation_level ?? 1) - (b.escalation_level ?? 1))[0]
-  if (!live) return null
+// Current and upcoming shifts from `list_oncalls` rows; ended ones are dropped.
+export const toShifts = (entries: Rec[], now: number): Shift[] =>
+  entries
+    .filter(e => !e.end || now < Date.parse(e.end))
+    .map(e => ({
+      name: String(e.schedule?.summary ?? e.escalation_policy?.summary ?? 'On call'),
+      start: e.start ? String(e.start) : null,
+      level: Number(e.escalation_level) || 1,
+      end: e.end ? String(e.end) : null,
+    }))
 
-  return {
-    name: String(live.schedule?.summary ?? live.escalation_policy?.summary ?? 'On call'),
-    start: live.start ? String(live.start) : null,
-    level: Number(live.escalation_level) || 1,
-    end: live.end ? String(live.end) : null,
-  }
-}
+// The shift covering `now` (end may be null), lowest escalation level first.
+const pick = (shifts: Shift[], now: number): Shift | null =>
+  shifts
+    .filter(s => (!s.start || Date.parse(s.start) <= now) && (!s.end || now < Date.parse(s.end)))
+    .sort((a, b) => a.level - b.level)[0] ?? null
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -103,32 +107,38 @@ export const progress = (s: Shift, now: number) => {
   return Math.min(1, Math.max(0, (now - a) / (b - a)))
 }
 
+// A shift that has ended is not on call.
+const ended = (s: Shift, now: number) => !!s.end && Date.parse(s.end) <= now
+// Stored shifts have run out: one ended and none is live, so on-call needs a refetch.
+const lapsed = (shifts: Shift[], now: number) => !pick(shifts, now) && shifts.some(s => ended(s, now))
+const liveShift = (d: Data) => pick(d.shifts, d.at ?? 0)
+
 const trimName = (n: string) => n.replace(/\s+on[- ]call$/i, '')
 
 const shiftText = (s: Shift, now: number) =>
   `${s.name}${s.level > 1 ? ` · L${s.level}` : ''}${s.end ? ` · ${timeLeft(s.end, now)}, ends ${fmtEnd(s.end, now)}` : ''}`
 
-// " ▰▰▰▰▰▰▰▰▱▱" (10 cells, elapsed filled), or '' without both ends.
+// " ⣿⣿⡇⣀⣀" (5 braille cells, 10 steps: full ⣿, half ⡇, empty ⣀; elapsed filled), or '' without both ends.
 const textBar = (s: Shift, now: number) => {
   const f = progress(s, now)
   if (f === null) return ''
   const n = Math.round(f * 10)
 
-  return ` ${'▰'.repeat(n)}${'▱'.repeat(10 - n)}`
+  return ` ${'⣿'.repeat(n >> 1)}${n & 1 ? '⡇' : ''}`.padEnd(6, '⣀')
 }
 
-// Footer line: "☎ Linux Agent Team L2 ▰▰▰▰▰▰▰▰▱▱ 11h  2 triggered  1 acked"; undefined when idle.
+// Footer line: "🚨 Linux Agent Team L2 ⣿⣿⣿⣿⡇ 11h  2 triggered  1 acked" (☎️ with no incidents); undefined when idle.
 export const statusText = (d: Data) => {
   const trig = d.incidents.filter(i => i.status === 'triggered').length
   const ack = d.incidents.length - trig
-  const sh = d.shift
+  const sh = liveShift(d)
   const parts = [
     sh && `${trimName(sh.name)}${sh.level > 1 ? ` L${sh.level}` : ''}${textBar(sh, d.at ?? 0)}${sh.end ? ` ${timeLeft(sh.end, d.at ?? 0).replace(' left', '')}` : ''}`,
     d.incidents.length > 0 && `${trig} triggered`,
     ack > 0 && `${ack} acked`,
   ].filter(Boolean)
 
-  return parts.length ? `☎ ${parts.join('  ')}` : undefined
+  return parts.length ? `${d.incidents.length ? '🚨' : '☎️'} ${parts.join('  ')}` : undefined
 }
 
 const BAR_W = 56
@@ -203,12 +213,13 @@ const pollIncidents = async ($: EngineInterface, server: string, force: boolean,
 
 const pollOncall = async ($: EngineInterface, server: string, force: boolean, push = true) => {
   const now = await $.clock.now()
-  const cached = (await $.store.get('oncall')) as Cache<Shift | null> | undefined
-  let shift: Shift | null | undefined
+  const cached = (await $.store.get('oncall')) as Cache<Shift[]> | undefined
+  // An entry from before 0.5.0 holds one shift, not a list: stale.
+  const usable = Array.isArray(cached?.value) ? cached : undefined
+  let shifts: Shift[] | undefined
   let err: string | null = null
-  // A 0.1.0 entry has no `start`: refetch.
-  if (!force && cached && now - cached.at < OC_FRESH && !(cached.value && cached.value.start === undefined)) {
-    shift = cached.value
+  if (!force && usable && now - usable.at < OC_FRESH && !lapsed(usable.value, now)) {
+    shifts = usable.value
   } else {
     try {
       let id = (await $.store.get('userId')) as string | undefined
@@ -218,8 +229,10 @@ const pollOncall = async ($: EngineInterface, server: string, force: boolean, pu
         id = u.id
         await $.store.set('userId', id)
       }
-      shift = pickShift(rows(await call($, server, 'list_oncalls', { user_ids: [id] })), now)
-      await $.store.set('oncall', { at: now, value: shift })
+      const iso = (t: number) => `${new Date(t).toISOString().slice(0, 19)}Z`
+      const j = await call($, server, 'list_oncalls', { user_ids: [id], since: iso(now), until: iso(now + OC_AHEAD) })
+      shifts = toShifts(rows(j), now)
+      await $.store.set('oncall', { at: now, value: shifts })
     } catch (e) {
       err = msg(e)
     }
@@ -227,10 +240,17 @@ const pollOncall = async ($: EngineInterface, server: string, force: boolean, pu
   await update($, data, d => ({
     ...d,
     at: now,
-    shift: shift !== undefined ? shift : cached ? cached.value : d.shift,
+    shifts: (shifts ?? usable?.value ?? d.shifts).filter(s => !ended(s, now)),
     ocErr: err,
   }))
   if (push) await pushStatus($)
+}
+
+// Incidents poll that also refetches on-call, once, when the stored shift has just ended.
+const pollIncidentsTick = async ($: EngineInterface, server: string) => {
+  const expired = lapsed((await read($, data)).shifts, await $.clock.now())
+  await pollIncidents($, server, false, !expired)
+  if (expired) await pollOncall($, server, true)
 }
 
 const pollAll = async ($: EngineInterface, server: string, force: boolean) => {
@@ -250,7 +270,7 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'oncall', description: 'Show on-call pane; /oncall investigate <number> asks Claude to investigate' })
     lastStatus = null
     void pollAll($, server, false).catch(() => {})
-    $.clock.every(INC_EVERY, () => void pollIncidents($, server, false).catch(() => {}))
+    $.clock.every(INC_EVERY, () => void pollIncidentsTick($, server).catch(() => {}))
     $.clock.every(OC_EVERY, () => void pollOncall($, server, false).catch(() => {}))
 
     return next(e)
@@ -280,7 +300,7 @@ export const register: Register = (on, options) => {
     const { Box, Button, Text } = tbl
     const trig = d.incidents.filter(i => i.status === 'triggered').length
     const ack = d.incidents.filter(i => i.status === 'acknowledged').length
-    const sh = d.shift
+    const sh = liveShift(d)
     const now = d.at ?? 0
     // Width tiers: >=80 all, 60-79 no bar, <60 no end time; counts and Open stay.
     const cols = e.props.bodyColumns
@@ -328,11 +348,12 @@ export const register: Register = (on, options) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
     const d: Data = await read($, data)
     const trig = d.incidents.filter(i => i.status === 'triggered').length
+    const shift = liveShift(d)
 
     if (e.props.placement === 'widget') {
       return (
         <Text wrap="truncate-end">
-          {`${d.shift ? 'On call' : 'Off call'}: ${trig} triggered, ${d.incidents.length - trig} acknowledged`}
+          {`${shift ? 'On call' : 'Off call'}: ${trig} triggered, ${d.incidents.length - trig} acknowledged`}
         </Text>
       )
     }
@@ -370,7 +391,7 @@ export const register: Register = (on, options) => {
             </Box>
           </Box>
         ))}
-        <Text color="subtle">{d.shift ? `On call: ${shiftText(d.shift, d.at ?? 0)}` : 'Not on call.'}</Text>
+        <Text color="subtle">{shift ? `On call: ${shiftText(shift, d.at ?? 0)}` : 'Not on call.'}</Text>
         {errors.map(t => (
           <Text color="error">{String(t)}</Text>
         ))}
