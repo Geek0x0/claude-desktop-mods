@@ -1,6 +1,6 @@
 {
   "name": "pr-status",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "A band above the prompt and a /pr-status pane for the GitHub PRs this session touched, with state, merge status, review decision and CI.",
   "types": "./types/index.d.ts",
   "author": {

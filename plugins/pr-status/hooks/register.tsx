@@ -103,6 +103,23 @@ const createsPr = (e: { tool?: unknown; command?: unknown }) => {
   return tool === 'Bash' ? CREATE_CMD.test(String(e.command ?? '')) : CREATE_MCP.test(tool)
 }
 
+const BIND_MCP = /ccd_pr__(?:bind_pr|get_status)$/
+const flag = (cmd: string, re: string) =>
+  new RegExp(`(?:^|\\s)(?:${re})(?:=|\\s+)(?:"([^"]+)"|'([^']+)'|(\\S+))`).exec(cmd)?.slice(1).find(Boolean)
+
+// gh printed no URL (e.g. piped through tail): look the PR up by its --head branch.
+const urlByHead = async ($: EngineInterface, cmd: string): Promise<Pr[]> => {
+  const head = flag(cmd, '--head|-H')
+  if (!head) return []
+  const repo = flag(cmd, '--repo|-R')
+  const r = await $.process.run(
+    ['gh', 'pr', 'view', head, ...(repo ? ['--repo', repo] : []), '--json', 'url'],
+    { timeoutMs: 20_000 },
+  )
+
+  return r.exitCode === 0 ? safeScan(r.stdout) : []
+}
+
 const fetchPr = async ($: EngineInterface, url: string) => {
   let patch: Partial<Pr>
   try {
@@ -171,7 +188,13 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     const ran = await next(e)
     try {
-      if (createsPr(e)) await add($, safeScan(ran))
+      const tool = String((e as { tool?: unknown }).tool ?? '')
+      if (BIND_MCP.test(tool)) await add($, [...safeScan(e), ...safeScan(ran)])
+      else if (createsPr(e)) {
+        let found = safeScan(ran)
+        if (!found.length && tool === 'Bash') found = await urlByHead($, String((e as { command?: unknown }).command ?? ''))
+        await add($, found)
+      }
     } catch {}
 
     return ran

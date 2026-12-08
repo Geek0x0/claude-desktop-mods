@@ -130,6 +130,52 @@ test('a create-PR MCP tool result records the PR', async ($, on) => {
   await ui.unmount()
 })
 
+const hasPr = async ($: any) => {
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const found = (await ui.find({ type: 'Link', text: /#7/ })) !== undefined
+  await ui.unmount()
+
+  return found
+}
+
+test('ccd_pr__bind_pr input URL is recorded', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), '')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await ($ as any).tool.call({ tool: 'mcp__ccd_pr__bind_pr', url: URL })
+  expect(await hasPr($)).toBe(true)
+})
+
+test('ccd_pr__get_status result URL is recorded', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), URL)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await ($ as any).tool.call({ tool: 'mcp__ccd_pr__get_status' })
+  expect(await hasPr($)).toBe(true)
+})
+
+const PIPED = 'gh pr create --repo acme/app --base main --head feat/x --title t 2>&1 | tail -1'
+
+test('an empty gh pr create result falls back to gh pr view by --head', async ($, on) => {
+  const calls: string[][] = []
+  stub(on, argv => {
+    calls.push([...argv])
+
+    return argv.includes('--json') && argv[argv.length - 1] === 'url' ? JSON.stringify({ url: URL }) : '{}'
+  }, '')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: PIPED })
+  expect(calls[0]).toEqual(['gh', 'pr', 'view', 'feat/x', '--repo', 'acme/app', '--json', 'url'])
+  expect(await hasPr($)).toBe(true)
+})
+
+test('an empty gh pr create result without --head records nothing', async ($, on) => {
+  let n = 0
+  stub(on, () => (n++, JSON.stringify({ url: URL })), '')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill | tail -1' })
+  expect(n).toBe(0)
+  expect(await hasPr($)).toBe(false)
+})
+
 test('the widget placement renders one glance line', async ($, on) => {
   stub(on, () => JSON.stringify({ state: 'OPEN', statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }), URL)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
