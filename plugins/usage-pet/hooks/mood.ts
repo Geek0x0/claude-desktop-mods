@@ -1,7 +1,30 @@
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn'
 export type TimeOfDay = 'morning' | 'night'
-export type HolidayMood = 'christmas' | 'new-year'
+export type HolidayMood = 'christmas' | 'new-year' | 'spring-festival' | 'dragon-boat' | 'mid-autumn'
 export type Mood = { season: Season; timeOfDay?: TimeOfDay; holiday?: HolidayMood }
+
+// Lunar month/day via the runtime's Chinese calendar; leap months ("5bis") and any failure give undefined.
+function lunarOf(date: Date): { month: number; day: number } | undefined {
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-chinese', { month: 'numeric', day: 'numeric' }).formatToParts(date)
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+    const [m, d] = [get('month'), get('day')]
+    return /^\d+$/.test(m) && /^\d+$/.test(d) ? { month: +m, day: +d } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function lunarHoliday(date: Date): HolidayMood | undefined {
+  const l = lunarOf(date)
+  if (!l) return undefined
+  if (l.month === 1 && l.day <= 7) return 'spring-festival'
+  if (l.month === 5 && l.day >= 4 && l.day <= 6) return 'dragon-boat'
+  if (l.month === 8 && l.day >= 14 && l.day <= 16) return 'mid-autumn'
+  // Eve is the last day of lunar month 12 (29th or 30th): tomorrow is 1/1.
+  const next = lunarOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 12))
+  return next?.month === 1 && next.day === 1 ? 'spring-festival' : undefined
+}
 
 // Date uses the host's local timezone, matching the clock-based Halloween check.
 export function moodAt(date: Date, seasonal = true): Mood | undefined {
@@ -19,6 +42,10 @@ export function moodAt(date: Date, seasonal = true): Mood | undefined {
 
   if (month === 12 && day >= 20 && day <= 26) mood.holiday = 'christmas'
   else if ((month === 12 && day === 31) || (month === 1 && day === 1)) mood.holiday = 'new-year'
+  else {
+    const lunar = lunarHoliday(date)
+    if (lunar) mood.holiday = lunar
+  }
 
   return mood
 }

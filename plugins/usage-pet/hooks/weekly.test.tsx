@@ -55,15 +55,8 @@ test('战报卡：有数字就多一行「近 7 天 · 所有会话」，没有�
   expect(cardSvg(data, 'zh')).not.toContain('近 7 天')
 })
 
-// ───────── 接进插件：每轮记账，展开时写进 Clawd 的悬停提示 ─────────
+// ───────── 接进插件：每轮记账，写进 /clawd-card 的战报卡 ─────────
 
-const BAND = {
-  plugin: 'usage-pet',
-  component: 'AbovePrompt' as const,
-  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns: 140, scroll: { offset: 0, bodyRows: 12 }, view: {} },
-  viewport: { columns: 140, rows: 40 },
-  surface: 'desktop' as const,
-}
 const TURN = { answer: 'ok', durationMs: 1000, isAborted: false, turnId: 't1', reason: 'answer' as const, usage: { model: 'claude-opus-5-5', ...USAGE } }
 
 type Harness = Parameters<TestBody>
@@ -121,19 +114,22 @@ async function setup($: Harness[0], on: Harness[1], since = NOW - 10 * DAY) {
 
   return { clock, ...store, session }
 }
-const clawdTitle = async ($: Harness[0]) => {
-  const svg = String((await (await $.ui.mount(BAND)).findAll({ type: 'Svg' }))[0]?.props?.source)
+// 近 7 天用量现在只出现在 /clawd-card 的战报卡里：读卡片的 alt 文字
+const weekText = async ($: Harness[0]) => {
+  const card = await $.ui.mount({ plugin: 'usage-pet', component: 'Pane', requestId: 'clawd-card', props: {}, viewport: { columns: 100, rows: 40 }, surface: 'desktop' } as never)
 
-  return svg.match(/<g class="clawd[^"]*"[^>]*><title>([^<]*)<\/title>/)?.[1] ?? ''
+  const alt = String((await card.findAll({ type: 'Svg' }))[0]?.props?.alt)
+  await card.unmount()
+
+  return alt
 }
 
 test('主对话和子代理的每一轮都记，加上别的会话；10 天前那份账删掉', { options: { language: 'en' } }, async ($, on) => {
   const { data, deleted } = await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete(TURN)
   await $.turn.complete({ ...TURN, turnId: 't2', agentId: 'sub-1' })
   // 5000（别的会话）+ 1040 × 2（主对话、子代理）= 7080 → 7k；少算任何一份都不是 7k
-  expect(await clawdTitle($)).toContain('Last 7 days: 7k tokens (all sessions, incl. subagents)')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 7k tokens')
   // 只写自己那份；别的会话的账不碰；10 天前那份删掉；开始时间已经有了就不再写
   expect(data.get('tok:sess-A')).toEqual({ [NOW_HOUR]: [100, 100, 1800, 80] })
   expect(data.get('tok:other')).toEqual({ [NOW_HOUR - 48]: [5000, 0, 0, 0] })
@@ -141,33 +137,19 @@ test('主对话和子代理的每一轮都记，加上别的会话；10 天前�
   expect(deleted).toEqual(['tok:old'])
 })
 
-test('收起成细条时不写近 7 天（只在展开时写）', { options: { language: 'zh' } }, async ($, on) => {
-  await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  await $.turn.complete(TURN)
-  expect(await clawdTitle($)).toContain('近 7 天 6k tokens（所有会话，含子代理）')
-  // 用户再次运行 /clawd 后收成细条
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  const title = await clawdTitle($)
-  expect(title).toContain('Clawd Lv.')
-  expect(title).not.toContain('近 7 天')
-})
-
 test('很久没发消息：画的时候按当前时间截，别的会话那 5000 过了 7 天就不算了', { options: { language: 'en' } }, async ($, on) => {
   const { clock } = await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete(TURN)
-  expect(await clawdTitle($)).toContain('Last 7 days: 6k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 6k tokens')
   // 5 天 1 小时后：2 天前那 5000 已经是 7 天 1 小时前，滑出去；这个会话自己那 1040 还在
   await clock.advance(5 * DAY + H)
-  expect(await clawdTitle($)).toContain('Last 7 days: 1k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 1k tokens')
 })
 
 test('记账不满 7 天：写明从哪天开始记', { options: { language: 'zh' } }, async ($, on) => {
   await setup($, on, NOW - 2 * DAY)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete(TURN)
-  expect(await clawdTitle($)).toContain('近 7 天 6k tokens（所有会话，含子代理，10 月 14 日起记录）')
+  expect(await weekText($)).toContain('近 7 天 · 所有会话（10 月 14 日起） 6k tokens')
 })
 
 test('第一次记账时记下开始时间', { options: { language: 'en' } }, async ($, on) => {
@@ -179,10 +161,9 @@ test('第一次记账时记下开始时间', { options: { language: 'en' } }, as
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.start({ cwd: '/tmp', surface: 'desktop', isInteractive: true } as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete(TURN)
   expect(data.get(SINCE_KEY)).toBe(NOW)
-  expect(await clawdTitle($)).toContain('Last 7 days: 1k tokens (all sessions, incl. subagents; counting since Oct 16)')
+  expect(await weekText($)).toContain('Last 7 days · all sessions (since Oct 16) 1k tokens')
 })
 
 test('session.start 注册命令失败时仍记录用量快照', { options: { language: 'en' } }, async ($, on) => {
@@ -210,24 +191,22 @@ test('session.start 注册命令失败时仍记录用量快照', { options: { la
 
 test('主对话和子代理同时答完：两笔都记上，不会一笔盖掉另一笔', { options: { language: 'en' } }, async ($, on) => {
   const { data } = await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await Promise.all([$.turn.complete(TURN), $.turn.complete({ ...TURN, turnId: 't2', agentId: 'sub-1' })])
   expect(data.get('tok:sess-A')).toEqual({ [NOW_HOUR]: [100, 100, 1800, 80] })
   // 回归护栏：测试装置里两个回合按 log→log→refresh→refresh 排队，区分不出 cachedWeek() ?? 那一行，但行为退化了这里会跟着坏
   // 后写的那份读数带上两笔：5000（别的会话）+ 1040 × 2 = 7080 → 7k，不能停在 6k
-  expect(await clawdTitle($)).toContain('Last 7 days: 7k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 7k tokens')
 })
 
 test('五分钟内的回合不重新扫描别的会话；过五分钟再读回别的会话的新用量', { options: { language: 'en' } }, async ($, on) => {
   const { calls, clock, data } = await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   calls.length = 0
 
   await $.turn.complete(TURN)
   expect(calls).not.toContain('keys')
   expect(calls).not.toContain('get:tok:other')
   expect(calls.some(c => c.startsWith('delete:'))).toBe(false)
-  expect(await clawdTitle($)).toContain('Last 7 days: 6k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 6k tokens')
 
   // 别的会话在这五分钟里又记了 20000：五分钟内的回合先看不到
   data.set('tok:other', { [NOW_HOUR - 48]: [5000, 0, 0, 0], [NOW_HOUR]: [20000, 0, 0, 0] })
@@ -236,19 +215,18 @@ test('五分钟内的回合不重新扫描别的会话；过五分钟再读回�
   expect(calls).not.toContain('keys')
   expect(calls).not.toContain('get:tok:other')
   expect(calls.some(c => c.startsWith('delete:'))).toBe(false)
-  expect(await clawdTitle($)).toContain('Last 7 days: 7k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 7k tokens')
 
   // 到五分钟：重扫一次，新用量进来——25000 + 1040 × 3 = 28120 → 28k
   await clock.advance(60000)
   await $.turn.complete({ ...TURN, turnId: 't3' })
   expect(calls.filter(c => c === 'keys')).toHaveLength(1)
-  expect(await clawdTitle($)).toContain('Last 7 days: 28k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 28k tokens')
 })
 
 test('/clear 之后重新扫描：别的会话刚写的用量立刻算进来', { options: { language: 'en' } }, async ($, on) => {
   on('prompt.submit', ($, e) => ({ text: e.text, origin: e.origin }))
   const { calls, data, session } = await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete(TURN)
   calls.length = 0
 
@@ -258,13 +236,12 @@ test('/clear 之后重新扫描：别的会话刚写的用量立刻算进来', {
 
   expect(calls).toContain('keys')
   // 25000 + 1040 = 26040 → 26k，不走表也读回来了
-  expect(await clawdTitle($)).toContain('Last 7 days: 26k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 26k tokens')
 })
 
 test('/clear 换了一个会话 id：新会话自己记账，老会话那份留在账里一起算', { options: { language: 'en' } }, async ($, on) => {
   on('prompt.submit', ($, e) => ({ text: e.text, origin: e.origin }))
   const { data, session } = await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete(TURN)
 
   session.id = 'sess-C'
@@ -274,12 +251,11 @@ test('/clear 换了一个会话 id：新会话自己记账，老会话那份留�
   expect(data.get('tok:sess-C')).toEqual({ [NOW_HOUR]: [50, 50, 900, 40] })
   expect(data.get('tok:sess-A')).toEqual({ [NOW_HOUR]: [50, 50, 900, 40] })
   // 5000（别的会话）+ 1040（sess-A 老账）+ 1040（sess-C 新账）= 7080 → 7k，两份都只算一次
-  expect(await clawdTitle($)).toContain('Last 7 days: 7k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 7k tokens')
 })
 
 test('重扫失败不留下半个缓存：这轮照常透传，恢复后的下一轮换到新用量', { options: { language: 'en' } }, async ($, on) => {
   const { calls, clock, data, fail } = await setup($, on)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete(TURN)
   calls.length = 0
 
@@ -289,11 +265,11 @@ test('重扫失败不留下半个缓存：这轮照常透传，恢复后的下�
   await $.turn.complete({ ...TURN, turnId: 't2' })
   expect(calls).toContain('keys')
   // 扫描失败：缓存还是旧的，这轮照常透传，读数停在 5000 + 1040 → 6k
-  expect(await clawdTitle($)).toContain('Last 7 days: 6k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 6k tokens')
 
   fail.keys = false
   await $.turn.complete({ ...TURN, turnId: 't3' })
   expect(calls.filter(c => c === 'keys')).toHaveLength(2)
   // 25000 + 1040 × 3 = 28120 → 28k
-  expect(await clawdTitle($)).toContain('Last 7 days: 28k tokens')
+  expect(await weekText($)).toContain('Last 7 days · all sessions 28k tokens')
 })

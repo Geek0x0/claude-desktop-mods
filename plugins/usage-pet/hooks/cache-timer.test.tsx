@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { Bars } from '../types'
-import { bandSvgParts, H } from './band'
+import { bandSvgParts } from './band'
 
 const bandSvg = (...args: Parameters<typeof bandSvgParts>) => {
   const { gauges, clawd } = bandSvgParts(...args)
@@ -29,7 +29,7 @@ const coldAt = (svg: string) => {
 // ───────── 纯函数：怎么画 ─────────
 
 test('缓存倒计时：标题右边按分钟轮流显示，剩 5 分钟内变色，最后换成「cold」', () => {
-  const svg = bandSvg(BARS, false, 1100, false, 'en', undefined, { remainMs: 50 * 60000, ttlMs: HOUR })
+  const svg = bandSvg(BARS, false, 1100, 'en', undefined, { remainMs: 50 * 60000, ttlMs: HOUR })
   // 50m 从一开始就显示，到第 60 秒换成 49m
   expect(visibleFrom(svg, '50m')?.slice(1)).toEqual(['0.00', '60.00'])
   expect(visibleFrom(svg, '49m')?.slice(1)).toEqual(['60.00', '120.00'])
@@ -42,29 +42,28 @@ test('缓存倒计时：标题右边按分钟轮流显示，剩 5 分钟内变�
 })
 
 test('缓存倒计时：中文、收起的细条上也有，已过期直接显示', () => {
-  const zh = bandSvg(BARS, false, 1100, true, 'zh', undefined, { remainMs: 3 * 60000 + 1, ttlMs: 5 * 60000 })
+  const zh = bandSvg(BARS, false, 1100, 'zh', undefined, { remainMs: 3 * 60000 + 1, ttlMs: 5 * 60000 })
   expect(visibleFrom(zh, '4分')?.[1]).toBe('0.00')
   expect(zh).toContain('缓存从上次回复起保持约 5 分钟')
-  const cold = bandSvg(BARS, false, 1100, false, 'zh', undefined, { remainMs: -1000, ttlMs: HOUR })
+  const cold = bandSvg(BARS, false, 1100, 'zh', undefined, { remainMs: -1000, ttlMs: HOUR })
   expect(cold).toContain('class="tm cold" style="font-size:9px">已过期</text>')
 })
 
 test('缓存倒计时：Claude 干活时、还没答过时不显示', () => {
-  expect(bandSvg(BARS, true, 1100, false, 'en', undefined, { remainMs: HOUR, ttlMs: HOUR })).not.toContain('class="tm')
-  expect(bandSvg(BARS, false, 1100, false, 'en')).not.toContain('class="tm')
+  expect(bandSvg(BARS, true, 1100, 'en', undefined, { remainMs: HOUR, ttlMs: HOUR })).not.toContain('class="tm')
+  expect(bandSvg(BARS, false, 1100, 'en')).not.toContain('class="tm')
 })
 
-test('缓存倒计时：这一块按「标题 + 倒计时」留宽，不压到后面的分隔线', () => {
-  const svg = bandSvg(BARS, false, 1100, false, 'en', undefined, { remainMs: HOUR, ttlMs: HOUR })
-  // 共享组的原点就是倒计时文字的位置（块是最后一块，后面没有分隔线，检查不出右边界）
-  // 字比标题小，按中线对齐：底线比标题（y=37）高 (14-9)×0.36 = 1.8px
+test('缓存倒计时：这一块按「标签 + 倒计时」留宽，不压到右边缘', () => {
+  const svg = bandSvg(BARS, false, 1100, 'en', undefined, { remainMs: HOUR, ttlMs: HOUR })
+  // 共享组的原点就是倒计时文字的位置；字比数字（13）小，按中线对齐：底线比数字底线（y=19）高 (13-9)×0.36 = 1.44px
   const timerPosition = svg.match(/<g class="tm" transform="translate\(([\d.]+) ([\d.]+)\)" style="font-size:9px">/)
   const x = Number(timerPosition?.[1])
-  const lab = Number(svg.match(/<text x="([\d.]+)" y="37" class="lab">Cache hit</)?.[1])
-  expect(timerPosition?.[2]).toBe('35.20')
-  expect(x).toBeGreaterThan(lab + 40)
-  // 最宽的一档是「cold」：4 个小写字母 × 0.58 × 9px ≈ 20.9px；右边要留出和左边一样的 22px
-  expect(x + 4 * 0.58 * 9).toBeLessThanOrEqual(1100 - 22)
+  expect(timerPosition?.[2]).toBe('17.56')
+  expect(svg.match(/class="mlab"/g)?.length).toBeGreaterThan(0)
+  expect(x).toBeGreaterThan(Number(svg.match(/<text x="([\d.]+)" y="19" class="mlab">Cache hit</)?.[1]) + 40)
+  // 最宽的一档是「cold」：4 个小写字母 × 0.58 × 9px ≈ 20.9px
+  expect(x + 4 * 0.58 * 9).toBeLessThanOrEqual(1100 - 14)
   expect(svg).toContain('style="font-size:9px"')
 })
 
@@ -106,7 +105,6 @@ async function setup($: Harness[0], on: Harness[1], withLimits: boolean) {
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.start(START as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   if (withLimits) {
     await $.session.measure(measure)
   }

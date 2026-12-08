@@ -58,10 +58,6 @@ export const T = {
     resting: 'Claude 在休息',
     agentsRunning: (n: number) => `子代理：${n} 个运行中`,
     hiddenNarrow: '窗口较窄，已省略：',
-    pinned: 'Clawd 信息栏：已展开；点 ▼ 收起',
-    autoCollapse: 'Clawd 信息栏：已收起；点 ▲ 展开',
-    ditherOn: '紫色像素点阵：已开启',
-    ditherOff: '紫色像素点阵：已关闭',
     // 养成
     achievement: {
       'cache-99': ['缓存大师', '单轮缓存命中 99%'],
@@ -132,10 +128,6 @@ export const T = {
     resting: 'Claude is resting',
     agentsRunning: (n: number) => `Subagents: ${n} running`,
     hiddenNarrow: 'Hidden in this narrow window:',
-    pinned: 'Clawd band: expanded; click ▼ to collapse',
-    autoCollapse: 'Clawd band: collapsed; click ▲ to expand',
-    ditherOn: 'Purple pixel dither: on',
-    ditherOff: 'Purple pixel dither: off',
     achievement: {
       'cache-99': ['Cache master', '99% cache hit in one turn'],
       'streak-3': ['Warming up', '3 days in a row'],

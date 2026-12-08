@@ -27,13 +27,9 @@ export function paceWarningAt(
 // 桌面端把 Clawd 和读数分成两张 SVG。AbovePrompt 重画时，source 未变的那一部分会保留 CSS 动画。
 // 「一次性」动画（圆环扫过、数字滚动、+N% 提示、Clawd 跳一下）只在 from ≠ to 时才写进去。
 
-export const H = 80
-// 收起后的细条高度：Clawd 10 格 × 3px，刚好容下本体；帽子等装扮可以稍微探出
+// 细条高度：Clawd 10 格 × 3px，刚好容下本体；帽子等装扮可以稍微探出
 export const H_MINI = 30
 
-export const U = 4.5 // Clawd 的一个像素 = 4.5px
-export const CLAWD_X = 22 // 左右留白都是这么宽
-const CLAWD_W = 16 * U // Clawd 本体 16 格宽
 export const MINI_U = 3
 export const MINI_X = 14
 export const MINI_WALK_X = 10
@@ -41,23 +37,12 @@ const MINI_Y = (H_MINI - 10 * MINI_U) / 2
 const MINI_W = 16 * MINI_U
 const MINI_LAYOUT_W = MINI_W + MINI_WALK_X * MINI_U // 细条里 Clawd 最多向右跑 10 格
 const ACTIVITY_ICON_X = 16.4
-const ACTIVITY_ICON_Y = -1.5
-const MINI_ACTIVITY_ICON_Y = 0.15
+const ACTIVITY_ICON_Y = 0.15
 const ACTIVITY_ICON_SIZE = 7
 const ACTIVITY_ICON_CELL = 0.75
-// Expanded icon protrudes beyond the 16-unit Clawd box; mini also accounts for its 10-unit walk.
-export const ACTIVITY_LAYOUT_RESERVE = Math.ceil((ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - 16) * U)
 const MINI_ACTIVITY_RESERVE = Math.ceil(
   (MINI_WALK_X + ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - MINI_LAYOUT_W / MINI_U) * MINI_U,
 )
-const CLAWD_Y = (H - 10 * U) / 2 + 4 // 身子仍比圆环中心低 4px
-const R = 26
-const RING_STROKE = 5
-const RING_W = 2 * R + RING_STROKE + 1
-const RING_LABEL_GAP = 7
-const RING_CX_OFFSET = RING_W / 2
-const RING_CY = H / 2
-const STACKED_RING_CY = R + 5
 // 收起条的仪表弧：开口朝下，左下顺时针经顶部到右下，百分比放在开口里
 const MINI_ARC_R = 13.5
 const MINI_ARC_STROKE = 3.5
@@ -73,21 +58,11 @@ const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
 const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2
 const MINI_TICK_INNER = 10.25
 const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
-const C = 2 * Math.PI * R
-const NUM_SIZE = 12
-const NUM_SMALL_SIZE = 10.4
-const PCT_SIZE = 8.2
-const DIG = 6.2 * (NUM_SIZE / 11)
-const PCT_SLOT = 7 * (NUM_SIZE / 11)
-const NUM_BASELINE = 3.8 * (NUM_SIZE / 11)
-const NUM_CLIP_H = NUM_SIZE
-const LINE = 14
-const LAB_SIZE = 14
-const SUB_SIZE = 12
 const MINI_LABEL_SIZE = 13
 const MINI_VALUE_SIZE = 13
 const OUT = 'cubic-bezier(.23,1,.32,1)'
-const SPRING = 'cubic-bezier(.34,1.56,.64,1)'
+// 桌面端给信息栏的最小宽度。沿用旧展开版「两个圆环」的下限，收起条的宽度夹取因此不变
+export const MIN_BAND_W = 270
 
 const ACTIVITY_PIXELS: Record<ToolIcon, string[]> = {
   terminal: ['.TTTTT.', 'TNNNNNT', 'TNWNNNT', 'TNNWNNT', 'TNWNNNT', 'TNNWWWT', '.TTTTT.'],
@@ -118,7 +93,7 @@ const ACTIVITY_COLORS: Record<string, string> = {
 
 const SLEEP_Z_PIXELS = ['ZZZZ', '...Z', '..Z.', '.Z..', 'ZZZZ']
 
-function activityIconSvg(icon: ToolIcon, mini: boolean): string {
+function activityIconSvg(icon: ToolIcon): string {
   const pixels = ACTIVITY_PIXELS[icon]
     .map((row, y) =>
       [...row]
@@ -132,14 +107,14 @@ function activityIconSvg(icon: ToolIcon, mini: boolean): string {
     .join('')
   const spinner = icon === 'spinner' ? '<g class="activity-spinner">' + pixels + '</g>' : pixels
 
-  return `<g class="activity-icon ${icon}" transform="translate(${ACTIVITY_ICON_X} ${mini ? MINI_ACTIVITY_ICON_Y : ACTIVITY_ICON_Y}) scale(${ACTIVITY_ICON_CELL})">${spinner}</g>`
+  return `<g class="activity-icon ${icon}" transform="translate(${ACTIVITY_ICON_X} ${ACTIVITY_ICON_Y}) scale(${ACTIVITY_ICON_CELL})">${spinner}</g>`
 }
 
-function sleepZSvg(mini: boolean): string {
+function sleepZSvg(): string {
   const pixels = SLEEP_Z_PIXELS.map((row, y) =>
     [...row].map((cell, x) => (cell === 'Z' ? `<rect x="${x}" y="${y}" width=".9" height=".9" class="sleep-z-pixel"/>` : '')).join(''),
   ).join('')
-  const positions: [number, number][] = mini ? [[13.4, 0.25], [15.7, 1.25]] : [[13.4, -2.2], [15.7, -3.5]]
+  const positions: [number, number][] = [[13.4, 0.25], [15.7, 1.25]]
 
   return positions
     .map(
@@ -149,19 +124,13 @@ function sleepZSvg(mini: boolean): string {
     .join('')
 }
 
-function doneSparklesSvg(mini: boolean): string {
+function doneSparklesSvg(): string {
   const sparkle = `<rect x="1" y="0" width="1" height="3" class="done-sparkle-pixel"/><rect x="0" y="1" width="3" height="1" class="done-sparkle-pixel"/>`
-  const positions: [number, number, number][] = mini
-    ? [
-        [1.2, 0.2, 0.45],
-        [13.8, 0.4, 0.5],
-        [15.2, 2, 0.4],
-      ]
-    : [
-        [1.2, -1.6, 0.55],
-        [13.4, -2.1, 0.45],
-        [14.8, 1.4, 0.4],
-      ]
+  const positions: [number, number, number][] = [
+    [1.2, 0.2, 0.45],
+    [13.8, 0.4, 0.5],
+    [15.2, 2, 0.4],
+  ]
 
   return positions
     .map(
@@ -215,58 +184,28 @@ function moodForClawd(isWorking: boolean, activity: Activity | undefined, pet?: 
   return pet?.mood
 }
 
-function moodEffectsSvg(mood: Mood | undefined, mini: boolean): string {
+// 手持小物件（右钳子旁，3×3 格内）：节日物件优先，其次早晨咖啡
+const HOLIDAY_ITEMS: Partial<Record<NonNullable<Mood['holiday']>, string>> = {
+  'spring-festival':
+    `<g class="mood-lantern" transform="translate(14.2 4.5)"><rect x="1.05" y="0" width=".3" height=".55" class="mood-gold"/>` +
+    `<rect x=".2" y=".6" width="2" height="1.7" rx=".7" fill="#D94343"/><rect x=".7" y=".5" width="1" height=".3" class="mood-gold"/>` +
+    `<rect x=".7" y="2.2" width="1" height=".3" class="mood-gold"/><rect x="1.05" y="2.5" width=".3" height=".5" class="mood-gold"/></g>`,
+  'mid-autumn':
+    `<g class="mood-mooncake" transform="translate(14.2 4.5)"><circle cx="1.3" cy="1.8" r="1.2" fill="#C98A3E"/>` +
+    `<circle cx="1.3" cy="1.8" r=".65" fill="#A8692A"/><rect x="1" y="1.5" width=".6" height=".6" fill="#C98A3E"/></g>`,
+  'dragon-boat':
+    `<g class="mood-zongzi" transform="translate(14.2 4.5)"><path d="M1.3.4 2.6 2.9H0Z" fill="#5E9E4B"/>` +
+    `<path d="M1.3.4 1.9 2.9H1.2Z" fill="#477A38"/><rect x=".35" y="1.9" width="1.9" height=".3" fill="#D94343"/></g>`,
+}
+
+function moodEffectsSvg(mood: Mood | undefined): string {
   if (!mood) return ''
-
-  const moodColorAttr = (color: string) => {
-    const colorClasses: Record<string, string> = {
-      '#F7909F': 'mood-petal-pink',
-      '#F2C14E': 'mood-gold',
-      '#D97757': 'mood-autumn-coral',
-      '#E7A44C': 'mood-autumn-amber',
-      '#C2603F': 'mood-autumn-russet',
-      '#69A9D0': 'mood-blue',
-      '#E98D6E': 'mood-coral',
-    }
-    const className = colorClasses[color]
-
-    return className ? `class="${className}"` : `fill="${color}"`
-  }
 
   const coffee = mood.timeOfDay === 'morning'
     ? `<g class="mood-coffee" transform="translate(14.2 4.5)"><rect x="0" y=".7" width="2.4" height="2.2" class="mood-coffee-cup"/><rect x=".3" y="1" width="1.8" height=".5" fill="#6B4226"/><path d="M2.4 1.1h.6v1.2h-.6" class="mood-coffee-handle" fill="none" stroke-width=".35"/><path class="mood-steam" d="M.6.4Q0-.2.6-.7M1.6.4Q1-.2 1.6-.7" fill="none" stroke-width=".28"/></g>`
     : ''
-  if (mini) return coffee
 
-  const particles: [number, number, string][] =
-    mood.season === 'winter'
-      ? [[.4, 1.2, '#F4F2EC'], [15.2, 2.8, '#DDE8F2'], [1.1, 6.7, '#F4F2EC']]
-      : mood.season === 'spring'
-        ? [[.4, 1.2, '#F7909F'], [15.2, 2.8, '#F2C14E'], [1.1, 6.7, '#F7909F']]
-        : mood.season === 'autumn'
-          ? [[.4, 1.2, '#D97757'], [15.2, 2.8, '#E7A44C'], [1.1, 6.7, '#C2603F']]
-          : []
-  const seasonParticles = particles.length
-    ? `<g class="mood-particles ${mood.season}">${particles
-      .map(
-        ([x, y, color], i) =>
-          `<g transform="translate(${x} ${y})"><g class="mood-particle" style="animation-delay:${i * 2.1}s">${
-            mood.season === 'winter'
-              ? `<rect x=".3" y="0" width=".25" height="1" class="mood-snow-${color === '#F4F2EC' ? 'bright' : 'cool'}"/><rect x="0" y=".3" width=".85" height=".25" class="mood-snow-${color === '#F4F2EC' ? 'bright' : 'cool'}"/>`
-              : mood.season === 'spring'
-                ? `<path d="M.45 0Q1 .4.45.9Q-.1.4.45 0Z" ${moodColorAttr(color)}/>`
-                : `<path d="M.05.55Q.3-.1.95.08.82.75.22.95Z" ${moodColorAttr(color)}/><path d="M.18.82.78.2" stroke="#754A34" stroke-width=".1"/>`
-          }</g></g>`,
-      )
-      .join('')}</g>`
-    : mood.season === 'summer'
-      ? `<g class="mood-sun" transform="translate(14.1 .4)"><rect x="1" y="0" width="1" height="3" class="mood-gold"/><rect x="0" y="1" width="3" height="1" class="mood-gold"/><rect x=".7" y=".7" width="1.6" height="1.6" class="mood-sun-highlight"/></g>`
-      : ''
-  const fireworks = mood.holiday === 'new-year'
-    ? `<g class="mood-fireworks"><g transform="translate(1 1.2)"><g class="mood-firework"><rect x=".8" y="0" width=".5" height="2.2" class="mood-gold"/><rect x="0" y=".8" width="2.2" height=".5" class="mood-blue"/><rect x=".3" y=".3" width=".5" height=".5" fill="#E5484D"/></g></g><g transform="translate(14 3.2) scale(.8)"><g class="mood-firework"><rect x=".8" y="0" width=".5" height="2.2" class="mood-coral"/><rect x="0" y=".8" width="2.2" height=".5" fill="#9B6BDF"/><rect x="1.7" y=".2" width=".5" height=".5" class="mood-gold"/></g></g></g>`
-    : ''
-
-  return coffee + seasonParticles + fireworks
+  return (mood.holiday && HOLIDAY_ITEMS[mood.holiday]) || coffee
 }
 // 背景透明。小窗口的配色方案和 App 不一致时，浏览器会给它垫一块不透明的底，
 // 所以声明 color-scheme: light dark：小窗口跟着 App 的外观走（浅色 / 深色 / 跟随系统），
@@ -312,15 +251,28 @@ function clockText(at: Date): string {
 }
 
 // 提醒时间沿用重置时间的本地时钟和星期格式。
-function paceText(window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, weekly: boolean, lang: Lang, now: number): string | undefined {
+// 预测耗尽的时刻：周窗口不在今天时带星期
+function paceWhen(window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, weekly: boolean, lang: Lang, now: number): string | undefined {
   const at = paceWarningAt(window, lengthMs, now)
   if (at === undefined) return undefined
   const date = new Date(at)
   const time = clockText(date)
   const today = new Date(now).toDateString()
-  const when = weekly && date.toDateString() !== today ? `${weekday(lang, date.getDay())} ${time}` : time
 
-  return T[lang].paceWarning(when)
+  return weekly && date.toDateString() !== today ? `${weekday(lang, date.getDay())} ${time}` : time
+}
+
+function paceText(window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, weekly: boolean, lang: Lang, now: number): string | undefined {
+  const when = paceWhen(window, lengthMs, weekly, lang, now)
+
+  return when === undefined ? undefined : T[lang].paceWarning(when)
+}
+
+// 细条上紧挨着弧的短提示，如「~14:30」；完整句子留在悬停提示里
+function paceCompact(window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, weekly: boolean, lang: Lang, now: number): string | undefined {
+  const when = paceWhen(window, lengthMs, weekly, lang, now)
+
+  return when === undefined ? undefined : `~${when}`
 }
 
 function leftText(resetsAt: string | undefined, lang: Lang, now: number): string {
@@ -359,8 +311,6 @@ export function textWidth(text: string, size: number): number {
   return w
 }
 
-// 一块内容的实际宽度：圆环（含线宽）+ 间隔 + 标题、副标题、悬停时换上的详情三行里最长的那行
-// （只算副标题的话，悬停详情比副标题长就会压到分隔线、或被信息栏右边裁掉）
 // 缓存倒计时的字号：比标题（14）和副标题（12）都小，只当旁注
 const TIMER_SIZE = 9
 // 标题右边的缓存倒计时留宽：最长的那一档（60m / 60分 / cold / 已过期）
@@ -368,8 +318,6 @@ const timerWidth = (g: Gauge, size: number, lang: Lang) =>
   g.timerMs === undefined
     ? 0
     : 6 + Math.max(textWidth(T[lang].cacheLeft(Math.max(60, Math.ceil((g.timerTtlMs ?? g.timerMs) / 60000))), size), textWidth(T[lang].cacheCold, size))
-const contentWidth = (g: Gauge, lang: Lang) =>
-  RING_W + RING_LABEL_GAP + Math.max(textWidth(g.label, LAB_SIZE) + timerWidth(g, TIMER_SIZE, lang), textWidth(g.sub, SUB_SIZE), textWidth(g.detail, SUB_SIZE))
 
 // 缓存倒计时：插件不能每分钟重画（重画会让所有动画从头播），所以把每一分钟的数字都画好，
 // 用 SMIL 按时间轮流显示：剩 m 分钟那一个在 [剩余-m 分, 剩余-(m-1) 分) 这段时间可见，最后换成「已过期」
@@ -403,43 +351,6 @@ function cacheTimerSvg(x: number, baseline: number, remainMs: number, lang: Lang
 // At most 60 timed minute labels plus one coarse label and the expired label.
 const MAX_TIMER_MINUTES = 60
 
-// 窗口窄的时候逐级收：full（圆环 + 标题 + 副标题）→ compact（圆环 + 标题）→ stacked（圆环上移、小字标题放在圆环下面）
-// → rings（只有圆环）。收掉的文字都还在每块的悬停提示（<title>）里。
-// 宁可少字，也不让内容挤出信息栏、把右边的按钮挤到下一行
-type Layout = 'full' | 'compact' | 'stacked' | 'rings'
-const STACKED_LABEL = 9
-const blockWidth = (g: Gauge, layout: Layout, lang: Lang) =>
-  layout === 'full'
-    ? contentWidth(g, lang)
-    : layout === 'compact'
-      ? RING_W + RING_LABEL_GAP + (g.kind === 'cost' ? Math.max(textWidth(g.label, LAB_SIZE), textWidth(g.sub, SUB_SIZE)) : textWidth(g.label, LAB_SIZE)) + timerWidth(g, TIMER_SIZE, lang)
-      : layout === 'stacked'
-        ? Math.max(RING_W, textWidth(g.label, STACKED_LABEL))
-        : RING_W
-// 每种排法要求的最小间距：标题在圆环下面、或只剩圆环时可以挨得更近
-const MIN_GAP: Record<Layout, number> = { full: 14, compact: 14, stacked: 10, rings: 6 }
-
-// 最窄排法只留圆环；Clawd 按本体的 16 格计宽，笔记本和动效伸进间距
-const MIN_BAND_W = Math.ceil(2 * CLAWD_X + CLAWD_W + 4 * RING_W + 4 * MIN_GAP.rings)
-const MIN_BAND_W_WITH_FABLE = Math.ceil(2 * CLAWD_X + CLAWD_W + 5 * RING_W + 5 * MIN_GAP.rings)
-const MIN_BAND_W_WITH_COST = MIN_BAND_W + RING_W + MIN_GAP.rings
-const MIN_BAND_W_WITH_FABLE_AND_COST = MIN_BAND_W_WITH_FABLE + RING_W + MIN_GAP.rings
-export const MIN_BAND_W_WITH_ACTIVITY = MIN_BAND_W + ACTIVITY_LAYOUT_RESERVE
-export const MIN_BAND_W_WITH_FABLE_AND_ACTIVITY = MIN_BAND_W_WITH_FABLE + ACTIVITY_LAYOUT_RESERVE
-export const MIN_BAND_W_WITH_COST_AND_ACTIVITY = MIN_BAND_W_WITH_COST + ACTIVITY_LAYOUT_RESERVE
-export const MIN_BAND_W_WITH_FABLE_AND_COST_AND_ACTIVITY = MIN_BAND_W_WITH_FABLE_AND_COST + ACTIVITY_LAYOUT_RESERVE
-
-export function minBandWidth(count: number): number {
-  return Math.ceil(2 * CLAWD_X + CLAWD_W + count * RING_W + count * MIN_GAP.rings) + ACTIVITY_LAYOUT_RESERVE
-}
-
-export function pickLayout(gauges: { label: string; sub: string; detail: string }[], width: number, clawdWidth = CLAWD_W + ACTIVITY_LAYOUT_RESERVE, lang: Lang = 'zh'): Layout {
-  const need = (layout: Layout) =>
-    2 * CLAWD_X + clawdWidth + gauges.reduce((a, g) => a + blockWidth(g as Gauge, layout, lang), 0) + gauges.length * MIN_GAP[layout]
-
-  return (['full', 'compact', 'stacked'] as const).find(layout => need(layout) <= width) ?? 'rings'
-}
-
 type Gauge = {
   kind?: 'cost'
   tier?: Tier
@@ -457,6 +368,8 @@ type Gauge = {
   timerMs?: number
   timerTtlMs?: number
   timerStartedAt?: number
+  // 细条上的预测耗尽短提示（如 ~14:30）；没有告警就不设
+  pace?: string
 }
 
 const GAUGE_DROP_ORDER = ['cost', 'f', 'k', 'w']
@@ -475,159 +388,13 @@ function dropGauges(gauges: Gauge[], fits: (shown: Gauge[]) => boolean): { shown
   return { shown, hidden }
 }
 
-const off = (p: number | undefined) => (C * (1 - Math.min(100, Math.max(0, p ?? 0)) / 100)).toFixed(2)
-
-// 数字滚轮：每位一条 0-9 的竖条，裁成一格高，从旧数字滚到新数字（前导空位记作 10）
-function odometer(g: Gauge, i: number, cx: number, cy: number, isChanged: boolean, css: string[]): string {
-  if (g.to === undefined) {
-    return `<text x="${cx}" y="${cy + NUM_BASELINE}" text-anchor="middle" class="num dim">—</text>`
-  }
-  const s = String(Math.round(Math.min(999, Math.max(0, g.to))))
-  const f = g.from === undefined ? '' : String(Math.round(Math.min(999, Math.max(0, g.from))))
-  const fromDigits = f.padStart(s.length, ' ').slice(-s.length)
-  // 三位数（100%）放不进圆环：去掉 %，数字间距收紧
-  const isWide = s.length >= 3
-  const dig = isWide ? 5.6 * (NUM_SIZE / 11) : DIG
-  const width = s.length * dig + (isWide ? 0 : PCT_SLOT)
-  const left = cx - width / 2
-
-  const digits = [...s]
-    .map((ch, k) => {
-      const d = Number(ch)
-      const was = fromDigits[k] === ' ' ? 10 : Number(fromDigits[k])
-      const x = left + k * dig
-      const name = `od${g.id}${k}`
-      if (!isChanged || was === d) {
-        return `<text x="${(x + dig / 2).toFixed(1)}" y="${cy + NUM_BASELINE}" text-anchor="middle" class="num${isWide ? ' sm' : ''}">${d}</text>`
-      }
-      css.push(
-        `@keyframes ${name}{from{transform:translateY(${-was * LINE}px)}to{transform:translateY(${-d * LINE}px)}}` +
-          `.${name}{animation:${name} ${0.75 + k * 0.12}s ${OUT} ${(i * 0.06).toFixed(2)}s both}`,
-      )
-      const strip = Array.from(
-        { length: 10 },
-        (_, n) => `<text y="${cy + NUM_BASELINE + n * LINE}">${n}</text>`,
-      ).join('')
-
-      return (
-        `<clipPath id="c${name}"><rect x="${(x - 1).toFixed(1)}" y="${cy - NUM_CLIP_H / 2}" width="${dig + 2}" height="${NUM_CLIP_H}"/></clipPath>` +
-        `<g clip-path="url(#c${name})"><g transform="translate(${(x + dig / 2).toFixed(1)} 0)"><g class="${name}" style="transform:translateY(${-d * LINE}px)"><g class="num${isWide ? ' sm' : ''}" text-anchor="middle">${strip}</g></g></g></g>`
-      )
-    })
-    .join('')
-
-  return digits + (isWide ? '' : `<text x="${(left + s.length * dig + 0.5).toFixed(1)}" y="${cy + NUM_BASELINE}" class="pct">%</text>`)
-}
-
-function costGauge(g: Gauge, i: number, x: number, w: number, isFirst: boolean, layout: Layout): string {
-  const cx = layout === 'stacked' ? x + w / 2 : x + RING_CX_OFFSET
-  const cy = layout === 'stacked' ? STACKED_RING_CY : RING_CY
-  const badgeText = layout === 'stacked' || layout === 'rings'
-    ? `<text x="${cx}" y="${cy - 2.2}" class="cost-glyph in-badge">$</text><text x="${cx}" y="${cy + 11}" text-anchor="middle" class="cost-value in-badge">${g.sub.slice(1)}</text>`
-    : `<text x="${cx}" y="${cy + 8}" class="cost-glyph">$</text>`
-  const textX = cx + R + 10
-  const details = layout === 'full'
-    ? `<text x="${textX}" y="${cy - 3}" class="lab">${g.label}</text><text x="${textX}" y="${cy + 11}" class="cost-value">${g.sub}</text><text x="${textX}" y="${cy + 25}" class="cost-sub">${g.detail}</text>`
-    : layout === 'compact'
-      ? `<text x="${textX}" y="${cy - 3}" class="lab">${g.label}</text><text x="${textX}" y="${cy + 11}" class="cost-value">${g.sub}</text>`
-      : layout === 'stacked'
-        ? `<text x="${cx}" y="${H - 7}" text-anchor="middle" class="lab stk">${g.label}</text>`
-        : ''
-
-  return (
-    `<g class="g${isFirst ? ' enter' : ''}"${isFirst ? ` style="animation-delay:${(i * 0.06).toFixed(2)}s"` : ''}>` +
-    `<title>${g.title}</title>` +
-    `<rect x="${x}" y="0" width="${w.toFixed(1)}" height="${H}" fill="transparent"/>` +
-    `<g class="ring"><circle cx="${cx}" cy="${cy}" r="${R}" class="cost-badge"/>${badgeText}</g>` +
-    details +
-    `</g>`
-  )
-}
-
-function gauge(g: Gauge, i: number, x: number, w: number, isChanged: boolean, isFirst: boolean, css: string[], layout: Layout = 'full', lang: Lang = 'zh'): string {
-  if (g.kind === 'cost') {
-    return costGauge(g, i, x, w, isFirst, layout)
-  }
-
-  // stacked：圆环在这一块里居中、往上挪，给下面的小字标题让位
-  const cx = layout === 'stacked' ? x + w / 2 : x + RING_CX_OFFSET
-  const cy = layout === 'stacked' ? STACKED_RING_CY : RING_CY
-  const t = g.tier ?? tier(g.to ?? 0)
-  const visible = (g.to ?? 0) > 0.4
-  const arcClass = `arc${g.id}`
-
-  if (isChanged && (g.from ?? 0) !== (g.to ?? 0)) {
-    css.push(
-      `@keyframes ${arcClass}{from{stroke-dashoffset:${off(g.from)}}to{stroke-dashoffset:${off(g.to)}}}` +
-        `.${arcClass}{animation:${arcClass} .95s ${OUT} ${(i * 0.06).toFixed(2)}s both}`,
-    )
-  }
-
-  // 数值变化时，圆环右上角飘出 +N%
-  let chip = ''
-  if (isChanged && !isFirst && g.from !== undefined && g.to !== undefined) {
-    const delta = Math.round(g.to) - Math.round(g.from)
-    if (delta !== 0) {
-      // 窄排法里旁边没有标题的位置，+N% 贴着圆环右上角
-      const chipX = layout === 'full' || layout === 'compact' ? cx + R + 10 : cx + R - 2
-      const chipY = layout === 'full' || layout === 'compact' ? cy - R + 2 : layout === 'stacked' ? 14 : 10
-      chip = `<text x="${chipX}" y="${chipY}" class="chip ${t}">${delta > 0 ? '+' : ''}${delta}%</text>`
-    }
-  }
-
-  const arc = (cls: string) =>
-    `<circle cx="${cx}" cy="${cy}" r="${R}" class="${cls} ${arcClass}" stroke="url(#grad-${t})" ` +
-    `stroke-dasharray="${C.toFixed(2)}" style="stroke-dashoffset:${off(g.to)}" opacity="${visible ? 1 : 0}"/>`
-  const tick =
-    g.tickAt === undefined
-      ? ''
-      : `<line x1="${cx}" y1="${cy - R - 4}" x2="${cx}" y2="${cy - R + 4}" class="compact-tick" transform="rotate(${(g.tickAt * 360).toFixed(2)} ${cx} ${cy})"/>`
-
-  return (
-    `<g class="g${isFirst ? ' enter' : ''}"${isFirst ? ` style="animation-delay:${(i * 0.06).toFixed(2)}s"` : ''}>` +
-    `<title>${g.title}</title>` +
-    `<rect x="${x}" y="0" width="${w.toFixed(1)}" height="${H}" fill="transparent"/>` +
-    `<g class="ring">` +
-    `<circle cx="${cx}" cy="${cy}" r="${R}" class="track"/>` +
-    `<g transform="rotate(-90 ${cx} ${cy})">${arc(`glow ${t}`)}${arc('arc')}</g>` +
-    tick +
-    odometer(g, i, cx, cy, isChanged, css) +
-    `</g>` +
-    (layout === 'full'
-      ? `<text x="${cx + R + 10}" y="${cy - 3}" class="lab">${g.label}</text>` +
-        (g.timerMs === undefined ? '' : cacheTimerSvg(cx + R + 10 + textWidth(g.label, LAB_SIZE) + 6, cy - 3, g.timerMs, lang, TIMER_SIZE, LAB_SIZE, g.timerStartedAt)) +
-        `<text x="${cx + R + 10}" y="${cy + 11}" class="sub">${g.sub}</text>` +
-        `<text x="${cx + R + 10}" y="${cy + 11}" class="sub2">${g.detail}</text>`
-      : layout === 'compact'
-        ? `<text x="${cx + R + 10}" y="${cy + 4}" class="lab">${g.label}</text>` +
-          (g.timerMs === undefined ? '' : cacheTimerSvg(cx + R + 10 + textWidth(g.label, LAB_SIZE) + 6, cy + 4, g.timerMs, lang, TIMER_SIZE, LAB_SIZE, g.timerStartedAt))
-        : layout === 'stacked'
-          ? `<text x="${cx}" y="${H - 7}" text-anchor="middle" class="lab stk">${g.label}</text>`
-          : '') +
-    chip +
-    `</g>`
-  )
-}
-
 // ───────────────────────── Clawd ─────────────────────────
-// 16×10 的像素网格，外层整体放大 U 倍。动作分层：hop（跳）→ breath（呼吸压扁）→ 部件（眼、钳子、腿）
+// 16×10 的像素网格，外层整体放大若干倍。动作分层：hop（跳）→ breath（呼吸压扁）→ 部件（眼、钳子、腿）
 
 const px = (x: number, y: number, w: number, h: number, fill: string, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`
 
 const HEART = 'M0 .5C0-.3 1-.4 1.2.3 1.4-.4 2.4-.3 2.4.5 2.4 1.3 1.2 2 1.2 2S0 1.3 0 .5Z'
-
-function spark(cx: number, cy: number, r: number, w: number, color: string): string {
-  return [0, 45, 90, 135]
-    .map(a => {
-      const rad = (a * Math.PI) / 180
-      const dx = (Math.cos(rad) * r).toFixed(2)
-      const dy = (Math.sin(rad) * r).toFixed(2)
-
-      return `<line x1="${(cx - +dx).toFixed(2)}" y1="${(cy - +dy).toFixed(2)}" x2="${(cx + +dx).toFixed(2)}" y2="${(cy + +dy).toFixed(2)}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`
-    })
-    .join('')
-}
 
 // 养成解锁的装扮（Clawd 的格子坐标，头顶 y<0）。画在 body 里，跟着呼吸、跳、跑一起动
 // 万圣节：巫师帽（帽尖往后折，最高到 -3.8 格，不出信息栏上沿）
@@ -652,6 +419,13 @@ const NIGHTCAP =
   `<path d="M9.2-2.7Q11.5-3.55 13.1-2.65L11.9-1.25Z" fill="#354F91"/>` +
   px(3.6, -0.65, 8.8, 0.6, '#293F79') +
   `<circle cx="13.2" cy="-2.65" r=".55" class="mood-paper-white"/></g>`
+const SPRING_HAT =
+  `<g class="mood-hat spring-festival"><path d="M4.4-.2Q4.6-2.4 8-2.5 11.4-2.4 11.6-.2Z" fill="#D94343"/>` +
+  px(4.2, -0.65, 7.6, 0.6, '#B22B2B') +
+  `<rect x="6.2" y="-1.25" width="3.6" height=".4" class="mood-gold"/>` +
+  `<circle cx="8" cy="-2.75" r=".5" class="mood-gold"/></g>`
+const MINI_SPRING_HAT =
+  `<g class="mood-hat spring-festival"><path d="M5 1.25Q5.3.15 8 .15 10.7.15 11 1.25Z" fill="#D94343"/><rect x="4.5" y="1.05" width="7" height=".35" fill="#B22B2B"/><circle cx="8" cy=".1" r=".35" class="mood-gold"/></g>`
 const MINI_SANTA_HAT =
   `<g class="mood-hat santa"><path d="M5 1.2 8 .15 11 1.2Z" fill="#D94343"/><rect x="4.4" y="1.05" width="7.2" height=".5" class="mood-paper-white"/><circle cx="8" cy=".1" r=".35" class="mood-paper-white"/></g>`
 const MINI_PARTY_HAT =
@@ -675,9 +449,11 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
     ? mini ? MINI_SANTA_HAT : SANTA_HAT
     : mood?.holiday === 'new-year'
       ? mini ? MINI_PARTY_HAT : PARTY_HAT
-      : mood?.timeOfDay === 'night'
-        ? mini ? MINI_NIGHTCAP : NIGHTCAP
-        : ''
+      : mood?.holiday === 'spring-festival'
+        ? mini ? MINI_SPRING_HAT : SPRING_HAT
+        : mood?.timeOfDay === 'night'
+          ? mini ? MINI_NIGHTCAP : NIGHTCAP
+          : ''
   const hat = halloween
     ? WITCH_HAT
     : moodHat || (head === 'sprout'
@@ -753,15 +529,6 @@ const CANDIES = [
   `<rect x="-.09" y=".1" width=".18" height="1.1" class="halloween-neutral"/><circle r=".6" fill="#9B6BDF"/><circle r=".26" class="halloween-gold"/>`,
   `<path d="M0-.75.6.6-.6.6Z" class="halloween-gold"/><path d="M-.38.15.38.15.6.6-.6.6Z" class="halloween-paper"/><path d="M-.21-.27.21-.27.35.05-.35.05Z" class="halloween-orange"/>`,
 ]
-
-export const WORKING_GLYPH_FLOAT_X = 1.2
-export const WORKING_GLYPH_LAYOUT = [
-  { x: 14.7, width: 3.4, text: '{ }', delay: '0s' },
-  { x: 15.9, width: 4.2, text: '&lt;/&gt;', delay: '.8s' },
-  { x: 15.1, width: 1.8, text: '✓', delay: '1.6s' },
-] as const
-export const WORKING_CANDY_XS = [15.1, 16.3, 15.5] as const
-export const WORKING_CANDY_HALF_WIDTH = 1.1
 
 // Claude 干活时披上白床单当幽灵（帽子照戴）
 const GHOST =
@@ -843,7 +610,6 @@ function clawd(
   isWorking: boolean,
   isStressed: boolean,
   didChange: boolean,
-  mini = false,
   isChill = false,
   pet?: PetView,
   activity?: Activity,
@@ -861,38 +627,16 @@ function clawd(
   const isSleeping = pose === 'sleep'
   const isDone = pose === 'done'
   const reactionFace = reactionFaceSvg(reaction)
-  const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, mini)
+  const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, true)
   const sleepEyes = isSleeping ? `<g class="sleep-eyes">${px(3.7, 3.1, 1.6, 0.45, '#231511')}${px(10.7, 3.1, 1.6, 0.45, '#231511')}</g>` : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
-  // 头上戴了东西，干活时的小火花挪到头的左边，不跟帽子打架
-  const sparkAt = isHalloween || gearOf(pet?.level ?? 1).head ? '-1.2 -1.2' : '8 -2.6'
   // 讨糖时：第一下点击是给糖，第二下才空翻
   const flipOn = candy ? 'hit2.click' : 'hit.click'
-
-  const laptop = clawdWorking && !mini
-    ? `<g class="laptop">` +
-      `<rect x="3.6" y="4.7" width="8.8" height="4.4" rx=".5" fill="#34332F"/>` +
-      `<rect x="3.6" y="4.7" width="8.8" height=".35" rx=".17" fill="#5A5852"/>` +
-      `<g class="logo">${spark(8, 6.9, .95, 0.4, '#E98D6E')}</g>` +
-      `<rect x="1.4" y="8.9" width="13.2" height=".9" rx=".3" fill="#55534D"/>` +
-      `<rect x="1.4" y="8.9" width="13.2" height=".25" rx=".12" fill="#77746C"/>` +
-      `</g>` +
-      (activityIcon
-        ? ''
-        : isHalloween
-        ? WORKING_CANDY_XS
-            .map((x, k) => `<g transform="translate(${x} 3.4)"><g class="glyph" style="animation-delay:${k * 0.8}s">${CANDIES[k]}</g></g>`)
-            .join('')
-        : WORKING_GLYPH_LAYOUT
-            .map(({ text, x, delay }) => `<text x="${x}" y="4.2" class="glyph" style="animation-delay:${delay}">${text}</text>`)
-            .join('')) +
-      `<g transform="translate(${sparkAt})"><g class="spark-pulse"><g class="spark-spin">${spark(0, 0, 1.45, 0.5, '#E98D6E')}</g></g></g>`
-    : ''
 
   const sweat = (isStressed || reaction === 'test-fail') && !isSleeping
     ? `<path class="sweat" d="M14.9-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>`
     : ''
-  const moodEffects = moodEffectsSvg(mood, mini)
+  const moodEffects = moodEffectsSvg(mood)
 
   const hearts = [
     [2.2, -1.2, '0s', -1.2],
@@ -922,8 +666,8 @@ function clawd(
   const hopClass = didChange || isDone ? 'hop once' : isSleeping ? 'hop sleep' : clawdWorking ? 'hop' : 'hop idle'
 
   return (
-    `<g class="clawd${clawdWorking ? ' working' : ''}${isStressed ? ' stressed' : ''}${mini ? ' mini' : ''}${activityClass}${isChill ? ' chill' : ''}" ` +
-    `transform="translate(${mini ? MINI_X : CLAWD_X} ${mini ? MINI_Y : CLAWD_Y}) scale(${mini ? MINI_U : U})">` +
+    `<g class="clawd${clawdWorking ? ' working' : ''}${isStressed ? ' stressed' : ''} mini${activityClass}${isChill ? ' chill' : ''}" ` +
+    `transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">` +
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
@@ -935,11 +679,10 @@ function clawd(
     `</g>` +
     sweat +
     moodEffects +
-    (activityIcon ? activityIconSvg(activityIcon, mini) : '') +
+    (activityIcon ? activityIconSvg(activityIcon) : '') +
     `</g>` +
-    laptop +
-    (isDone ? doneSparklesSvg(mini) : '') +
-    (isSleeping ? sleepZSvg(mini) : '') +
+    (isDone ? doneSparklesSvg() : '') +
+    (isSleeping ? sleepZSvg() : '') +
     reactionEffectsSvg(reaction) +
     hearts +
     burst +
@@ -971,8 +714,6 @@ const STYLE =
   `.chill .breath{animation-duration:5s}.chill .hop.idle{animation-duration:14s}` +
   `.working .armL{animation:tap .24s ease-in-out infinite alternate}.working .armR{animation:tap .24s ease-in-out .12s infinite alternate}` +
   `.working .legA,.working .legB{opacity:0}` +
-  `.logo{transform-origin:center;animation:glow 2.4s ease-in-out infinite}` +
-  `.spark-spin{transform-origin:center;animation:spin 2.2s linear infinite}.spark-pulse{transform-origin:center;animation:pulse 1.1s ease-in-out infinite}` +
   `.aura{opacity:0;transform-origin:center}.working .aura{animation:aura 2.4s ease-in-out infinite}` +
   `.stressed .tremble{animation:tremble .16s linear infinite}` +
   `.heart{opacity:0;transform-origin:center}` +
@@ -980,8 +721,6 @@ const STYLE =
   `.clawd:hover .shadow{animation:bshadow .55s cubic-bezier(.3,.7,.4,1) infinite}` +
   `.clawd:hover .eyes,.clawd:hover .shades{opacity:0;animation:none}.clawd:hover .happy{opacity:1}.clawd:hover .cheek{opacity:.9}` +
   `.clawd:hover .heart{animation:heart 1.35s ${OUT} infinite}}` +
-  `.glyph{font-size:2.3px;font-weight:700;fill:#F0EEE6;opacity:0;animation:float 2.4s ${OUT} infinite}` +
-  `@keyframes float{0%{opacity:0;transform:translate(0,1px) scale(.7)}18%{opacity:.9;transform:translate(.3px,-1px) scale(1)}100%{opacity:0;transform:translate(${WORKING_GLYPH_FLOAT_X}px,-8px) scale(.9)}}` +
   `#hit,#hit2,#hit3{cursor:pointer}` +
   // keyframes
   `@keyframes shadesCycle{0%,50%{transform:none}56%,80%{transform:translateY(-1.9px)}86%,100%{transform:none}}` +
@@ -997,51 +736,21 @@ const STYLE =
   `@keyframes look{0%,16%{transform:none}22%,40%{transform:translate(.8px,0)}46%,62%{transform:translate(-.8px,0)}68%,100%{transform:none}}` +
   `@keyframes focus{0%,70%{transform:translate(0,.55px)}76%,92%{transform:translate(.5px,-.1px)}100%{transform:translate(0,.55px)}}` +
   `@keyframes tap{from{transform:none}to{transform:translateY(-.8px)}}` +
-  `@keyframes glow{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}` +
-  `@keyframes spin{to{transform:rotate(360deg)}}` +
-  `@keyframes pulse{0%,100%{transform:scale(.85)}50%{transform:scale(1.15)}}` +
   `@keyframes aura{0%,100%{opacity:.15;transform:scale(.92)}50%{opacity:.4;transform:scale(1.06)}}` +
   `@keyframes tremble{0%,100%{transform:none}25%{transform:translateX(.14px)}75%{transform:translateX(-.14px)}}` +
   `@keyframes heart{0%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translate(var(--dx),-5px) scale(.8)}}` +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}` +
   `@media (prefers-color-scheme:light){` +
-  `.shadow{opacity:.16}.glyph{fill:#6B6862}@keyframes idleshadow{0%,86%,100%{transform:none;opacity:.16}92%{transform:scale(.6);opacity:.08}}}`
+  `.shadow{opacity:.16}@keyframes idleshadow{0%,86%,100%{transform:none;opacity:.16}92%{transform:scale(.6);opacity:.08}}}`
 
 const GAUGE_BASE_STYLE =
   BASE_STYLE +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}` +
   `@media (prefers-color-scheme:light){#grad-ok stop+stop{stop-color:#EC9A78}#grad-warn stop+stop{stop-color:#F2B04E}#grad-danger stop+stop{stop-color:#F2705C}}`
 
-const EXPANDED_STYLE =
-  `.num{font-size:${NUM_SIZE}px;font-weight:700;fill:#F4F2EC;font-variant-numeric:tabular-nums}.num.dim{fill:#6E6C66}.num.sm{font-size:${NUM_SMALL_SIZE}px}` +
-  `.pct{font-size:${PCT_SIZE}px;font-weight:600;fill:#9C9A93}` +
-  `.lab{font-size:${LAB_SIZE}px;font-weight:500;fill:#ECEAE4;letter-spacing:.2px}.lab.stk{font-size:${STACKED_LABEL}px;letter-spacing:0}` +
-  `.sub,.sub2{font-size:${SUB_SIZE}px;fill:#8C8A84;font-variant-numeric:tabular-nums;transition:opacity .22s ease,filter .22s ease}` +
-  `.sub2{opacity:0;filter:blur(2px);fill:#C9C6BE}` +
-  `.track{fill:none;stroke:#2C2B29;stroke-width:${RING_STROKE}}` +
-  `.arc,.glow{fill:none;stroke-width:${RING_STROKE};stroke-linecap:round}` +
-  `.glow{stroke-width:${RING_STROKE + 1};filter:url(#blur);opacity:.5}.glow.danger{animation:dpulse 1.6s ease-in-out infinite}` +
-  `.ring{transform-box:fill-box;transform-origin:center;transition:transform .4s ${SPRING}}` +
-  `.g{transform-box:fill-box}.g.enter{animation:rise .55s ${OUT} both}` +
-  `.chip{font-size:9.5px;font-weight:700;opacity:0;animation:chip 1.8s ${OUT} .25s both}` +
-  `.chip.ok{fill:#F3B18F}.chip.warn{fill:#FFCB7A}.chip.danger{fill:#FF8F7A}` +
-  `@media (hover:hover){.g:hover .ring{transform:scale(1.09)}.g:hover .sub{opacity:0;filter:blur(2px)}.g:hover .sub2{opacity:1;filter:blur(0)}}` +
-  `@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}` +
-  `@keyframes chip{0%{opacity:0;transform:translateY(4px)}18%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}` +
-  `@keyframes dpulse{0%,100%{opacity:.35}50%{opacity:.9}}` +
-  `.sep{stroke:#2A2927}` +
-  `@media (prefers-color-scheme:light){` +
-  `.num{fill:#1F1E1D}.num.dim{fill:#B4B1A8}.pct{fill:#8A877E}.lab{fill:#2D2C2A}.sub{fill:#77746C}.sub2{fill:#46443F}` +
-  `.track{stroke:#E8E5DC}.sep{stroke:#E5E2D9}.glow{opacity:.3}.chip.ok{fill:#C2603F}.chip.warn{fill:#B26E12}.chip.danger{fill:#D2392B}` +
-  `}`
-
 const COMPACT_TICK_STYLE =
   `.compact-tick{stroke:#B4B1A8;stroke-width:1.5;stroke-linecap:round}` +
   `@media (prefers-color-scheme:light){.compact-tick{stroke:#77746C}}`
-
-const COST_STYLE =
-  `.cost-badge{fill:url(#grad-ok);stroke:#F3B18F;stroke-width:1.2}.cost-glyph{font-size:21px;font-weight:800;fill:#231511;text-anchor:middle}.cost-glyph.in-badge{font-size:15px}.cost-value{font-size:${SUB_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.cost-value.in-badge{font-size:10px}.cost-sub{font-size:10px;fill:#8C8A84}` +
-  `@media (prefers-color-scheme:light){.cost-badge{stroke:#C2603F}.cost-glyph{fill:#231511}.cost-value{fill:#2D2C2A}.cost-sub{fill:#77746C}}`
 
 const MINI_CLAWD_STYLE =
   `.pace{transform-origin:center}.mini.working .pace{animation:pace 3.2s ease-in-out infinite}` +
@@ -1050,9 +759,9 @@ const MINI_CLAWD_STYLE =
   `@keyframes step{from{transform:none}to{transform:translateY(-.9px)}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:10px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:10px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
-  `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}}`
+  `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}}`
 
 const TIMER_STYLE =
   `.tm{font-weight:600;fill:#F3B18F;font-variant-numeric:tabular-nums}.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}` +
@@ -1110,11 +819,10 @@ const REACTION_STYLE =
   `@keyframes confetti-float{from{transform:translateY(0) rotate(0)}to{transform:translateY(-1px) rotate(18deg)}}@keyframes steam-puff{from{opacity:.5;transform:translateY(0)}to{opacity:1;transform:translateY(-1px)}}`
 const MOOD_STYLE =
   `.mood-coffee{shape-rendering:crispEdges}.mood-steam{transform-origin:center;animation:mood-steam 2.6s ease-in-out infinite}` +
-  `.mood-gold{fill:#F2C14E}.mood-sun-highlight{fill:#FFD86A}.mood-petal-pink{fill:#F7909F}.mood-autumn-coral{fill:#D97757}.mood-autumn-amber{fill:#E7A44C}.mood-autumn-russet{fill:#C2603F}.mood-blue{fill:#69A9D0}.mood-coral{fill:#E98D6E}` +
-  `.mood-paper-white{fill:#F4F2EC}.mood-snow-bright{fill:#F4F2EC}.mood-snow-cool{fill:#DDE8F2}.mood-coffee-cup{fill:#E7DDD0}.mood-coffee-handle{stroke:#E7DDD0}.mood-steam{stroke:#D4D1C9}` +
-  `@media (prefers-color-scheme:light){.mood-gold,.mood-sun-highlight{fill:#8A5B00}.mood-petal-pink{fill:#A74254}.mood-autumn-coral{fill:#A84F35}.mood-autumn-amber{fill:#8A4F0A}.mood-autumn-russet{fill:#C2603F}.mood-blue{fill:#3C6F92}.mood-coral{fill:#A84F35}.mood-paper-white{fill:#514E47}.mood-snow-bright{fill:#5B6B79}.mood-snow-cool{fill:#647B8E}.mood-coffee-cup{fill:#5A4638}.mood-coffee-handle{stroke:#5A4638}.mood-steam{stroke:#6B6862}}` +
-  `.mood-particles,.mood-sun,.mood-fireworks{shape-rendering:crispEdges}.mood-particle{transform-origin:center;animation:mood-fall 8s ease-in-out infinite}.mood-firework{transform-origin:center;animation:mood-firework 3.6s ease-in-out infinite alternate}` +
-  `@keyframes mood-fall{from{opacity:.25;transform:translateY(-1px)}20%{opacity:1}to{opacity:.35;transform:translateY(2.5px)}}@keyframes mood-firework{0%,100%{opacity:.45;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}@keyframes mood-steam{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.8;transform:translateY(-.7px)}}`
+  `.mood-gold{fill:#F2C14E}.mood-blue{fill:#69A9D0}` +
+  `.mood-paper-white{fill:#F4F2EC}.mood-coffee-cup{fill:#E7DDD0}.mood-coffee-handle{stroke:#E7DDD0}.mood-steam{stroke:#D4D1C9}` +
+  `@media (prefers-color-scheme:light){.mood-gold{fill:#8A5B00}.mood-blue{fill:#3C6F92}.mood-paper-white{fill:#514E47}.mood-coffee-cup{fill:#5A4638}.mood-coffee-handle{stroke:#5A4638}.mood-steam{stroke:#6B6862}}` +
+  `@keyframes mood-steam{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.8;transform:translateY(-.7px)}}`
 const SWEAT_STYLE =
   `.sweat{fill:#8FD0FF}.sweat{animation:drip 1.5s ease-in infinite}` +
   `@keyframes drip{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:0;transform:translateY(2.4px)}}` +
@@ -1138,7 +846,6 @@ const GAUGE_DEFS =
   `<linearGradient id="grad-ok" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97757"/><stop offset="1" stop-color="#F5BC98"/></linearGradient>` +
   `<linearGradient id="grad-warn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9963F"/><stop offset="1" stop-color="#FFD58A"/></linearGradient>` +
   `<linearGradient id="grad-danger" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E5484D"/><stop offset="1" stop-color="#FF9A82"/></linearGradient>` +
-  `<filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>` +
   `</defs>`
 
 const CLAWD_DEFS =
@@ -1169,7 +876,7 @@ const DITHER_STYLE =
   `}@media (prefers-color-scheme:light){.ultra-dither{display:none}}`
 
 const DITHER_GAUGE_STYLE =
-  `@media (prefers-color-scheme:dark){.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:3px;stroke-linejoin:round}.gauges .cost-glyph{stroke:none}.mlab,.sub,.pct,.dim{fill:#E5E5E5}}`
+  `@media (prefers-color-scheme:dark){.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:3px;stroke-linejoin:round}.mlab{fill:#E5E5E5}.mval.mcost{fill:#E5E5E5}}`
 
 function ditherSvg(width: number, height: number): string {
   const patterns = Array.from({ length: 3 }, (_, layer) => {
@@ -1215,15 +922,23 @@ function ditherSvg(width: number, height: number): string {
 
 // ───────────────────────── 整条 ─────────────────────────
 
+// 预测耗尽提示：和缓存倒计时同一个槽位、同一条基线（按中线对齐），用 .tm 里的告警色
+function paceSvg(x: number, text: string): string {
+  const y = (MINI_TEXT_BASELINE - (MINI_VALUE_SIZE - TIMER_SIZE) * 0.36).toFixed(2)
+
+  return `<g class="tm" transform="translate(${x.toFixed(1)} ${y})" style="font-size:${TIMER_SIZE}px"><text class="warn">${text}</text></g>`
+}
+
 // 收起后的细条：所有可用读数的「标签 细进度条 百分比」，靠间距分组。
 function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   content: string
   canShowActivityIcon: boolean
   shown: Gauge[]
   hidden: Gauge[]
+  hasPace: boolean
 } {
   // 窄窗口同样逐级收：标签 + 细条 + 百分比 → 标签 + 百分比 → 短标签 + 百分比 → 只剩百分比（完整标签在悬停提示里）
-  const measure = (shown: Gauge[], showBar: boolean, showLabel: boolean, isShort = false) =>
+  const measure = (shown: Gauge[], showBar: boolean, showLabel: boolean, isShort = false, withPace = false) =>
     shown.map(g => {
       const value = g.kind === 'cost' ? g.sub : g.to === undefined ? '—' : `${Math.round(g.to)}%`
       const label = isShort ? (g.short ?? g.label) : g.label
@@ -1231,15 +946,22 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
       const valueW = textWidth(value, MINI_VALUE_SIZE) * 1.05
       const showProgress = showBar && g.kind !== 'cost'
 
-      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) }
+      const pace = withPace ? g.pace : undefined
+      const paceW = pace === undefined ? 0 : 6 + textWidth(pace, TIMER_SIZE)
+
+      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, pace, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) + paceW }
     })
   // 间距至少 24px：Clawd 干活时会往右跑 20px，不能撞上第一项。图标空间一直预留。
   const fits = (list: { w: number }[]) =>
     2 * MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE + list.reduce((a, b) => a + b.w, 0) + list.length * 24 <= width
   const selection = dropGauges(gauges, shown => fits(measure(shown, false, false)))
   const compact = measure(selection.shown, false, false)
+  // 预测耗尽的短提示只在「标签 + 细条」和「标签 + 百分比」两档里画，而且比降档先收：
+  // 每一档先试带提示的，放不下就去掉提示再试同一档，之后才降到下一档；它不会把任何读数挤出去
   const layouts = [
+    measure(selection.shown, true, true, false, true),
     measure(selection.shown, true, true),
+    measure(selection.shown, false, true, false, true),
     measure(selection.shown, false, true),
     measure(selection.shown, false, true, true),
     compact,
@@ -1251,7 +973,7 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   const gap = Math.max(24, (width - 2 * MINI_X - layoutWidth - selected.reduce((a, b) => a + b.w, 0)) / selected.length)
   let x = MINI_X + layoutWidth + gap
   const parts: string[] = []
-  selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, w }) => {
+  selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, w }) => {
     const t = g.tier ?? tier(g.to ?? 0)
     const barX = x + (showLabel ? labelW + 8 : 0)
     const fill = (Math.min(100, Math.max(0, g.to ?? 0)) / 100) * 100
@@ -1271,8 +993,9 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
           : '') +
         (showBar
           ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}">${arcValue}</text>`
-          : `<text x="${barX.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mval">${value}</text>`) +
+          : `<text x="${barX.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
         (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
+        (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, pace)) +
         `</g>`,
     )
     x += w + gap
@@ -1283,6 +1006,7 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
     canShowActivityIcon,
     shown: selection.shown,
     hidden: selection.hidden,
+    hasPace: selected.some(item => item.pace !== undefined),
   }
 }
 
@@ -1301,15 +1025,15 @@ function escapeXml(text: string): string {
   return text.replace(/[&<>"']/g, char => entities[char] ?? char)
 }
 
-function agentBadgeSvg(count: number, mini: boolean): string {
-  // 细条里 Clawd 干活时会走到 x≈92，工具图标跟着走（占 y≈0–16），徽章放在图标下面的右下角；展开时同样离 Clawd 本体（右缘 x=94）远一点
-  const x = mini ? 95 : 98
-  const y = mini ? 18 : 52
-  const width = mini ? 14 : 21
-  const height = mini ? 11 : 14
+function agentBadgeSvg(count: number): string {
+  // 细条里 Clawd 干活时会走到 x≈92，工具图标跟着走（占 y≈0–16），徽章放在图标下面的右下角
+  const x = 95
+  const y = 18
+  const width = 14
+  const height = 11
   const label = count > 99 ? '99+' : String(count)
   // 「×99+」比胶囊宽，字号缩小才放得下
-  const fontSize = (mini ? 7.5 : 9) * (label.length > 2 ? 0.75 : 1)
+  const fontSize = 7.5 * (label.length > 2 ? 0.75 : 1)
   const textY = (y + height / 2 + fontSize * 0.36).toFixed(2)
 
   return (
@@ -1329,7 +1053,6 @@ export function bandSvgParts(
   bars: Bars,
   isWorking: boolean,
   width: number,
-  mini = false,
   lang: Lang = 'zh',
   pet?: PetView,
   cacheTimer?: CacheTimer,
@@ -1349,8 +1072,6 @@ export function bandSvgParts(
   const isStressed = Math.max(to?.session?.percent ?? 0, to?.weekly?.percent ?? 0, to?.fable?.percent ?? 0) >= 90
   // 放松模式（@Joshua_WD 的点子）：缓存命中 ≥90% 且额度没告急 → 戴墨镜、呼吸变慢
   const isChill = !isStressed && (to?.cache?.rate ?? 0) >= 90
-  const css: string[] = []
-
   const t = T[lang]
   const pct = (v: number | undefined) => (v === undefined ? '—' : `${Math.round(v)}%`)
   const timer = isWorking ? undefined : cacheTimer
@@ -1363,6 +1084,9 @@ export function bandSvgParts(
   const sessionPace = paceText(to?.session, FIVE_HOUR_MS, false, lang, now)
   const weeklyPace = paceText(to?.weekly, WEEK_MS, true, lang, now)
   const fablePace = paceText(to?.fable, WEEK_MS, true, lang, now)
+  const sessionPaceShort = paceCompact(to?.session, FIVE_HOUR_MS, false, lang, now)
+  const weeklyPaceShort = paceCompact(to?.weekly, WEEK_MS, true, lang, now)
+  const fablePaceShort = paceCompact(to?.fable, WEEK_MS, true, lang, now)
   const compactText = to?.contextTokens === undefined || to.compactAt === undefined
     ? undefined
     : to.contextTokens >= to.compactAt
@@ -1391,6 +1115,7 @@ export function bandSvgParts(
       title: to?.session ? `${t.session} ${to.session.percent}% · ${sessionReset}${sessionPace ? ` · ${sessionPace}` : ''}` : `${t.session}: ${t.noData}`,
       from: from?.session?.percent,
       to: to?.session?.percent,
+      pace: sessionPaceShort,
     },
     {
       id: 'w',
@@ -1401,6 +1126,7 @@ export function bandSvgParts(
       title: to?.weekly ? `${t.weekly} ${to.weekly.percent}% · ${weeklyReset}${weeklyPace ? ` · ${weeklyPace}` : ''}` : `${t.weekly}: ${t.noData}`,
       from: from?.weekly?.percent,
       to: to?.weekly?.percent,
+      pace: weeklyPaceShort,
     },
     ...(to?.fable
       ? [
@@ -1413,6 +1139,7 @@ export function bandSvgParts(
             title: `${t.fable} ${to.fable.percent}% · ${fableReset || t.noData}${fablePace ? ` · ${fablePace}` : ''}`,
             from: from?.fable?.percent,
             to: to.fable.percent,
+            pace: fablePaceShort,
           },
         ]
       : []),
@@ -1451,71 +1178,33 @@ export function bandSvgParts(
   ]
   // 没有 5 小时额度的套餐（已验证的 Ultra）不画这一项，免得永远显示「暂无读数」
   const gauges = to?.noFiveHour ? allGauges.filter(g => g.id !== 's') : allGauges
-  const cut = Math.ceil(mini ? MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE : CLAWD_X + CLAWD_W + ACTIVITY_LAYOUT_RESERVE)
+  const cut = Math.ceil(MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE)
   const clawdChanged = isChanged && !isFirst
   const mood = moodForClawd(isWorking, displayActivity, pet)
-  let gaugesContent: string
-  let gaugesStyle: string
-  let showActivityIcon = displayActivity?.icon !== undefined
-  let shownGauges: Gauge[]
-  let hidden: Gauge[]
-
-  if (mini) {
-    const miniGauge = miniGaugeContent(gauges, width, lang)
-    shownGauges = miniGauge.shown
-    hidden = miniGauge.hidden
-    showActivityIcon = displayActivity?.icon !== undefined && miniGauge.canShowActivityIcon
-    gaugesContent = miniGauge.content
-    gaugesStyle =
-      GAUGE_BASE_STYLE +
-      MINI_GAUGE_STYLE +
-      (shownGauges.some(g => g.tickAt !== undefined) ? COMPACT_TICK_STYLE : '') +
-      (shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
-      (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '')
-  } else {
-    const selection = dropGauges(gauges, shown => minBandWidth(shown.length) <= width)
-    shownGauges = selection.shown
-    hidden = selection.hidden
-    // 按完整信息栏坐标排：左右留白相等，工具图标空间固定预留
-    const clawdWidth = CLAWD_W + ACTIVITY_LAYOUT_RESERVE
-    const layout = pickLayout(shownGauges, width, clawdWidth, lang)
-    const widths = shownGauges.map(g => blockWidth(g, layout, lang))
-    const gap = Math.max(MIN_GAP[layout], (width - 2 * CLAWD_X - clawdWidth - widths.reduce((a, b) => a + b, 0)) / shownGauges.length)
-    const xs: number[] = []
-    widths.reduce((x, w) => (xs.push(x), x + w + gap), CLAWD_X + clawdWidth + gap)
-    const blocks = shownGauges.map((g, i) => gauge(g, i, xs[i]!, widths[i]!, isChanged, isFirst, css, layout, lang)).join('')
-    const seps = Array.from({ length: shownGauges.length - 1 }, (_, i) => i + 1)
-      .map(i => {
-        const mid = (xs[i]! - gap / 2).toFixed(1)
-        return `<line x1="${mid}" y1="${RING_CY - R + 1}" x2="${mid}" y2="${RING_CY + R - 1}" class="sep"/>`
-      })
-      .join('')
-    gaugesContent = `<g class="gauges">${seps}${blocks}</g>`
-    gaugesStyle =
-      GAUGE_BASE_STYLE +
-      EXPANDED_STYLE +
-      (shownGauges.some(g => g.tickAt !== undefined) ? COMPACT_TICK_STYLE : '') +
-      (shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
-      (shownGauges.some(g => g.kind === 'cost') ? COST_STYLE : '') +
-      css.join('') +
-      (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '')
-  }
+  const { content: gaugesContent, canShowActivityIcon, shown: shownGauges, hidden, hasPace } = miniGaugeContent(gauges, width, lang)
+  const showActivityIcon = displayActivity?.icon !== undefined && canShowActivityIcon
+  const gaugesStyle =
+    GAUGE_BASE_STYLE +
+    MINI_GAUGE_STYLE +
+    (shownGauges.some(g => g.tickAt !== undefined) ? COMPACT_TICK_STYLE : '') +
+    (hasPace || shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
+    (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '')
 
   const clawdStyle =
     STYLE +
-    (mini ? MINI_CLAWD_STYLE : '') +
+    MINI_CLAWD_STYLE +
     activityStyle(displayActivity, showActivityIcon) +
     (isStressed ? SWEAT_STYLE : '') +
     (mood ? MOOD_STYLE : '') +
     (pet?.halloween ? HALLOWEEN_STYLE : '') +
     (showDither ? DITHER_STYLE : '') +
     (agents > 0 ? AGENT_BADGE_STYLE : '')
-  const height = mini ? H_MINI : H
+  const height = H_MINI
   const clawdContent =
     CLAWD_DEFS +
     (showDither ? ditherSvg(width, height) : '') +
-    clawd(isWorking, isStressed, clawdChanged, mini, isChill, pet, displayActivity, showActivityIcon, agents) +
-    (agents > 0 ? agentBadgeSvg(agents, mini) : '')
+    clawd(isWorking, isStressed, clawdChanged, isChill, pet, displayActivity, showActivityIcon, agents) +
+    (agents > 0 ? agentBadgeSvg(agents) : '')
   const gaugesContentInFullCoordinates =
     `<g transform="translate(-${cut} 0)">` +
     (showDither ? ditherSvg(width, height) : '') +
@@ -1557,7 +1246,6 @@ export function bandSvgParts(
     isWorking,
     dither,
     width,
-    mini,
     lang,
   })
 

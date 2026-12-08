@@ -1,6 +1,6 @@
 {
   "name": "usage-pet",
-  "version": "1.22.1",
+  "version": "2.0.0",
   "description": "A usage band above the prompt — context, 5-hour limit, weekly limit, optional Fable weekly limit, cache hit rate — with Clawd, an animated pixel pet. For the Code tab of Claude Desktop.",
   "types": "./types/index.d.ts",
   "author": {
@@ -30,7 +30,7 @@
     "seasonal": {
       "type": "string",
       "title": "Seasonal looks / 时段与节日装扮",
-      "description": "auto adds morning coffee, a nightcap, seasonal weather and holiday looks (Christmas: Dec 20–26; New Year: Dec 31–Jan 1; Halloween: Oct 25–Nov 1); type off to turn them all off · auto 添加早晨咖啡、夜帽、季节天气和节日装扮（圣诞节：12 月 20–26 日；新年：12 月 31 日至 1 月 1 日；万圣节：10 月 25 日至 11 月 1 日），填 off 全部关闭",
+      "description": "auto adds morning coffee, a nightcap and holiday looks (Christmas: Dec 20–26; New Year: Dec 31–Jan 1; Spring Festival: lunar New Year's Eve–1/7; Dragon Boat: lunar 5/4–5/6; Mid-Autumn: lunar 8/14–8/16; Halloween: Oct 25–Nov 1); type off to turn them all off · auto 添加早晨咖啡、夜帽和节日装扮（圣诞节：12 月 20–26 日；新年：12 月 31 日至 1 月 1 日；春节：除夕至正月初七；端午：农历五月初四至初六；中秋：农历八月十四至十六；万圣节：10 月 25 日至 11 月 1 日），填 off 全部关闭",
       "default": "auto"
     },
     "tantrums": {
@@ -38,6 +38,12 @@
       "title": "Tantrums / 烦躁反应",
       "description": "on shows an angry stomp after 3 frustrated prompts in 20 minutes; type off to disable · on：20 分钟内 3 次烦躁提示后显示跺脚；填 off 关闭",
       "default": "on"
+    },
+    "dither": {
+      "type": "string",
+      "title": "Dither / 紫色像素点阵",
+      "description": "off by default; type on to draw a purple pixel dither across the band in dark mode while Claude works. Applies to new sessions · 默认关闭；填 on 开启：深色模式下 Claude 工作时，信息栏铺一层紫色像素点阵。对新会话生效",
+      "default": "off"
     }
   }
 }

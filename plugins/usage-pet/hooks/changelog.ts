@@ -6,6 +6,25 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.0.0',
+    notes: {
+      zh: [
+        '不兼容改动：去掉展开的信息栏和 `/clawd` 命令（以及 ▲/▼ 按钮）；信息栏固定为 30px 的细条，所有读数都在细条里，详情在悬停提示中',
+        '额度可能在重置前用完时，预计用完的时间（如 ~14:30）直接用琥珀色显示在弧旁边',
+        '细条里的费用金额改用柔和的灰色显示',
+        '`/clawd-dither` 命令改成插件设置里的「紫色像素点阵」（dither）选项，对新会话生效；点阵现在默认关闭，填 on 才开启，之前用该命令的选择不会保留',
+        '新增春节（除夕至正月初七：红帽加灯笼）、端午（农历五月初四至初六：粽子）和中秋（农历八月十四至十六：月饼）装扮，受 `seasonal` 设置控制，当天会替换早晨咖啡',
+      ],
+      en: [
+        'Breaking: the expanded band, the `/clawd` command and the ▲/▼ button are removed; the band is now always the 30px strip, with every reading in the strip and details in hover tooltips',
+        'When a limit is on pace to run out before reset, the expected run-out time (for example ~14:30) now shows in amber next to its arc',
+        'The cost amount in the strip is now shown in muted grey',
+        'The `/clawd-dither` command is now the Dither option in the plugin settings and applies to new sessions; the dither is now off by default (set it to on to enable), and a previous `/clawd-dither` choice is not carried over',
+        'New Spring Festival (lunar New Year Eve to 1/7: red cap and lantern), Dragon Boat (lunar 5/4–5/6: zongzi) and Mid-Autumn (lunar 8/14–8/16: mooncake) looks, controlled by the `seasonal` setting; the item replaces the morning coffee on those days',
+      ],
+    },
+  },
+  {
     version: '1.22.1',
     notes: {
       zh: ['收起的细条里，仪表弧画得更大更粗，更醒目'],

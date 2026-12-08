@@ -7,9 +7,8 @@ import {
   bandSvgParts,
   type CacheTimer,
   type BandSvgParts,
-  H,
   H_MINI,
-  minBandWidth,
+  MIN_BAND_W,
   formatCost,
   type PetView,
   tokensText,
@@ -23,8 +22,6 @@ import { addTurn, isStale, LEDGER_PREFIX, mergeLedgers, partialSince, SINCE_KEY,
 
 type UsagePetAtomKey = keyof PluginState['usage-pet'] & string
 type UsagePetAtom<K extends UsagePetAtomKey, T> = Atom<T> & { readonly ref: StateRef<'usage-pet', K> }
-type UsagePetPrefs = { pinned?: boolean; dither?: boolean }
-type UsagePetPrefKey = keyof UsagePetPrefs
 type ActivityFrame = Activity & { owner?: number; previous?: ActivityFrame }
 type ToolBurst = { owner: number; calls: Set<number>; frame?: ActivityFrame; timer?: Timer; generation: number }
 
@@ -36,9 +33,6 @@ const escapeTitleXml = (text: string) => text.replace(/[&<>"']/g, char => TITLE_
 
 const barsRef = { plugin: 'usage-pet', key: 'bars' } as const
 const cacheRef = { plugin: 'usage-pet', key: 'cache' } as const
-const pinnedRef = { plugin: 'usage-pet', key: 'pinned' } as const
-const ditherRef = { plugin: 'usage-pet', key: 'dither' } as const
-const PREFS_KEY = 'prefs'
 // 已验证的 Ultra 账号没有 5 小时额度：记进 $.store，新会话第一次回复之前就不画空读数
 const NO_FIVE_HOUR_KEY = 'noFiveHour'
 const langRef = { plugin: 'usage-pet', key: 'lang' } as const
@@ -54,10 +48,6 @@ const barsAtom = atom(barsRef, { from: null, to: null } as Bars) as UsagePetAtom
 
 const cacheAtom = atom(cacheRef, { read: 0, write: 0, fresh: 0 } as CacheTotals) as UsagePetAtom<'cache', CacheTotals>
 
-// 展开 / 收起：只由用户通过按钮或 /clawd 切换；pinned 键保留以沿用已有用户选择
-const pinnedAtom = atom(pinnedRef, false) as UsagePetAtom<'pinned', boolean>
-// 紫色像素点阵：用户选择跨会话保留；默认开启
-const ditherAtom = atom(ditherRef, true) as UsagePetAtom<'dither', boolean>
 // 界面语言：loadSession 时定下来（/config 选了就用选的，auto 就跟随系统）
 const langAtom = atom(langRef, 'en' as Lang) as UsagePetAtom<'lang', Lang>
 // 养成：跨会话的那份在 $.store 的 PET_KEY；这里留一份给信息栏画
@@ -103,41 +93,6 @@ function debugError($: EngineInterface, label: string, error: unknown) {
     $.ui.log(`usage-pet: ${label}: ${String(error)}`, { to: 'debug' })
   } catch {
     // Logging must never change the result of an observed event.
-  }
-}
-
-async function readPrefs($: EngineInterface): Promise<UsagePetPrefs> {
-  try {
-    const stored = await $.store.get(PREFS_KEY)
-    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {}
-    const values = stored as Record<string, unknown>
-
-    return {
-      ...(typeof values.pinned === 'boolean' ? { pinned: values.pinned } : {}),
-      ...(typeof values.dither === 'boolean' ? { dither: values.dither } : {}),
-    }
-  } catch (error) {
-    debugError($, 'reading preferences failed', error)
-
-    return {}
-  }
-}
-
-async function writePref($: EngineInterface, key: UsagePetPrefKey, value: boolean): Promise<void> {
-  try {
-    await serially(async () => {
-      const stored = await $.store.get(PREFS_KEY)
-      const values = stored && typeof stored === 'object' && !Array.isArray(stored)
-        ? stored as Record<string, unknown>
-        : {}
-      const prefs: UsagePetPrefs = {
-        ...(typeof values.pinned === 'boolean' ? { pinned: values.pinned } : {}),
-        ...(typeof values.dither === 'boolean' ? { dither: values.dither } : {}),
-      }
-      await $.store.set(PREFS_KEY, { ...prefs, [key]: value })
-    })
-  } catch (error) {
-    debugError($, `writing ${key} preference failed`, error)
   }
 }
 
@@ -187,8 +142,6 @@ function readUsagePetAtom($: EngineInterface, key: UsagePetAtomKey) {
   switch (key) {
     case 'bars': return $.state.get(barsRef)
     case 'cache': return $.state.get(cacheRef)
-    case 'pinned': return $.state.get(pinnedRef)
-    case 'dither': return $.state.get(ditherRef)
     case 'lang': return $.state.get(langRef)
     case 'pet': return $.state.get(petRef)
     case 'report': return $.state.get(reportRef)
@@ -204,8 +157,6 @@ function writeUsagePetAtom($: EngineInterface, key: UsagePetAtomKey, value: unkn
   switch (key) {
     case 'bars': return $.state.set(barsRef, value as Bars, { ifVersion: version })
     case 'cache': return $.state.set(cacheRef, value as CacheTotals, { ifVersion: version })
-    case 'pinned': return $.state.set(pinnedRef, value as boolean, { ifVersion: version })
-    case 'dither': return $.state.set(ditherRef, value as boolean, { ifVersion: version })
     case 'lang': return $.state.set(langRef, value as Lang, { ifVersion: version })
     case 'pet': return $.state.set(petRef, value as Pet, { ifVersion: version })
     case 'report': return $.state.set(reportRef, value as Report, { ifVersion: version })
@@ -580,14 +531,10 @@ const CARD_PANE = 'clawd-card'
 // 改文件的工具：战报里「改动文件」按它们的路径去重计数
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const MAX_FILES = 500
-// 展开 / 收起按钮占的宽度（像素），SVG 让出这一截
-const BUTTON_W = 44
-// 新版桌面端实测按钮会被挤到下一行：每列宽度和按钮外边距都有误差，多留一点余量，宁可信息栏窄一点也不能让按钮换行
+// 信息栏右侧留出的宽度（像素）。展开 / 收起按钮已移除，这一截留着不动，免得信息栏的宽度变化
+const BAND_RESERVED_W = 44
+// 每列宽度和外边距都有误差，多留一点余量，宁可信息栏窄一点也不能让它换行
 const BAND_SAFETY_PX = 40
-// 按钮用图标：信息栏往上长，▲ = 往上撑开，▼ = 往下收回。
-// 这一对是同一字体里的成对字形，Chrome 实测都是 19×20px、同样居中（⌃⌄ 不是一对，大小差很多）
-const ICON_EXPAND = '▲'
-const ICON_COLLAPSE = '▼'
 
 const sameSnap = (a: Snap | null, b: Snap | null) => JSON.stringify(a) === JSON.stringify(b)
 type FableSession = { lastFetchAt?: number; value?: Window | null; refreshing?: boolean }
@@ -1329,26 +1276,8 @@ async function loadSession($: EngineInterface, choice: LangChoice, registerComma
     await updateIfChanged($, reportAtom, r => (r.startedAt ? r : { ...r, startedAt: Date.now() }))
   })
 
-  await safeBookkeeping($, 'session.start preference load failed', async () => {
-    const prefs = await readPrefs($)
-    if (typeof prefs.pinned === 'boolean') {
-      const pinned = prefs.pinned
-      await updateIfChanged($, pinnedAtom, () => pinned)
-    }
-    if (typeof prefs.dither === 'boolean') {
-      const dither = prefs.dither
-      await updateIfChanged($, ditherAtom, () => dither)
-    }
-  })
-
   if (registerCommands) {
     await safeBookkeeping($, 'session.start command registration failed', async () => {
-      await $.command.register({
-        name: 'clawd',
-        description: 'Clawd band: expand / collapse · 展开 / 收起',
-        immediate: true,
-      })
-      await $.command.register({ name: 'clawd-dither', description: 'Clawd band: purple pixel dither on / off · 紫色像素点阵 开 / 关', immediate: true })
       await $.command.register({ name: 'clawd-card', description: `${T.en.cardCommand} · ${T.zh.cardCommand}` })
     })
   }
@@ -1393,6 +1322,8 @@ export const register: Register = (on, options) => {
   statusChoice = choice
   // 节日装扮：/config 里 seasonal 填 off 就不换（不分大小写、去掉首尾空格；以前是下拉，现在是文本框）
   const seasonal = String(options?.seasonal ?? 'auto').trim().toLowerCase() !== 'off'
+  // 紫色像素点阵：默认关，/config 里 dither 填 on 才开（不分大小写、去掉首尾空格）
+  const dither = String(options?.dither ?? 'off').trim().toLowerCase() === 'on'
   const tantrumsEnabled = String(options?.tantrums ?? 'on').trim().toLowerCase() !== 'off'
 
   on('session.start', async ($, e, next) => {
@@ -1533,19 +1464,6 @@ export const register: Register = (on, options) => {
         await updateWeekDisplay($, cachedWeek() ?? weekToDisplay, weekAt)
       }
     })
-    if (e.agentId === undefined) {
-      await safeBookkeeping($, 'turn.complete preference sync failed', async () => {
-        const prefs = await readPrefs($)
-        if (typeof prefs.pinned === 'boolean') {
-          const pinned = prefs.pinned
-          await updateIfChanged($, pinnedAtom, () => pinned)
-        }
-        if (typeof prefs.dither === 'boolean') {
-          const dither = prefs.dither
-          await updateIfChanged($, ditherAtom, () => dither)
-        }
-      })
-    }
     if (e.agentId === undefined && !sleepTimerArmed) {
       await safeBookkeeping($, 'turn.complete sleep timer recovery failed', async () => armSleepTimer($, lastActivityAt))
     }
@@ -1685,31 +1603,6 @@ export const register: Register = (on, options) => {
     return <Svg source={cardSvg(data, lang)} alt={cardAlt(data, lang)} width={width} height={Math.round((width * CARD_H) / CARD_W)} />
   })
 
-  on('command.run', { command: 'clawd' }, async $ => {
-    const pinned = !(await read($, pinnedAtom))
-    await updateIfChanged($, pinnedAtom, () => pinned)
-    void writePref($, 'pinned', pinned)
-
-    const t = T[await langOf($, choice)]
-
-    return { text: pinned ? t.pinned : t.autoCollapse }
-  })
-
-  on('command.run', { command: 'clawd-dither' }, async ($, e) => {
-    const arg = String(e.args ?? '').trim().toLowerCase()
-    const dither = arg === 'on' || arg === '开'
-      ? true
-      : arg === 'off' || arg === '关'
-        ? false
-        : !(await read($, ditherAtom))
-    await updateIfChanged($, ditherAtom, () => dither)
-    void writePref($, 'dither', dither)
-
-    const t = T[await langOf($, choice)]
-
-    return { text: dither ? t.ditherOn : t.ditherOff }
-  })
-
   on('session.measure', async ($, e, next) => {
     await safeBookkeeping($, 'session.measure bookkeeping failed', async () => {
       const compactAt = await compactThresholdForWindow($, e.context.window)
@@ -1740,19 +1633,14 @@ export const register: Register = (on, options) => {
 
       if (e.surface === 'desktop') {
         // 桌面端的 Client 在 2.1.286 上一律 10 秒超时（缺 CSP nonce，同见 #99211），所以桌面只用 Svg
-        const { Box, Button, Svg } = $.ui.resolve(e)
+        const { Box, Svg } = $.ui.resolve(e)
         const activity = await read($, activityAtom)
         const agents = await read($, agentsAtom)
         // 至少留上下文和 5 小时额度；其余读数由 bandSvgParts 按优先级隐藏。
         // Clawd 工具图标的空间始终保留，避免姿势变化挪动圆环
-        const minimumWidth = minBandWidth(2)
-        const width = Math.max(minimumWidth, e.props.bodyColumns * PX_PER_COLUMN - 8 - BUTTON_W - BAND_SAFETY_PX)
-        const pinned = await read($, pinnedAtom)
-        const dither = await read($, ditherAtom)
-        const isMini = !pinned
-        // 近 7 天用量只在展开时写进 Clawd 的悬停提示：收起时是一条细条，不放
-        const week = isMini ? undefined : weekLine(await read($, weekAtom), lang, now)
-        const titleLines = [week ? `${pet.title} · ${week}` : pet.title]
+        const minimumWidth = MIN_BAND_W
+        const width = Math.max(minimumWidth, e.props.bodyColumns * PX_PER_COLUMN - 8 - BAND_RESERVED_W - BAND_SAFETY_PX)
+        const titleLines = [pet.title]
         if (agents.count > 0) {
           titleLines.push(T[lang].agentsRunning(agents.count))
           titleLines.push(
@@ -1760,12 +1648,11 @@ export const register: Register = (on, options) => {
           )
           if (agents.count > agents.rows.length) titleLines.push(`+${agents.count - agents.rows.length} …`)
         }
-        const shown = agents.count > 0 || week ? { ...pet, title: titleLines.join('\n') } : pet
+        const shown = agents.count > 0 ? { ...pet, title: titleLines.join('\n') } : pet
         const parts = bandSvgParts(
           bars,
           e.props.isWorking,
           width,
-          isMini,
           lang,
           shown,
           cacheTimer(await read($, warmAtom), bars, now),
@@ -1790,13 +1677,6 @@ export const register: Register = (on, options) => {
         } else {
           previousGaugeSvg = { gaugesKey: parts.gaugesKey, gauges: gaugesSource, createdAt: now }
         }
-        // 按钮只切换用户选择的展开状态；按的那一刻重新读取，避免用旧的渲染状态
-        const toggle = async () => {
-          const expanded = !(await read($, pinnedAtom))
-          await updateIfChanged($, pinnedAtom, () => expanded)
-          void writePref($, 'pinned', expanded)
-        }
-
         return (
           <Box flexDirection="row" alignItems="center" flexWrap="nowrap">
             <Svg
@@ -1804,7 +1684,7 @@ export const register: Register = (on, options) => {
               source={parts.clawd}
               alt={pet.title}
               width={parts.cut}
-              height={isMini ? H_MINI : H}
+              height={H_MINI}
               isInteractive
             />
             <Svg
@@ -1812,10 +1692,9 @@ export const register: Register = (on, options) => {
               source={gaugesSource}
               alt={bandAlt(bars.to, e.props.isWorking, lang)}
               width={width - parts.cut}
-              height={isMini ? H_MINI : H}
+              height={H_MINI}
               isInteractive
             />
-            <Button key="toggle" label={isMini ? ICON_EXPAND : ICON_COLLAPSE} plain onPress={() => void toggle()} />
           </Box>
         )
       }

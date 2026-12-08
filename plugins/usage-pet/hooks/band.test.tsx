@@ -4,22 +4,12 @@ import type { TestBody } from 'claude-code/testing'
 import type { Activity, Bars } from '../types'
 import { moodAt } from './mood'
 import {
-  ACTIVITY_LAYOUT_RESERVE,
   bandSvgParts,
-  CLAWD_X,
   MINI_U,
   MINI_WALK_X,
   MINI_X,
-  U,
-  WORKING_CANDY_HALF_WIDTH,
-  WORKING_CANDY_XS,
-  WORKING_GLYPH_FLOAT_X,
-  WORKING_GLYPH_LAYOUT,
-  H,
   H_MINI,
-  MIN_BAND_W_WITH_ACTIVITY,
-  MIN_BAND_W_WITH_FABLE_AND_ACTIVITY,
-  minBandWidth,
+  MIN_BAND_W,
   textWidth,
   paceWarningAt,
 } from './band'
@@ -31,10 +21,10 @@ const ZH = { options: { language: 'zh' } }
 const DEFAULT_BODY_COLUMNS = 140
 const BODY_COLUMN_WIDTH = 8
 const BODY_RIGHT_INSET = 8
-const EXPAND_BUTTON_WIDTH = 44
+const BAND_RESERVED_WIDTH = 44
 const BAND_SAFETY_PX = 40
 const desktopBandWidthForColumns = (bodyColumns: number) =>
-  bodyColumns * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET - EXPAND_BUTTON_WIDTH - BAND_SAFETY_PX
+  bodyColumns * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET - BAND_RESERVED_WIDTH - BAND_SAFETY_PX
 const DEFAULT_DESKTOP_BAND_WIDTH = desktopBandWidthForColumns(DEFAULT_BODY_COLUMNS)
 
 const BAND = (isWorking: boolean) => ({
@@ -131,12 +121,11 @@ test('姿势变化只改变 Clawd SVG，读数数据改变时才改变 gauges SV
     },
   } as unknown as Bars
   const now = new Date(2026, 9, 10, 14).getTime()
-  const calm = bandSvgParts(bars, false, 1100, false, 'zh', { level: 1, title: 'Clawd' }, undefined, { kind: 'idle' }, now)
+  const calm = bandSvgParts(bars, false, 1100, 'zh', { level: 1, title: 'Clawd' }, undefined, { kind: 'idle' }, now)
   const posed = bandSvgParts(
     bars,
     false,
     1100,
-    false,
     'zh',
     { level: 2, title: 'Clawd Lv.2', halloween: true, mood: moodAt(new Date(2026, 9, 31, 8)) },
     undefined,
@@ -144,11 +133,11 @@ test('姿势变化只改变 Clawd SVG，读数数据改变时才改变 gauges SV
     now,
   )
   const changedBars = { ...bars, to: { ...bars.to!, contextPercent: 43 } } as Bars
-  const changed = bandSvgParts(changedBars, false, 1100, false, 'zh', { level: 1, title: 'Clawd' }, undefined, { kind: 'idle' }, now)
+  const changed = bandSvgParts(changedBars, false, 1100, 'zh', { level: 1, title: 'Clawd' }, undefined, { kind: 'idle' }, now)
 
   expect(posed.gauges).toBe(calm.gauges)
   expect(posed.clawd).not.toBe(calm.clawd)
-  for (const clawdOnly of ['.clawd', 'class="clawd"', '.hop', '@keyframes hop{', '.glyph', '@keyframes float{', '.stressed', '.activity-', '.sweat', '.mood-', '.halloween-']) {
+  for (const clawdOnly of ['.clawd', 'class="clawd"', '.hop', '@keyframes hop{', '.stressed', '.activity-', '.sweat', '.mood-', '.halloween-']) {
     expect(calm.gauges).not.toContain(clawdOnly)
   }
   expect(changed.gauges).not.toBe(calm.gauges)
@@ -156,29 +145,23 @@ test('姿势变化只改变 Clawd SVG，读数数据改变时才改变 gauges SV
 
 test('运行中子代理徽标只画在 Clawd 上，并在零个时保持 SVG 字节不变', () => {
   const now = new Date(2026, 9, 10, 14).getTime()
-  for (const mini of [false, true]) {
-    const current = bandSvgParts(EMPTY_BARS, false, 1100, mini, 'zh', undefined, undefined, undefined, now)
-    const zero = bandSvgParts(EMPTY_BARS, false, 1100, mini, 'zh', undefined, undefined, undefined, now, 0)
-    const active = bandSvgParts(EMPTY_BARS, false, 1100, mini, 'zh', undefined, undefined, undefined, now, 3)
-    const x = mini ? 95 : 98
-    const y = mini ? 18 : 52
-    const width = mini ? 14 : 21
-    const height = mini ? 11 : 14
+  const current = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, undefined, now)
+  const zero = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, undefined, now, 0)
+  const active = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, undefined, now, 3)
 
-    expect(zero).toEqual(current)
-    expect(x + width).toBeLessThanOrEqual(mini ? 109 : 120)
-    expect(active.clawd).toContain(`<g class="agent-count"><rect x="${x}" y="${y}" width="${width}" height="${height}"`)
-    expect(active.clawd).toContain('×3')
-    expect(active.clawd).not.toContain('×0')
-    expect(active.clawd).toContain('fill:#7C6AE0;stroke:#1C1B1A;stroke-opacity:.35')
-    expect(active.clawd).toContain('fill:#6A58D6')
-    expect(active.clawd).toContain(`font-size="${mini ? 7.5 : 9}"`)
-    expect(active.gauges).toBe(current.gauges)
-    expect(active.gauges).not.toContain('agent-count')
-    expect(Math.max(active.clawd.length, active.gauges.length)).toBeLessThan(45000)
-  }
+  expect(zero).toEqual(current)
+  expect(95 + 14).toBeLessThanOrEqual(109)
+  expect(active.clawd).toContain('<g class="agent-count"><rect x="95" y="18" width="14" height="11"')
+  expect(active.clawd).toContain('×3')
+  expect(active.clawd).not.toContain('×0')
+  expect(active.clawd).toContain('fill:#7C6AE0;stroke:#1C1B1A;stroke-opacity:.35')
+  expect(active.clawd).toContain('fill:#6A58D6')
+  expect(active.clawd).toContain('font-size="7.5"')
+  expect(active.gauges).toBe(current.gauges)
+  expect(active.gauges).not.toContain('agent-count')
+  expect(Math.max(active.clawd.length, active.gauges.length)).toBeLessThan(45000)
 
-  expect(bandSvgParts(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, undefined, now, 120).clawd).toContain('×99+')
+  expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, undefined, now, 120).clawd).toContain('×99+')
 })
 
 test('resetsAt 的显示分钟变化不改变 gauges memo key，但 bars 变化会改变', () => {
@@ -196,13 +179,12 @@ test('resetsAt 的显示分钟变化不改变 gauges memo key，但 bars 变化�
       cost: { usd: 1.25 },
     },
   } as unknown as Bars
-  const first = bandSvgParts(bars, false, 1100, false, 'zh', undefined, undefined, undefined, now)
-  const minuteLater = bandSvgParts(bars, false, 1100, false, 'zh', undefined, undefined, undefined, now + 60000)
+  const first = bandSvgParts(bars, false, 1100, 'zh', undefined, undefined, undefined, now)
+  const minuteLater = bandSvgParts(bars, false, 1100, 'zh', undefined, undefined, undefined, now + 60000)
   const changed = bandSvgParts(
     { ...bars, to: { ...bars.to!, contextPercent: 43 } } as Bars,
     false,
     1100,
-    false,
     'zh',
     undefined,
     undefined,
@@ -214,58 +196,24 @@ test('resetsAt 的显示分钟变化不改变 gauges memo key，但 bars 变化�
   expect(changed.gaugesKey).not.toBe(first.gaugesKey)
 })
 
-test('展开字形和糖果的浮动范围留在 cut 内，细条步行范围也留有同等空间', () => {
+test('细条步行范围：cut 里留足 Clawd 向右跑的空间', () => {
   const now = new Date(2026, 9, 10, 14).getTime()
-  const readBounds = (parts: ReturnType<typeof bandSvgParts>, mini: boolean) => {
-    const clawd = parts.clawd.match(/<g class="clawd[^\"]*" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)">/)
-    expect(clawd).not.toBeNull()
-    const translateX = Number(clawd?.[1])
-    const scale = Number(clawd?.[2])
-    const walk = mini ? MINI_WALK_X : 0
-    const availableRight = (parts.cut - translateX) / scale - walk
+  const mini = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, undefined, now)
+  const clawd = mini.clawd.match(/<g class="clawd[^\"]*" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)">/)
+  expect(clawd).not.toBeNull()
+  const availableRight = (mini.cut - Number(clawd?.[1])) / Number(clawd?.[2]) - MINI_WALK_X
 
-    return { availableRight }
-  }
-  const expanded = bandSvgParts(EMPTY_BARS, true, 1100, false, 'zh', undefined, undefined, undefined, now)
-  const { availableRight } = readBounds(expanded, false)
-  const glyphXs = [...expanded.clawd.matchAll(/<text x="([\d.]+)" y="4\.2" class="glyph"/g)].map(match => Number(match[1]))
-
-  expect(glyphXs).toEqual(WORKING_GLYPH_LAYOUT.map(glyph => glyph.x))
-  expect(expanded.clawd).toContain(`translate(${WORKING_GLYPH_FLOAT_X}px,-8px)`)
-  for (const glyph of WORKING_GLYPH_LAYOUT) {
-    expect(glyph.x + glyph.width + WORKING_GLYPH_FLOAT_X).toBeLessThanOrEqual(availableRight)
-  }
-
-  const halloween = bandSvgParts(EMPTY_BARS, true, 1100, false, 'zh', { level: 1, title: 'Clawd', halloween: true }, undefined, undefined, now)
-  const candyXs = [...halloween.clawd.matchAll(/<g transform="translate\(([\d.]+) 3\.4\)"><g class="glyph"/g)].map(match => Number(match[1]))
-  expect(candyXs).toEqual(WORKING_CANDY_XS)
-  for (const x of WORKING_CANDY_XS) {
-    expect(x + WORKING_CANDY_HALF_WIDTH + WORKING_GLYPH_FLOAT_X).toBeLessThanOrEqual(availableRight)
-  }
-
-  const mini = bandSvgParts(EMPTY_BARS, true, 1100, true, 'zh', undefined, undefined, undefined, now)
-  const miniBounds = readBounds(mini, true)
   expect(mini.clawd).toContain(`translateX(${MINI_WALK_X}px)`)
-  expect(mini.clawd).not.toContain('class="glyph"')
-  for (const glyph of WORKING_GLYPH_LAYOUT) {
-    expect(glyph.x + glyph.width + WORKING_GLYPH_FLOAT_X).toBeLessThanOrEqual(miniBounds.availableRight)
-  }
-  for (const x of WORKING_CANDY_XS) {
-    expect(x + WORKING_CANDY_HALF_WIDTH + WORKING_GLYPH_FLOAT_X).toBeLessThanOrEqual(miniBounds.availableRight)
-  }
-  expect(availableRight).toBe((expanded.cut - CLAWD_X) / U)
-  expect(miniBounds.availableRight).toBe((mini.cut - MINI_X) / MINI_U - MINI_WALK_X)
+  expect(availableRight).toBe((mini.cut - MINI_X) / MINI_U - MINI_WALK_X)
 })
 
-test('展开和细条的 cut 固定保留工具图标空间', () => {
-  for (const mini of [false, true]) {
-    const idle = bandSvgParts(EMPTY_BARS, false, 1100, mini, 'zh', undefined, undefined, { kind: 'idle' })
-    const working = bandSvgParts(EMPTY_BARS, false, 1100, mini, 'zh', undefined, undefined, { kind: 'working', icon: 'terminal' })
+test('细条的 cut 固定保留工具图标空间', () => {
+  const idle = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'idle' })
+  const working = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'working', icon: 'terminal' })
 
-    expect(idle.cut).toBe(working.cut)
-    expect(Number.isInteger(idle.cut)).toBe(true)
-    expect(idle.cut).toBe(mini ? 109 : 120)
-  }
+  expect(idle.cut).toBe(working.cut)
+  expect(Number.isInteger(idle.cut)).toBe(true)
+  expect(idle.cut).toBe(109)
 })
 
 test('额度消耗快于剩余时间时：预测耗尽时间，过滤无效提醒', () => {
@@ -310,83 +258,75 @@ test('消耗过快时：中文和英文圆环详情与悬停提示都显示预�
   const weeklyResetAt = timeAt(week - elapsedWeek)
   const zhDay = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
   const enDay = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-  const zh = bandSvg(bars(), false, 1100, false, 'zh')
-  const en = bandSvg(bars(), false, 1100, false, 'en')
+  const zh = bandSvg(bars(), false, 1100, 'zh')
+  const en = bandSvg(bars(), false, 1100, 'en')
 
-  expect(zh).toContain(`>约 ${fiveHourAt.time} 用完</text>`)
   expect(zh).toContain(`<title>5 小时额度 50% · ${fiveHourResetAt.time} 重置 · 约 ${fiveHourAt.time} 用完</title>`)
-  expect(zh).toContain(`>约 ${zhDay[weeklyAt.day]} ${weeklyAt.time} 用完</text>`)
   expect(zh).toContain(`<title>每周额度 50% · ${zhDay[weeklyResetAt.day]} ${weeklyResetAt.time} 重置 · 约 ${zhDay[weeklyAt.day]} ${weeklyAt.time} 用完</title>`)
   expect(zh).toContain(`<title>Fable 每周 50% · ${zhDay[weeklyResetAt.day]} ${weeklyResetAt.time} 重置 · 约 ${zhDay[weeklyAt.day]} ${weeklyAt.time} 用完</title>`)
-  expect(en).toContain(`>Out ~${fiveHourAt.time}</text>`)
   expect(en).toContain(`<title>5-hour 50% · Resets ${fiveHourResetAt.time} · Out ~${fiveHourAt.time}</title>`)
-  expect(en).toContain(`>Out ~${enDay[weeklyAt.day]} ${weeklyAt.time}</text>`)
   expect(en).toContain(`<title>Weekly 50% · Resets ${enDay[weeklyResetAt.day]} ${weeklyResetAt.time} · Out ~${enDay[weeklyAt.day]} ${weeklyAt.time}</title>`)
   expect(en).toContain(`<title>Fable weekly 50% · Resets ${enDay[weeklyResetAt.day]} ${weeklyResetAt.time} · Out ~${enDay[weeklyAt.day]} ${weeklyAt.time}</title>`)
 })
 
-test('干活时：展开和细条都有紫色像素背景，且背景在读数和 Clawd 之前', ZH, async () => {
-  for (const mini of [false, true]) {
-    const parts = bandSvgParts(EMPTY_BARS, true, 1100, mini)
-    const source = parts.gauges + parts.clawd
-    const height = mini ? H_MINI : H
-    const gaugesWidth = 1100 - parts.cut
-    const background = source.indexOf('class="ultra-dither"')
-    expect(background).toBeGreaterThan(-1)
-    expect(background).toBeLessThan(source.indexOf('<g class="gauges">'))
-    expect(background).toBeLessThan(source.indexOf('class="clawd working'))
-    expect(source).toContain('id="ultra-dither-pattern-0"')
-    expect(source).toContain('width="30" height="30" patternUnits="userSpaceOnUse"')
-    expect(source).toContain('h2v2h-2z')
-    expect(source).toContain('stop-color="#4a3f8a"')
-    expect(source).toContain('stop-color="#d0b4ff"')
-    expect(source).toContain('@media (prefers-color-scheme:dark){.ultra-dither{opacity:.4}')
-    expect(source).toContain('.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:3px;stroke-linejoin:round}')
-    expect(source).toContain('.mlab,.sub,.pct,.dim{fill:#E5E5E5}')
-    expect(source).toContain('rx="7"')
-    expect(source).toContain('<stop offset="0" stop-color="#fff" stop-opacity="1"/>')
-    expect(source).toContain('id="ultra-dither-density-mask"')
-    expect(source).toContain('<g mask="url(#ultra-dither-density-mask)">')
-    expect(source).toContain('id="ultra-dither-pattern-add-0"')
-    expect(parts.gauges).toContain(`viewBox="0 0 ${gaugesWidth} ${height}" width="${gaugesWidth}" height="${height}"`)
-    expect(parts.clawd).toContain(`viewBox="0 0 ${parts.cut} ${height}" width="${parts.cut}" height="${height}"`)
-    expect(parts.gauges).toContain(`transform="translate(-${parts.cut} 0)"`)
-    expect(parts.gauges).toContain('gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1100" y2="0"')
-    expect(parts.clawd).toContain('gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1100" y2="0"')
-    expect(source).toContain(`maskContentUnits="userSpaceOnUse" x="0" y="0" width="1100" height="${height}"`)
-    const patterns = [...source.matchAll(/<pattern\b[\s\S]*?<\/pattern>/g)].map(match => match[0])
-    expect(patterns.join('')).not.toContain('ultra-dither-density')
-    expect(source).toContain('@keyframes ultra-dither-twinkle')
-    expect(source).toContain('@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}')
-  }
+test('干活时：细条有紫色像素背景，且背景在读数和 Clawd 之前', ZH, async () => {
+  const parts = bandSvgParts(EMPTY_BARS, true, 1100)
+  const source = parts.gauges + parts.clawd
+  const height = H_MINI
+  const gaugesWidth = 1100 - parts.cut
+  const background = source.indexOf('class="ultra-dither"')
+  expect(background).toBeGreaterThan(-1)
+  expect(background).toBeLessThan(source.indexOf('<g class="gauges">'))
+  expect(background).toBeLessThan(source.indexOf('class="clawd working'))
+  expect(source).toContain('id="ultra-dither-pattern-0"')
+  expect(source).toContain('width="30" height="30" patternUnits="userSpaceOnUse"')
+  expect(source).toContain('h2v2h-2z')
+  expect(source).toContain('stop-color="#4a3f8a"')
+  expect(source).toContain('stop-color="#d0b4ff"')
+  expect(source).toContain('@media (prefers-color-scheme:dark){.ultra-dither{opacity:.4}')
+  expect(source).toContain('.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:3px;stroke-linejoin:round}')
+  expect(source).toContain('.mlab{fill:#E5E5E5}')
+  expect(source).toContain('rx="7"')
+  expect(source).toContain('<stop offset="0" stop-color="#fff" stop-opacity="1"/>')
+  expect(source).toContain('id="ultra-dither-density-mask"')
+  expect(source).toContain('<g mask="url(#ultra-dither-density-mask)">')
+  expect(source).toContain('id="ultra-dither-pattern-add-0"')
+  expect(parts.gauges).toContain(`viewBox="0 0 ${gaugesWidth} ${height}" width="${gaugesWidth}" height="${height}"`)
+  expect(parts.clawd).toContain(`viewBox="0 0 ${parts.cut} ${height}" width="${parts.cut}" height="${height}"`)
+  expect(parts.gauges).toContain(`transform="translate(-${parts.cut} 0)"`)
+  expect(parts.gauges).toContain('gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1100" y2="0"')
+  expect(parts.clawd).toContain('gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1100" y2="0"')
+  expect(source).toContain(`maskContentUnits="userSpaceOnUse" x="0" y="0" width="1100" height="${height}"`)
+  const patterns = [...source.matchAll(/<pattern\b[\s\S]*?<\/pattern>/g)].map(match => match[0])
+  expect(patterns.join('')).not.toContain('ultra-dither-density')
+  expect(source).toContain('@keyframes ultra-dither-twinkle')
+  expect(source).toContain('@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}')
 })
 
 test('关闭点阵时只隐藏点阵，不改变工作姿势；默认参数保持原 SVG 字节', () => {
   const now = new Date(2026, 9, 10, 14).getTime()
-  for (const mini of [false, true]) {
-    const legacy = bandSvgParts(EMPTY_BARS, true, 1100, mini, 'zh', undefined, undefined, undefined, now)
-    const enabled = bandSvgParts(EMPTY_BARS, true, 1100, mini, 'zh', undefined, undefined, undefined, now, 0, true)
-    const disabled = bandSvgParts(EMPTY_BARS, true, 1100, mini, 'zh', undefined, undefined, undefined, now, 0, false)
+  const legacy = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, undefined, now)
+  const enabled = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, undefined, now, 0, true)
+  const disabled = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, undefined, now, 0, false)
 
-    expect(enabled).toEqual(legacy)
-    expect(disabled.clawd).not.toContain('ultra-dither')
-    expect(disabled.gauges).not.toContain('ultra-dither')
-    expect(disabled.gauges).not.toContain('paint-order:stroke')
-    expect(disabled.gauges).not.toContain('stroke:#1C1B1A')
-    // 笔记本只有展开的 Clawd 搬；细条里靠 working mini 类表示干活姿势
-    expect(disabled.clawd).toContain(mini ? 'class="clawd working mini"' : '<g class="laptop">')
-  }
+  expect(enabled).toEqual(legacy)
+  expect(disabled.clawd).not.toContain('ultra-dither')
+  expect(disabled.gauges).not.toContain('ultra-dither')
+  expect(disabled.gauges).not.toContain('paint-order:stroke')
+  expect(disabled.gauges).not.toContain('stroke:#1C1B1A')
+  // 细条里靠 working mini 类表示干活姿势
+  expect(disabled.clawd).toContain('class="clawd working mini"')
 })
 
 test('gaugesKey 会区分点阵开关', () => {
   const now = new Date(2026, 9, 10, 14).getTime()
-  const enabled = bandSvgParts(EMPTY_BARS, true, 1100, false, 'zh', undefined, undefined, undefined, now, 0, true)
-  const disabled = bandSvgParts(EMPTY_BARS, true, 1100, false, 'zh', undefined, undefined, undefined, now, 0, false)
+  const enabled = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, undefined, now, 0, true)
+  const disabled = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, undefined, now, 0, false)
 
   expect(disabled.gaugesKey).not.toBe(enabled.gaugesKey)
 })
 
-test('圆环和细条：展开尺寸、描边、文字与进度条都按新比例绘制', ZH, async () => {
+test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, async () => {
   const bars = {
     from: null,
     to: {
@@ -398,21 +338,9 @@ test('圆环和细条：展开尺寸、描边、文字与进度条都按新比�
       cache: { rate: 92, read: 9, write: 1, fresh: 0 },
     },
   } as unknown as Bars
-  const expanded = bandSvg(bars, false, 1100)
-  const mini = bandSvg(bars, false, 1100, true)
+  const mini = bandSvg(bars, false, 1100)
 
-  expect(H).toBe(80)
   expect(H_MINI).toBe(30)
-  expect(expanded).toContain('r="26" class="track"')
-  expect(expanded).toContain('.track{fill:none;stroke:#2C2B29;stroke-width:5}')
-  expect(expanded).toContain('.arc,.glow{fill:none;stroke-width:5;stroke-linecap:round}')
-  expect(expanded).toContain('.glow{stroke-width:6;filter:url(#blur);opacity:.5}')
-  expect(expanded).toContain('.num{font-size:12px;font-weight:700')
-  expect(expanded).toContain('.num.sm{font-size:10.4px}')
-  expect(expanded).toContain('.pct{font-size:8.2px;font-weight:600')
-  expect(expanded).toContain('.lab{font-size:14px;font-weight:500')
-  expect(expanded).toContain('.sub,.sub2{font-size:12px;')
-  expect(expanded).toContain('translate(22 21.5) scale(4.5)')
   expect(mini).toContain('.mlab{font-size:13px;')
   expect(mini).toContain('.mval{font-size:13px;')
   expect(mini).toMatch(/<path d="M[\d. ]+A13.5 13.5 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
@@ -420,7 +348,7 @@ test('圆环和细条：展开尺寸、描边、文字与进度条都按新比�
   expect(mini).toContain('.mval.marc{font-size:11px;stroke:none}')
   expect(mini).toContain('.mval.marc.w3{font-size:10px}')
   expect(mini).not.toMatch(/class="mval marc w3">\d{1,2}</)
-  const full = bandSvg({ ...bars, to: { ...bars.to, session: { percent: 100 } } } as unknown as Bars, false, 1100, true)
+  const full = bandSvg({ ...bars, to: { ...bars.to, session: { percent: 100 } } } as unknown as Bars, false, 1100)
   expect(full).toContain('class="mval marc w3">100</text>')
   expect(mini).toContain('text-anchor="middle" class="mval marc">42</text>')
   expect(mini).toContain('y="19" class="mlab"')
@@ -438,8 +366,6 @@ test('圆环和细条：展开尺寸、描边、文字与进度条都按新比�
   const dyTop = cy - (baseline - 0.72 * size) // 字形顶部在圆心上方多少
   expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((13.5 - 1.75) ** 2 - dyTop ** 2))
   expect(mini).toContain('translate(14 0) scale(3)')
-  expect(MIN_BAND_W_WITH_ACTIVITY).toBe(398)
-  expect(MIN_BAND_W_WITH_FABLE_AND_ACTIVITY).toBe(462)
 })
 
 test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将压缩', () => {
@@ -453,22 +379,20 @@ test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将�
     },
   }) as unknown as Bars
   const marked = bandSvg(bars(50000), false, 1100)
-  const soon = bandSvg(bars(50000, 50000), false, 1100, false, 'en')
+  const soon = bandSvg(bars(50000, 50000), false, 1100, 'en')
   const withoutThreshold = bandSvg(bars(), false, 1100)
   const outsideWindow = bandSvg(bars(200000), false, 1100)
 
   expect(marked).toContain('class="compact-tick"')
-  expect(marked).toContain('transform="rotate(90.00 ')
-  expect(marked).toContain('>距压缩 40,000</text>')
+  expect(marked).toContain('transform="rotate(-52.50 ')
   expect(marked).toContain('tokens · 距压缩 40,000')
-  expect(soon).toContain('>compacting soon</text>')
   expect(soon).toContain('tokens · compacting soon')
   expect(withoutThreshold).not.toContain('class="compact-tick"')
   expect(outsideWindow).not.toContain('class="compact-tick"')
-  expect(withoutThreshold).toContain('>10,000 tokens</text>')
+  expect(withoutThreshold).toContain('10,000 / 200,000 tokens</title>')
 
   // 细条：弧上的刻度，位置按 tickAt 在 210° 弧上顺时针映射（0.5 = 正上方）
-  const mini = bandSvg(bars(100000), false, 1100, true)
+  const mini = bandSvg(bars(100000), false, 1100)
   const tick = mini.match(/<line x1="([\d.]+)" y1="([\d.]+)" x2="[\d.]+" y2="([\d.]+)" class="compact-tick" transform="rotate\((-?[\d.]+) ([\d.]+) ([\d.]+)\)"\/>/)!
   const [, x1, y1, y2, deg, rcx, rcy] = tick
   const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A13.5 13.5 0 1 1 ([\d.]+) /)!
@@ -479,9 +403,9 @@ test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将�
   expect(Number(y2)).toBeGreaterThan(Number(y1))
   expect(Number(rcy) - Number(y2)).toBeGreaterThan(9)
   expect(mini).toContain('.compact-tick{stroke:#B4B1A8')
-  const quarter = bandSvg(bars(150000), false, 1100, true).match(/class="compact-tick" transform="rotate\((-?[\d.]+) /)!
+  const quarter = bandSvg(bars(150000), false, 1100).match(/class="compact-tick" transform="rotate\((-?[\d.]+) /)!
   expect(Number(quarter[1])).toBe(52.5)
-  expect(bandSvg(bars(), false, 1100, true)).not.toContain('compact-tick')
+  expect(bandSvg(bars(), false, 1100)).not.toContain('compact-tick')
 })
 
 test('模型窗口变化：summary 只为新窗口重读一次', ZH, async ($, on) => {
@@ -525,39 +449,20 @@ test('浅色外观：工作底纹隐藏，不叠加深色描边或标签颜色',
   const source = bandSvg(EMPTY_BARS, true, 1100)
   expect(source).toContain('@media (prefers-color-scheme:light){.ultra-dither{display:none}}')
   expect(source).not.toContain('@media (prefers-color-scheme:light){.gauges text{')
-  expect(source).not.toContain('@media (prefers-color-scheme:light){.mlab,.sub,.pct,.dim{')
+  expect(source).not.toContain('@media (prefers-color-scheme:light){.mlab{')
 })
 
 test('休息时：不画紫色像素背景，Clawd 保持待机外观', ZH, async () => {
   const parts = bandSvgParts(EMPTY_BARS, false, 1100)
   const source = parts.gauges + parts.clawd
   expect(source).not.toContain('ultra-dither')
-  expect(parts.gauges).toContain('viewBox="0 0 980 80"')
-  expect(parts.clawd).toContain('viewBox="0 0 120 80"')
-  expect(source).toContain('class="clawd"')
+  expect(parts.gauges).toContain('viewBox="0 0 991 30"')
+  expect(parts.clawd).toContain('viewBox="0 0 109 30"')
+  expect(source).toContain('class="clawd mini"')
   expect(source).toContain('class="hop idle"')
   expect(source).toContain('class="shadow idle"')
   expect(source).not.toContain('class="clawd working')
   expect(source).not.toContain('@keyframes od')
-})
-
-test('滚动数字：静止位只画一个数字，只有发生变化的位带滚轮和裁切', () => {
-  const snap = (context: number, session = 8, weekly = 63) => ({
-    contextPercent: context,
-    contextTokens: context * 2000,
-    contextWindow: 200000,
-    session: { percent: session },
-    weekly: { percent: weekly },
-    cache: { rate: 92, read: 900000, write: 50000, fresh: 50000, turnRate: 92 },
-  })
-  const stable = bandSvg({ from: snap(42), to: snap(42) } as unknown as Bars, false, 1100)
-  const moving = bandSvg({ from: snap(41), to: snap(42) } as unknown as Bars, false, 1100)
-
-  expect(stable).not.toContain('<clipPath id="cod')
-  expect(stable).not.toContain('@keyframes od')
-  expect(moving.match(/<clipPath id="cod/g)?.length).toBe(1)
-  expect(moving).toContain('@keyframes odc1{')
-  expect(moving).not.toContain('@keyframes ods')
 })
 
 test('缓存倒计时：共用定位样式，六十分钟精确显示，长 TTL 最多六十个分钟步进', () => {
@@ -572,8 +477,8 @@ test('缓存倒计时：共用定位样式，六十分钟精确显示，长 TTL 
       cache: { rate: 92, read: 900000, write: 50000, fresh: 50000, turnRate: 92 },
     },
   } as unknown as Bars
-  const sixty = bandSvg(bars, false, 1100, false, 'zh', undefined, { remainMs: 60 * 60000, ttlMs: 60 * 60000 })
-  const long = bandSvg(bars, false, 1100, false, 'zh', undefined, { remainMs: 24 * 60 * 60000, ttlMs: 24 * 60 * 60000 })
+  const sixty = bandSvg(bars, false, 1100, 'zh', undefined, { remainMs: 60 * 60000, ttlMs: 60 * 60000 })
+  const long = bandSvg(bars, false, 1100, 'zh', undefined, { remainMs: 24 * 60 * 60000, ttlMs: 24 * 60 * 60000 })
   const sixtyGroup = sixty.match(/<g class="tm" transform="translate\([^"]+\)" style="font-size:9px">([\s\S]*?)<\/g>/)
   const longGroup = long.match(/<g class="tm" transform="translate\([^"]+\)" style="font-size:9px">([\s\S]*?)<\/g>/)
   const sixtyPosition = sixty.match(/<g class="tm" transform="translate\(([\d.]+) ([\d.]+)\)" style="font-size:9px">/)
@@ -590,48 +495,29 @@ test('缓存倒计时：共用定位样式，六十分钟精确显示，长 TTL 
   expect(longGroup?.[1]).toContain('>60分</text>')
 })
 
-test('样式分块：普通展开不带细条、倒计时或万圣节样式，按需渲染才追加', () => {
+test('样式分块：普通细条不带倒计时或万圣节样式，按需渲染才追加', () => {
   const plain = bandSvg(EMPTY_BARS, false, 1100)
-  const mini = bandSvg(EMPTY_BARS, false, 1100, true)
-  const timer = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, { remainMs: 60000, ttlMs: 60000 })
-  const halloween = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', { level: 2, title: 'Clawd', halloween: true })
+  const timer = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, { remainMs: 60000, ttlMs: 60000 })
+  const halloween = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 2, title: 'Clawd', halloween: true })
 
-  expect(plain).toContain('.num{font-size:12px;')
-  expect(plain).not.toContain('.mlab{font-size:13px;')
+  expect(plain).toContain('.mlab{font-size:13px;')
+  expect(plain).not.toContain('.num{font-size:12px;')
   expect(plain).not.toContain('.tm{font-weight:600;')
   expect(plain).not.toContain('@keyframes beg{')
-  expect(mini).toContain('.mlab{font-size:13px;')
-  expect(mini).not.toContain('.num{font-size:12px;')
   expect(timer).toContain('.tm{font-weight:600;')
   expect(timer).toContain('@media (prefers-color-scheme:light){.tm,.tm.cold{fill:#C2603F}')
   expect(halloween).toContain('@keyframes beg{')
   expect(halloween).toContain('@media (prefers-color-scheme:light){.hw-q{fill:#C2603F}')
 })
 
-test('工具活动：展开图标替代浮动字形，细条仅在图标和首个读数之间留得下间距时显示', () => {
+test('工具活动：细条仅在图标和首个读数之间留得下间距时显示图标', () => {
   const activity: Activity = { kind: 'working', icon: 'terminal' }
-  const expanded = bandSvg(EMPTY_BARS, true, 1100, false, 'zh', undefined, undefined, activity)
-  const expandedAtMin = bandSvg(EMPTY_BARS, true, MIN_BAND_W_WITH_ACTIVITY, false, 'zh', undefined, undefined, activity)
-  const mini = bandSvg(EMPTY_BARS, true, 1100, true, 'zh', undefined, undefined, activity)
-  const miniAtMin = bandSvg(EMPTY_BARS, true, MIN_BAND_W_WITH_ACTIVITY, true, 'zh', undefined, undefined, activity)
-  const narrowMini = bandSvg(EMPTY_BARS, true, 110, true, 'zh', undefined, undefined, activity)
-  const expandedClawd = expanded.match(/class="clawd working[^"]*" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)"/)
-  const expandedIcon = expanded.match(/class="activity-icon terminal" transform="translate\(([\d.]+) (-?[\d.]+)\) scale\(([\d.]+)\)"/)
-  const expandedFirstGauge = expandedAtMin.match(/<g class="g[^\"]*"[^>]*><title>[\s\S]*?<rect x="([\d.]+)" y="0"/)
+  const mini = bandSvg(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, activity)
+  const miniAtMin = bandSvg(EMPTY_BARS, true, MIN_BAND_W, 'zh', undefined, undefined, activity)
+  const narrowMini = bandSvg(EMPTY_BARS, true, 110, 'zh', undefined, undefined, activity)
   const miniClawd = mini.match(/class="clawd working[^"]* mini" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)"/)
   const miniIcon = mini.match(/class="activity-icon terminal" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)"/)
 
-  expect(expanded).toContain('class="activity-icon terminal"')
-  expect(expandedClawd).not.toBeNull()
-  expect(expandedIcon).not.toBeNull()
-  const expandedClawdRight = Number(expandedClawd?.[1]) + 16 * Number(expandedClawd?.[2])
-  const expandedIconLeft = Number(expandedClawd?.[1]) + Number(expandedIcon?.[1]) * Number(expandedClawd?.[2])
-  expect(expandedIconLeft).toBeGreaterThanOrEqual(expandedClawdRight)
-  expect(7 * Number(expandedIcon?.[3]) * Number(expandedClawd?.[2])).toBeGreaterThanOrEqual(22)
-  expect(7 * Number(expandedIcon?.[3]) * Number(expandedClawd?.[2])).toBeLessThanOrEqual(27)
-  expect(expanded).not.toContain('class="glyph"')
-  expect(expanded).toContain('<g class="laptop">')
-  expect(expanded).toContain('.working .armL{animation:tap')
   expect(mini).toContain('class="activity-icon terminal"')
   expect(miniClawd).not.toBeNull()
   expect(miniIcon).not.toBeNull()
@@ -639,9 +525,8 @@ test('工具活动：展开图标替代浮动字形，细条仅在图标和首�
   const miniIconLeft = Number(miniClawd?.[1]) + Number(miniIcon?.[1]) * Number(miniClawd?.[2])
   expect(miniIconLeft).toBeGreaterThanOrEqual(miniClawdRight)
   expect(Math.abs(7 * Number(miniIcon?.[3]) * Number(miniClawd?.[2]) - 15.75) < 0.01).toBe(true)
-  expect(expandedFirstGauge).not.toBeNull()
-  const iconRight = Number(expandedClawd?.[1]) + (Number(expandedIcon?.[1]) + 7 * Number(expandedIcon?.[3])) * Number(expandedClawd?.[2])
-  expect(Number(expandedFirstGauge?.[1])).toBeGreaterThanOrEqual(iconRight)
+  expect(mini).not.toContain('class="glyph"')
+  expect(mini).not.toContain('<g class="laptop">')
   const miniAtMinClawd = miniAtMin.match(/class="clawd working[^\"]* mini" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)"/)
   const miniAtMinIcon = miniAtMin.match(/class="activity-icon terminal" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)"/)
   const miniAtMinFirstGauge = miniAtMin.match(/<g class="gauges">[\s\S]*?<rect x="([\d.]+)" y="0" width="[\d.]+" height="30"/)
@@ -656,7 +541,7 @@ test('工具活动：展开图标替代浮动字形，细条仅在图标和首�
   expect(narrowMini).not.toContain('class="activity-icon terminal"')
 })
 
-test('需要你、完成、压缩和睡眠：展开与细条都画对应姿势并遵守减弱动态设置', () => {
+test('需要你、完成、压缩和睡眠：细条画对应姿势并遵守减弱动态设置', () => {
   const states: { activity: Activity; marker?: string; pose: string }[] = [
     { activity: { kind: 'needs-you', icon: 'question' }, marker: 'class="activity-icon question"', pose: '.needs-you .hop{animation:' },
     { activity: { kind: 'done' }, marker: 'class="done-sparkle"', pose: '.done .happy{opacity:1}' },
@@ -664,20 +549,18 @@ test('需要你、完成、压缩和睡眠：展开与细条都画对应姿势�
     { activity: { kind: 'sleep' }, marker: 'class="sleep-z"', pose: '.clawd.sleep{opacity:.5}' },
   ]
 
-  for (const mini of [false, true]) {
-    for (const { activity, marker, pose } of states) {
-      const src = bandSvg(EMPTY_BARS, false, 1100, mini, 'zh', undefined, undefined, activity)
-      expect(src).toContain(`class="clawd ${mini ? 'mini ' : ''}${activity.kind}`)
-      expect(src).toContain(marker)
-      expect(src).toContain(pose)
-      expect(src).toContain('@media (prefers-reduced-motion:reduce)')
-    }
+  for (const { activity, marker, pose } of states) {
+    const src = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, activity)
+    expect(src).toContain(`class="clawd mini ${activity.kind}`)
+    expect(src).toContain(marker)
+    expect(src).toContain(pose)
+    expect(src).toContain('@media (prefers-reduced-motion:reduce)')
   }
-  const sleep = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, { kind: 'sleep' })
+  const sleep = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'sleep' })
   expect(sleep).toContain('class="sleep-eyes"')
 })
 
-test('反应：测试通过、失败、普通错误和发火在展开与细条上都有对应像素姿势', () => {
+test('反应：测试通过、失败、普通错误和发火在细条上都有对应像素姿势', () => {
   const reactions: { activity: Activity; markers: string[] }[] = [
     { activity: { kind: 'reaction', reaction: 'test-pass', icon: 'check' }, markers: ['class="activity-icon check"', 'class="reaction-confetti"', '.test-pass .armL'] },
     { activity: { kind: 'reaction', reaction: 'test-fail', icon: 'cross' }, markers: ['class="activity-icon cross"', 'class="reaction-x-eyes"', 'class="sweat"'] },
@@ -685,71 +568,82 @@ test('反应：测试通过、失败、普通错误和发火在展开与细条�
     { activity: { kind: 'reaction', reaction: 'tantrum' }, markers: ['class="angry-eyes"', 'class="tantrum-steam"', '.tantrum .hop{animation:tantrum-stomp'] },
   ]
 
-  for (const mini of [false, true]) {
-    for (const { activity, markers } of reactions) {
-      const src = bandSvg(EMPTY_BARS, false, 1100, mini, 'zh', undefined, undefined, activity)
-      expect(src).toMatch(new RegExp(`class="clawd${mini ? ' mini' : ''} reaction ${activity.reaction}`))
-      for (const marker of markers) expect(src).toContain(marker)
-      expect(src).toContain('@media (prefers-reduced-motion:reduce)')
-    }
+  for (const { activity, markers } of reactions) {
+    const src = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, activity)
+    expect(src).toMatch(new RegExp(`class="clawd mini reaction ${activity.reaction}`))
+    for (const marker of markers) expect(src).toContain(marker)
+    expect(src).toContain('@media (prefers-reduced-motion:reduce)')
   }
+})
+
+test('农历节日装扮：春节红帽加灯笼，端午粽子，中秋月饼，并替换早晨咖啡', () => {
+  const at = (y: number, m: number, d: number, h: number, level = 10) =>
+    bandSvg(EMPTY_BARS, false, 1100, 'zh', { level, title: `Clawd Lv.${level}`, mood: moodAt(new Date(y, m - 1, d, h))! })
+  const crown = '<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>'
+
+  const spring = at(2026, 2, 16, 23)
+  expect(spring).toContain('class="mood-hat spring-festival"')
+  expect(spring).toContain('class="mood-lantern"')
+  expect(spring).not.toContain('class="mood-hat nightcap"')
+  expect(spring).not.toContain(crown)
+
+  const zongzi = at(2026, 6, 19, 8, 1)
+  expect(zongzi).toContain('class="mood-zongzi"')
+  expect(zongzi).not.toContain('class="mood-coffee"')
+  expect(zongzi).not.toContain('class="mood-hat')
+
+  const mooncake = at(2026, 9, 25, 8, 1)
+  expect(mooncake).toContain('class="mood-mooncake"')
+  expect(mooncake).not.toContain('class="mood-coffee"')
+  expect(mooncake).not.toContain('class="mood-hat')
+
+  expect(at(2026, 2, 17, 8, 1)).not.toContain('class="mood-coffee"')
+  expect(at(2026, 6, 1, 8, 1)).toContain('class="mood-coffee"')
 })
 
 test('时段和节日装扮：帽子优先级正确，细条保留帽子与咖啡但不画粒子', () => {
   const crown = '<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>'
   const christmas = { level: 10, title: 'Clawd Lv.10', mood: moodAt(new Date(2026, 11, 25, 23))! }
-  const christmasExpanded = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', christmas)
-  const christmasMini = bandSvg(EMPTY_BARS, false, 1100, true, 'zh', christmas)
-  expect(christmasExpanded).toContain('class="mood-hat santa"')
-  expect(christmasExpanded).not.toContain('class="mood-hat nightcap"')
-  expect(christmasExpanded).not.toContain(crown)
-  expect(christmasExpanded).toContain('class="mood-particles winter"')
+  const christmasMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', christmas)
   expect(christmasMini).toContain('class="mood-hat santa"')
+  expect(christmasMini).not.toContain('class="mood-hat nightcap"')
+  expect(christmasMini).not.toContain(crown)
   expect(christmasMini).not.toContain('class="mood-particles')
 
-  const spring = { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 2, 1, 12))! }
-  const autumn = { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 8, 1, 12))! }
-  expect(bandSvg(EMPTY_BARS, false, 1100, false, 'zh', spring)).toContain('class="mood-particles spring"')
-  expect(bandSvg(EMPTY_BARS, false, 1100, false, 'zh', autumn)).toContain('class="mood-particles autumn"')
-
   const newYear = { level: 10, title: 'Clawd Lv.10', mood: moodAt(new Date(2026, 11, 31, 23))! }
-  const newYearSvg = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', newYear)
-  const newYearMini = bandSvg(EMPTY_BARS, false, 1100, true, 'zh', newYear)
-  expect(newYearSvg).toContain('class="mood-hat party"')
-  expect(newYearSvg).toContain('class="mood-fireworks"')
-  expect(newYearSvg).not.toContain('class="mood-hat nightcap"')
-  expect(newYearSvg).not.toContain(crown)
+  const newYearMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', newYear)
   expect(newYearMini).toContain('class="mood-hat party"')
+  expect(newYearMini).not.toContain('class="mood-hat nightcap"')
+  expect(newYearMini).not.toContain(crown)
   expect(newYearMini).not.toContain('class="mood-fireworks"')
 
   const night = { level: 10, title: 'Clawd Lv.10', mood: moodAt(new Date(2026, 5, 1, 23))! }
-  const nightSvg = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', night)
-  const nightMini = bandSvg(EMPTY_BARS, false, 1100, true, 'zh', night)
-  expect(nightSvg).toContain('class="mood-hat nightcap"')
-  expect(nightSvg).not.toContain(crown)
+  const nightMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', night)
   expect(nightMini).toContain('class="mood-hat nightcap"')
+  expect(nightMini).not.toContain(crown)
 
   const morning = { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 5, 1, 8))! }
-  const morningExpanded = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', morning)
-  const morningMini = bandSvg(EMPTY_BARS, false, 1100, true, 'zh', morning)
-  expect(morningExpanded).toContain('class="mood-coffee"')
-  expect(morningExpanded).toContain('class="mood-sun"')
+  const morningMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', morning)
   expect(morningMini).toContain('class="mood-coffee"')
   expect(morningMini).not.toContain('class="mood-sun"')
   expect(morningMini).not.toContain('class="mood-particles')
+
+  // 季节粒子只在展开时画，细条一律没有
+  const spring = { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 2, 1, 12))! }
+  const autumn = { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 8, 1, 12))! }
+  expect(bandSvg(EMPTY_BARS, false, 1100, 'zh', spring)).not.toContain('class="mood-particles')
+  expect(bandSvg(EMPTY_BARS, false, 1100, 'zh', autumn)).not.toContain('class="mood-particles')
 })
 
 test('浅色像素装饰：近白图块保留深色填色并提供浅色对比类', () => {
-  const spinner = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, { kind: 'working', icon: 'spinner' })
+  const spinner = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'working', icon: 'spinner' })
   expect(spinner).toContain('class="activity-pixel pixel-w"')
   expect(spinner).toContain('.activity-pixel.pixel-w{fill:#F0EEE6}')
   expect(spinner).toContain('.activity-pixel.pixel-w,.activity-pixel.pixel-s{fill:#4D4A43}')
   expect(spinner).toContain('.activity-pixel.pixel-t{fill:#377C60}')
   expect(spinner).not.toContain('fill="#F0EEE6"')
-  const miniSpinner = bandSvg(EMPTY_BARS, false, 1100, true, 'zh', undefined, undefined, { kind: 'working', icon: 'spinner' })
-  expect(miniSpinner).toContain('class="activity-pixel pixel-w"')
 
-  const sleeping = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, { kind: 'sleep' })
+  const sleeping = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'sleep' })
   expect(sleeping).toContain('class="sleep-z-pixel"')
   expect(sleeping).toContain('.sleep-z-pixel{fill:#F0EEE6}')
   expect(sleeping).toContain('.sleep-z-pixel{fill:#4D4A43}')
@@ -760,59 +654,42 @@ test('浅色像素装饰：近白图块保留深色填色并提供浅色对比�
   expect(stressed).toContain('.sweat{fill:#8FD0FF}')
   expect(stressed).toContain('.sweat{fill:#2D7FB8}')
 
-  const tantrum = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'tantrum' })
+  const tantrum = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'tantrum' })
   expect(tantrum).toContain('class="steam-pixel-light"')
   expect(tantrum).toContain('.tantrum-steam .steam-pixel-light{fill:#D4D1C9}')
   expect(tantrum).toContain('.tantrum-steam .steam-pixel-light{fill:#5E5B54}')
 
-  const testFail = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'test-fail', icon: 'cross' })
+  const testFail = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'test-fail', icon: 'cross' })
   expect(testFail).toContain('class="sweat"')
   expect(testFail).toContain('.sweat{fill:#8FD0FF}')
   expect(testFail).toContain('.sweat{fill:#2D7FB8}')
-  const testPass = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'test-pass', icon: 'check' })
+  const testPass = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'test-pass', icon: 'check' })
   expect(testPass).toContain('class="reaction-pixel-blue"')
   expect(testPass).toContain('.reaction-pixel-green{fill:#4B765D}')
-  const done = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', undefined, undefined, { kind: 'done' })
+  const done = bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, { kind: 'done' })
   expect(done).toContain('class="done-sparkle-pixel"')
   expect(done).toContain('.done-sparkle-pixel{fill:#8A5B00}')
 
   const winterMorning = { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 0, 15, 8))! }
-  const winter = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', winterMorning)
-  expect(winter).toContain('class="mood-snow-bright"')
-  expect(winter).toContain('class="mood-snow-cool"')
-  expect(winter).toContain('.mood-snow-bright{fill:#F4F2EC}')
-  expect(winter).toContain('.mood-snow-bright{fill:#5B6B79}')
+  const winter = bandSvg(EMPTY_BARS, false, 1100, 'zh', winterMorning)
   expect(winter).toContain('class="mood-coffee-cup"')
   expect(winter).toContain('class="mood-coffee-handle"')
   expect(winter).toContain('.mood-coffee-cup{fill:#E7DDD0}')
   expect(winter).toContain('.mood-coffee-cup{fill:#5A4638}')
   expect(winter).toContain('.mood-steam{stroke:#6B6862}')
-  expect(winter).not.toContain('fill="#F4F2EC"')
-  expect(winter).not.toContain('fill="#DDE8F2"')
-  const winterMini = bandSvg(EMPTY_BARS, false, 1100, true, 'zh', winterMorning)
-  expect(winterMini).toContain('class="mood-coffee-cup"')
-  expect(winterMini).not.toContain('fill="#E7DDD0"')
+  expect(winter).not.toContain('fill="#E7DDD0"')
 
-  const spring = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 3, 15, 12))! })
-  expect(spring).toContain('class="mood-petal-pink"')
-  expect(spring).toContain('.mood-petal-pink{fill:#A74254}')
-  const autumn = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 9, 15, 12))! })
-  expect(autumn).toContain('class="mood-autumn-amber"')
-  expect(autumn).toContain('.mood-autumn-amber{fill:#8A4F0A}')
-  const summer = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 6, 15, 12))! })
-  expect(summer).toContain('class="mood-sun-highlight"')
-  expect(summer).toContain('.mood-sun-highlight{fill:#8A5B00}')
-  const newYear = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 11, 31, 12))! })
-  expect(newYear).toContain('class="mood-fireworks"')
+  const newYear = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 11, 31, 12))! })
+  expect(newYear).toContain('class="mood-gold"')
   expect(newYear).toContain('.mood-blue{fill:#3C6F92}')
 
-  const christmas = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 11, 25, 12))! })
+  const christmas = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 11, 25, 12))! })
   expect(christmas).toContain('class="mood-paper-white"')
   expect(christmas).toContain('.mood-paper-white{fill:#F4F2EC}')
   expect(christmas).toContain('.mood-paper-white{fill:#514E47}')
   expect(christmas).not.toContain('fill="#F4F2EC"')
 
-  const halloween = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', { level: 1, title: 'Clawd Lv.1', halloween: true, askAgo: 0 } as never)
+  const halloween = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 'Clawd Lv.1', halloween: true, askAgo: 0 } as never)
   expect(halloween).toContain('class="halloween-paper"')
   expect(halloween).toContain('class="halloween-neutral"')
   expect(halloween).toContain('class="halloween-gold"')
@@ -836,21 +713,20 @@ test('活动和反应覆盖时段、季节与节日装扮，睡眠仍可显示',
   ]
 
   for (const { isWorking, activity } of active) {
-    const src = bandSvg(EMPTY_BARS, isWorking, 1100, false, 'zh', pet, undefined, activity)
+    const src = bandSvg(EMPTY_BARS, isWorking, 1100, 'zh', pet, undefined, activity)
     expect(src).not.toContain('class="mood-hat santa"')
     expect(src).not.toContain('class="mood-coffee"')
     expect(src).not.toContain('class="mood-particles')
   }
 
-  const asleep = bandSvg(EMPTY_BARS, false, 1100, false, 'zh', pet, undefined, { kind: 'sleep' })
+  const asleep = bandSvg(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'sleep' })
   expect(asleep).toContain('class="mood-hat santa"')
   expect(asleep).toContain('class="mood-coffee"')
 })
 
 test('干活时：1100px 信息栏的 SVG 源码远低于宿主限制', ZH, async () => {
-  const expanded = bandSvgParts(EMPTY_BARS, true, 1100)
-  const mini = bandSvgParts(EMPTY_BARS, true, 1100, true)
-  for (const source of [expanded.clawd, expanded.gauges, mini.clawd, mini.gauges]) {
+  const mini = bandSvgParts(EMPTY_BARS, true, 1100)
+  for (const source of [mini.clawd, mini.gauges]) {
     expect(source.length).toBeLessThan(131072)
   }
 })
@@ -869,8 +745,8 @@ test('SVG 尺寸：五环变化、工作图标和万圣节倒计时装扮均控�
   const idleSnap = snap(100)
   const idle = bandSvgParts({ from: idleSnap, to: idleSnap } as unknown as Bars, false, 1400)
   const halloweenMood = { level: 6, title: 'Clawd Lv.6', halloween: true, askAgo: 0, mood: moodAt(new Date(2026, 9, 31, 8)) }
-  const working = bandSvgParts(moving, true, 1400, false, 'zh', halloweenMood, undefined, { kind: 'working', icon: 'terminal' })
-  const decorated = bandSvgParts(moving, false, 1400, false, 'zh', halloweenMood, { remainMs: 3600000, ttlMs: 3600000 })
+  const working = bandSvgParts(moving, true, 1400, 'zh', halloweenMood, undefined, { kind: 'working', icon: 'terminal' })
+  const decorated = bandSvgParts(moving, false, 1400, 'zh', halloweenMood, { remainMs: 3600000, ttlMs: 3600000 })
 
   expect(working.clawd).toContain('class="activity-icon terminal"')
   expect(working.gauges).toContain('class="ultra-dither"')
@@ -913,26 +789,23 @@ test('桌面：只有桌面会话时不设状态行', ZH, async ($, on) => {
   expect(statuses).toEqual([])
 })
 
-test('桌面：一张显式宽高、自带底色的 SVG；变化时有扫环、滚数字、+N%、Clawd 跳，播完收成静止', ZH, async ($, on) => {
+test('桌面：细条是两张显式宽高、背景透明的 SVG；Clawd 变化时跳一下，播完收成静止', ZH, async ($, on) => {
   const clock = mock.clock(on)
   on('session.measure', ($, e) => ({ changed: e.changed }))
   await $.session.measure(measure(42, 8, 63))
-  await $.command.run({ command: 'clawd', args: '' } as never)
 
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   expect(JSON.stringify(await ui.drawn())).not.toContain('"Client"')
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
   const svgNodes = await ui.findAll({ type: 'Svg' })
   expect(svgNodes).toHaveLength(2)
-  expect(svgNodes[0]!.props?.width).toBe(120)
-  expect(svgNodes[1]!.props?.width).toBe(DEFAULT_DESKTOP_BAND_WIDTH - 120)
+  expect(svgNodes[0]!.props?.width).toBe(109)
+  expect(svgNodes[1]!.props?.width).toBe(DEFAULT_DESKTOP_BAND_WIDTH - 109)
   expect(svgNodes.every(node => node.props?.isInteractive === true)).toBe(true)
   const first = (await svgOf(ui))!
   expect(first.props?.width).toBe(DEFAULT_DESKTOP_BAND_WIDTH)
-  expect(first.props?.height).toBe(H)
+  expect(first.props?.height).toBe(H_MINI)
   expect(first.props?.isInteractive).toBe(true)
-  // 首次出现：圆环从空扫入、依次入场
-  expect(String(first.props?.source)).toContain('@keyframes arcc{from{stroke-dashoffset:163.36}')
-  expect(String(first.props?.source)).toContain('class="g enter"')
 
   await clock.advance(1400)
   await ui.redraw()
@@ -942,31 +815,22 @@ test('桌面：一张显式宽高、自带底色的 SVG；变化时有扫环、�
   expect(String(settled.props?.source)).not.toContain('class="bg"')
   expect(String(settled.props?.source)).toContain(':root{color-scheme:light dark;background:transparent}')
   expect(String(settled.props?.source)).toContain('style="color-scheme:light dark;background:transparent"')
-  // 浅色外观：文字和轨道有浅色版；分隔线走 class，不能把深色写死在属性里
-  expect(String(settled.props?.source)).toMatch(/@media \(prefers-color-scheme:light\)\{\.num\{fill:#1F1E1D\}.*\.track\{stroke:#E8E5DC\}.*\.sep\{stroke:#E5E2D9\}/)
-  expect(String(settled.props?.source)).toContain('class="sep"')
-  expect(String(settled.props?.source)).not.toContain('stroke="#2A2927"')
-  expect(String(settled.props?.source)).not.toContain('@keyframes arc')
+  // 浅色外观：轨道和文字有浅色版
+  expect(String(settled.props?.source)).toContain('.mtrack{stroke:#E8E5DC}')
+  expect(String(settled.props?.source)).toContain('class="mlab">缓存命中')
   expect(String(settled.props?.source)).toContain('class="hop idle"')
 
   await $.session.measure(measure(57, 8, 63))
   await ui.redraw()
   const moving = String((await svgOf(ui))!.props?.source)
-  // 十位 4→5、个位 2→7 滚动；上下文圆环从 42% 扫到 57%；+15% 提示；Clawd 跳一下
-  expect(moving).toContain('@keyframes odc0{from{transform:translateY(-56px)}to{transform:translateY(-70px)}}')
-  expect(moving).toContain('@keyframes odc1{from{transform:translateY(-28px)}to{transform:translateY(-98px)}}')
-  expect(moving).toContain('@keyframes arcc{')
-  expect(moving).not.toContain('@keyframes arcs{')
-  expect(moving).toContain('>+15%</text>')
+  // 数值变了：细条上的百分比直接换成新值；Clawd 跳一下
+  expect(moving).toContain('class="mval marc">57</text>')
   expect(moving).toContain('class="hop once"')
 
   await clock.advance(1400)
   await ui.redraw()
   const after = String((await svgOf(ui))!.props?.source)
-  expect(after).not.toContain('@keyframes arc')
-  expect(after).not.toContain('@keyframes od')
   expect(after).toContain('class="hop idle"')
-  expect(after).not.toContain('+15%')
   expect((await svgOf(ui))!.props?.alt).toContain('上下文 57%')
 })
 
@@ -980,7 +844,6 @@ test('一分钟内 AbovePrompt 的 pose-only 重画复用 gauges source 字节�
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   on('tool.call', () => ({ result: {} as never }))
   await $.session.start({ cwd: '/tmp', surface: 'desktop', isInteractive: true } as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await $.turn.complete({
     answer: 'ok',
     durationMs: 1000,
@@ -1002,20 +865,19 @@ test('一分钟内 AbovePrompt 的 pose-only 重画复用 gauges source 字节�
   expect(clawdAfter).not.toBe(clawdBefore)
 })
 
-test('Clawd：干活时搬出笔记本，额度 ≥90% 冒汗', ZH, async ($, on) => {
+test('Clawd：干活时进入 working 姿势，额度 ≥90% 冒汗', ZH, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const idle = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   const busy = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
   expect(String((await svgOf(idle))!.props?.alt)).toContain('Claude 在休息')
-  expect(String((await svgOf(idle))!.props?.source)).not.toContain('class="laptop"')
+  expect(String((await svgOf(idle))!.props?.source)).not.toContain('class="clawd working')
   expect(String((await svgOf(busy))!.props?.alt)).toContain('Claude 正在干活')
-  expect(String((await svgOf(busy))!.props?.source)).toContain('class="laptop"')
+  expect(String((await svgOf(busy))!.props?.source)).toContain('class="clawd working mini"')
 
   await $.session.measure(measure(30, 92, 50))
   await idle.redraw()
   expect(String((await svgOf(idle))!.props?.source)).toContain('class="sweat"')
-  expect(String((await svgOf(idle))!.props?.source)).toContain('class="clawd stressed"')
+  expect(String((await svgOf(idle))!.props?.source)).toContain('class="clawd stressed mini"')
 })
 
 const turn = (read: number, write: number, fresh: number, agentId?: string) => ({
@@ -1028,11 +890,10 @@ const turn = (read: number, write: number, fresh: number, agentId?: string) => (
   usage: { model: 'claude-opus-5-5', input_tokens: fresh, output_tokens: 10, cache_read_input_tokens: read, cache_creation_input_tokens: write },
 })
 
-test('缓存命中：按轮累计（读取 ÷ 读取+写入+未走缓存），子代理不算，第四个圆环显示', ZH, async ($, on) => {
+test('缓存命中：按轮累计（读取 ÷ 读取+写入+未走缓存），子代理不算，第四个读数显示', ZH, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
 
   // 第一轮 80/(80+10+10)=80%；第二轮 190/(190+0+10)=95%；累计 270/300=90%
@@ -1043,8 +904,8 @@ test('缓存命中：按轮累计（读取 ÷ 读取+写入+未走缓存），�
   await ui.redraw()
   const svg = (await svgOf(ui))!
   expect(String(svg.props?.alt)).toContain('缓存命中 90%')
-  expect(String(svg.props?.source)).toContain('缓存命中')
-  expect(String(svg.props?.source)).toContain('本轮 95%')
+  expect(String(svg.props?.source)).toContain('class="mlab">缓存命中')
+  expect(String(svg.props?.source)).toContain('<title>缓存命中 90%')
   expect(String(svg.props?.source)).toContain('读取 270')
 })
 
@@ -1087,41 +948,20 @@ test('主回合：提示、读数、完成和七秒内计时器的 state.set 总
   expect(writes.every(write => JSON.stringify(write.value) !== JSON.stringify(write.previous))).toBe(true)
 })
 
-test('排布均匀：左右留白相等，从预留工具图标后的 Clawd 边缘计算间距', ZH, async ($, on) => {
-  on('session.measure', ($, e) => ({ changed: e.changed }))
-  // 故意用长短差很多的文字：上下文副标题短，每周额度副标题长
-  await $.session.measure(measure(42, 8, 63))
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
-  const src = String((await svgOf(ui))!.props?.source)
-  const blocks = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H}" fill="transparent"\\/>`, 'g'))].map(m => [Number(m[1]), Number(m[2])])
-  expect(blocks).toHaveLength(4)
-  const near = (a: number, b: number) => Math.abs(a - b) < 0.6
-  const reservedEdge = 22 + 16 * 4.5 + ACTIVITY_LAYOUT_RESERVE
-  const gaps = [blocks[0]![0]! - reservedEdge, ...[1, 2, 3].map(i => blocks[i]![0]! - (blocks[i - 1]![0]! + blocks[i - 1]![1]!))]
-  for (const g of gaps) expect(near(g, gaps[0]!)).toBe(true)
-  // 右边留白 = 左边留白（22）
-  expect(src).toContain('transform="translate(22 ')
-  expect(near(DEFAULT_DESKTOP_BAND_WIDTH - (blocks[3]![0]! + blocks[3]![1]!), 22)).toBe(true)
-  // 各块宽度跟着文字走，不再强行等宽（上下文按悬停详情「84,000 tokens」留宽，比 5 小时额度那块宽）
-  expect(blocks[0]![1]! > blocks[1]![1]!).toBe(true)
-})
-
-test('100% 放进圆环：三位数去掉 %、换小字号', ZH, async ($, on) => {
+test('100% 放进弧里：三位数用小字号', ZH, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
   await $.turn.complete(turn(500, 0, 0))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   const src = String((await svgOf(ui))!.props?.source)
   expect(String((await svgOf(ui))!.props?.alt)).toContain('缓存命中 100%')
-  // 另外三个两位数以内的圆环各有一个 %，100 的那个没有
-  expect(src.match(/class="pct"/g)?.length).toBe(3)
-  expect(src).toContain('class="num sm"')
+  // 另外三个两位数以内的读数是常规字号，100 的那个带 w3
+  expect(src.match(/class="mval marc">/g)?.length).toBe(3)
+  expect(src.match(/class="mval marc w3">100</g)).toHaveLength(1)
 })
 
-test('折叠：数据刷新保持细条；▲ 和 /clawd 展开，▼ 和 /clawd 收起', ZH, async ($, on) => {
+test('细条：数据刷新保持细条，没有展开 / 收起按钮', ZH, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   await $.session.measure(measure(42, 8, 63))
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
@@ -1129,34 +969,12 @@ test('折叠：数据刷新保持细条；▲ 和 /clawd 展开，▼ 和 /clawd
   const mini = (await svgOf(ui))!
   expect(mini.props?.height).toBe(H_MINI)
   expect(String(mini.props?.source)).toContain(' mini"')
-  expect(String(mini.props?.source)).toContain('class="mlab">缓存命中')
-  // 细条也跟着 App 外观走
-  expect(String(mini.props?.source)).toContain('style="color-scheme:light dark;background:transparent"')
-  expect(String(mini.props?.source)).toContain('.mtrack{stroke:#E8E5DC}')
-  expect((await ui.find({ key: 'toggle' }))?.props?.label).toBe('▲')
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
 
-  // 按「展开」→ 一直展开
-  await ui.press({ key: 'toggle' })
-  await ui.redraw()
-  expect((await svgOf(ui))!.props?.height).toBe(H)
-
-  // 按「收起」→ 立刻收起
-  await ui.press({ key: 'toggle' })
-  await ui.redraw()
-  expect((await svgOf(ui))!.props?.height).toBe(H_MINI)
-
-  // 收起时有新读数仍保持细条
   await $.session.measure(measure(57, 8, 63))
   await ui.redraw()
   expect((await svgOf(ui))!.props?.height).toBe(H_MINI)
-
-  // /clawd：展开后保持展开，再次运行收起
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  await ui.redraw()
-  expect((await svgOf(ui))!.props?.height).toBe(H)
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  await ui.redraw()
-  expect((await svgOf(ui))!.props?.height).toBe(H_MINI)
+  expect(await ui.findAll({ type: 'Button' })).toEqual([])
 })
 
 test('细条排布均匀：左右留白相等，从预留工具图标后的 Clawd 边缘计算间距', ZH, async ($, on) => {
@@ -1262,39 +1080,46 @@ async function startAuto(
   return asked
 }
 
-test('展开按钮、/clawd 和 /clawd-dither 都把选择写进跨会话 store', ZH, async ($, on) => {
-  const store = testStore(on, {})
-  const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
+test('旧的 prefs（pinned、dither）被忽略，不再读也不再写', ZH, async ($, on) => {
+  const store = await startWithStore($, on, { prefs: { pinned: true, dither: false } })
+  const ui = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
 
-  const buttonWrite = store.waitForWrites('prefs')
-  await ui.press({ key: 'toggle' })
-  await buttonWrite
-  expect(store.data.get('prefs')).toEqual({ pinned: true })
-
-  const commandWrites = store.waitForWrites('prefs', 2)
-  const replies = await Promise.all([
-    $.command.run({ command: 'clawd', args: '' } as never),
-    $.command.run({ command: 'clawd-dither', args: 'off' } as never),
-  ])
-  await commandWrites
-  expect(replies[1]?.text).toContain('关闭')
-  expect(store.data.get('prefs')).toEqual({ pinned: false, dither: false })
+  expect((await svgOf(ui))!.props?.height).toBe(H_MINI)
+  expect(String((await svgOf(ui))!.props?.source)).not.toContain('ultra-dither')
+  expect(store.data.get('prefs')).toEqual({ pinned: true, dither: false })
 })
 
-test('session.start 从 store 恢复展开状态，缺省时仍收起', ZH, async ($, on) => {
+test('/clawd 和 /clawd-dither 命令已移除，只注册 /clawd-card', ZH, async ($, on) => {
+  const registered: string[] = []
+  mock.store(on, {})
+  mock.clock(on)
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.authorize', () => ({ value: null }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  on('command.register', ($, e) => {
+    registered.push(e.name)
+
+    return { value: { command: e.name } }
+  })
+  await $.session.start(START as never)
+
+  expect(registered).toEqual(['clawd-card'])
+})
+
+test('session.start 忽略 store 里旧的展开偏好：仍然是细条', ZH, async ($, on) => {
   const store = await startWithStore($, on, { prefs: { pinned: true } })
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
-  expect((await svgOf(ui))!.props?.height).toBe(H)
+  expect((await svgOf(ui))!.props?.height).toBe(H_MINI)
   expect(store.data.get('prefs')).toEqual({ pinned: true })
 })
 
-test('session.start 对空 prefs 保留默认收起状态', ZH, async ($, on) => {
+test('session.start 对空 prefs 画细条', ZH, async ($, on) => {
   await startWithStore($, on, {})
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   expect((await svgOf(ui))!.props?.height).toBe(H_MINI)
 })
 
-test('session.start 从 store 恢复关闭的 dither', ZH, async ($, on) => {
+test('session.start 不从 store 读旧的 dither 偏好：点阵保持默认关闭', ZH, async ($, on) => {
   await startWithStore($, on, { prefs: { dither: false } })
   const ui = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
   expect(String((await svgOf(ui))!.props?.source)).not.toContain('ultra-dither')
@@ -1329,26 +1154,25 @@ function sessionWithId(on: UsagePetHarness[1]) {
   return { current, registered }
 }
 
-test('换了会话 id（/clear、/resume、/branch）：下一次 prompt.submit 重新读回展开状态、点阵、等级和额度读数，且不重复注册命令', ZH, async ($, on) => {
+test('换了会话 id（/clear、/resume、/branch）：下一次 prompt.submit 重新读回等级和额度读数，且不重复注册命令', ZH, async ($, on) => {
   const store = testStore(on, {})
   mock.clock(on)
   const { current, registered } = sessionWithId(on)
   await $.session.start(START as never)
-  expect(registered.count).toBe(3)
+  expect(registered.count).toBe(1)
 
   current.id = 'second'
   store.data.set('prefs', { pinned: true, dither: false })
   store.data.set('pet', { xp: 320, turns: 30, streak: 2, lastDay: '2026-10-05', achievements: [] })
   await $.prompt.submit({ text: 'hello', asUser: true } as never)
 
-  // isWorking: the dither is drawn only while Claude works
   const ui = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
   const [clawd, gauges] = await ui.findAll({ type: 'Svg' })
-  expect(clawd?.props?.height).toBe(H)
+  expect(clawd?.props?.height).toBe(H_MINI)
   expect(String(clawd?.props?.alt)).toContain('Lv.3')
   expect(String(gauges?.props?.alt)).toContain('每周额度 50%')
   expect(`${String(clawd?.props?.source)}${String(gauges?.props?.source)}`).not.toContain('ultra-dither')
-  expect(registered.count).toBe(3)
+  expect(registered.count).toBe(1)
 })
 
 test('会话 id 没变：prompt.submit 不重读', ZH, async ($, on) => {
@@ -1362,7 +1186,7 @@ test('会话 id 没变：prompt.submit 不重读', ZH, async ($, on) => {
 
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   expect((await svgOf(ui))!.props?.height).toBe(H_MINI)
-  expect(registered.count).toBe(3)
+  expect(registered.count).toBe(1)
 })
 
 test('/resume 换了会话 id 之后跟随系统语言重新生效，不会停在英文默认值', AUTO, async ($, on) => {
@@ -1378,27 +1202,7 @@ test('/resume 换了会话 id 之后跟随系统语言重新生效，不会停�
   expect(String((await svgOf(ui))!.props?.alt)).toContain('上下文')
 })
 
-test('主回合完成后读取其他会话写入的偏好', ZH, async ($, on) => {
-  const store = await startWithStore($, on, { prefs: {} })
-  const ui = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
-  store.data.set('prefs', { pinned: true, dither: false })
-
-  await $.turn.complete({
-    answer: 'ok',
-    durationMs: 1000,
-    isAborted: false,
-    turnId: 'prefs-sync',
-    reason: 'answer',
-    usage: { model: 'claude-opus-5-5', input_tokens: 50, output_tokens: 40, cache_read_input_tokens: 900, cache_creation_input_tokens: 50 },
-  } as never)
-  await ui.redraw()
-
-  const svg = (await svgOf(ui))!
-  expect(svg.props?.height).toBe(H)
-  expect(String(svg.props?.source)).not.toContain('ultra-dither')
-})
-
-test('偏好 store 读写失败时启动、命令和主回合仍可完成', ZH, async ($, on) => {
+test('store 读写失败时启动和主回合仍可完成', ZH, async ($, on) => {
   mock.clock(on)
   failingStore(on)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -1408,8 +1212,6 @@ test('偏好 store 读写失败时启动、命令和主回合仍可完成', ZH, 
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
 
   await $.session.start(START as never)
-  const pinned = await $.command.run({ command: 'clawd', args: '' } as never)
-  const dither = await $.command.run({ command: 'clawd-dither', args: 'off' } as never)
   await $.turn.complete({
     answer: 'ok',
     durationMs: 1000,
@@ -1419,47 +1221,44 @@ test('偏好 store 读写失败时启动、命令和主回合仍可完成', ZH, 
     usage: { model: 'claude-opus-5-5', input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
   } as never)
 
-  expect(pinned.text).toContain('展开')
-  expect(dither.text).toContain('关闭')
 })
 
-test('prefs 里的非布尔值被忽略并保留两个设置的默认值', ZH, async ($, on) => {
+test('prefs 里的旧值（含非布尔值）一律忽略，点阵保持默认关闭', ZH, async ($, on) => {
   await startWithStore($, on, { prefs: { pinned: 'true', dither: 0 } })
   const ui = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
 
   const svg = (await svgOf(ui))!
   expect(svg.props?.height).toBe(H_MINI)
-  expect(String(svg.props?.source)).toContain('ultra-dither')
+  expect(String(svg.props?.source)).not.toContain('ultra-dither')
 })
 
 test('英文界面：language = en 时标签、重置时间、读屏描述都是英文', EN, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   await $.session.measure(measure(42, 8, 63))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   const svg = (await svgOf(ui))!
   const src = String(svg.props?.source)
   expect(svg.props?.alt).toBe('Context 42%, 5-hour 8%, Weekly 63%, Cache hit —; Claude is resting')
-  expect(src).toContain('class="lab">Context<')
-  expect(src).toContain('class="lab">Cache hit<')
+  expect(src).toContain('class="mlab">Context<')
+  expect(src).toContain('class="mlab">Cache hit<')
   expect(src).toContain('Resets ')
   expect(src).not.toContain('重置')
   expect(src).not.toContain('上下文')
 })
 
-test('英文界面：四块仍然左右留白相等，从预留工具图标后的 Clawd 边缘计算间距', EN, async ($, on) => {
+test('英文界面：四项仍然左右留白相等，从预留工具图标后的 Clawd 边缘计算间距', EN, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   await $.session.measure(measure(42, 8, 63))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   const src = String((await svgOf(ui))!.props?.source)
-  const blocks = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H}" fill="transparent"\\/>`, 'g'))].map(m => [Number(m[1]), Number(m[2])])
+  const items = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H_MINI}" fill="transparent"\\/>`, 'g'))].map(m => [Number(m[1]), Number(m[2])])
+  expect(items).toHaveLength(4)
   const near = (a: number, b: number) => Math.abs(a - b) < 0.6
-  const reservedEdge = 22 + 16 * 4.5 + ACTIVITY_LAYOUT_RESERVE
-  const gaps = [blocks[0]![0]! - reservedEdge, ...[1, 2, 3].map(i => blocks[i]![0]! - (blocks[i - 1]![0]! + blocks[i - 1]![1]!))]
+  const miniReservedEdge = 14 + 26 * 3 + 17
+  const gaps = [items[0]![0]! - miniReservedEdge, ...[1, 2, 3].map(i => items[i]![0]! - (items[i - 1]![0]! + items[i - 1]![1]!))]
   for (const g of gaps) expect(near(g, gaps[0]!)).toBe(true)
-  expect(src).toContain('transform="translate(22 ')
-  expect(near(DEFAULT_DESKTOP_BAND_WIDTH - (blocks[3]![0]! + blocks[3]![1]!), 22)).toBe(true)
+  expect(src).toContain('transform="translate(14 ')
+  expect(near(DEFAULT_DESKTOP_BAND_WIDTH - (items[3]![0]! + items[3]![1]!), 14)).toBe(true)
 })
 
 test('信息栏渲染出错：回退到后续渲染器', ZH, async ($, on) => {
@@ -1572,7 +1371,6 @@ test('放松模式：缓存命中 ≥90% 戴墨镜；同时额度告急则只冒
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
   await $.turn.complete(turn(95, 0, 5))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   expect(String((await svgOf(ui))!.props?.source)).toMatch(/class="clawd[^"]* chill"/)
 
@@ -1589,7 +1387,6 @@ test('放松模式：缓存命中低于 90% 不戴墨镜', ZH, async ($, on) => 
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
   await $.turn.complete(turn(80, 10, 10))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   expect(String((await svgOf(ui))!.props?.source)).not.toMatch(/class="clawd[^"]* chill"/)
 })
@@ -1599,7 +1396,6 @@ test('放松模式 + 干活：墨镜和干活两种状态同时挂在 Clawd 上�
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
   await $.turn.complete(turn(95, 0, 5))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
   const src = String((await svgOf(ui))!.props?.source)
   expect(src).toMatch(/class="clawd working[^"]* chill"/)
@@ -1618,10 +1414,10 @@ test('放松模式 + 睡眠或完成：眼睛静止闭合；待你状态仍保�
       cache: { rate: 92, read: 920, write: 40, fresh: 40 },
     },
   }
-  const sleeping = bandSvg(chillBars, false, 900, false, 'zh', undefined, undefined, { kind: 'sleep' })
-  const done = bandSvg(chillBars, false, 900, false, 'zh', undefined, undefined, { kind: 'done' })
-  const needsYou = bandSvg(chillBars, false, 900, false, 'zh', undefined, undefined, { kind: 'needs-you', icon: 'bang' })
-  const reaction = bandSvg(chillBars, false, 900, false, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'oops', icon: 'cross' })
+  const sleeping = bandSvg(chillBars, false, 900, 'zh', undefined, undefined, { kind: 'sleep' })
+  const done = bandSvg(chillBars, false, 900, 'zh', undefined, undefined, { kind: 'done' })
+  const needsYou = bandSvg(chillBars, false, 900, 'zh', undefined, undefined, { kind: 'needs-you', icon: 'bang' })
+  const reaction = bandSvg(chillBars, false, 900, 'zh', undefined, undefined, { kind: 'reaction', reaction: 'oops', icon: 'cross' })
 
   expect(sleeping).toContain('.sleep .eyes{opacity:0;animation:none}')
   expect(done).toContain('.done .eyes{opacity:0;animation:none}')
@@ -1632,102 +1428,44 @@ test('放松模式 + 睡眠或完成：眼睛静止闭合；待你状态仍保�
   expect(reaction).toContain('.reaction .eyes,.reaction .shades{opacity:0;animation:none}')
 })
 
-test('悬停换上的详情（如「84,000 tokens」）比副标题长时，这一块按详情留宽，不压分隔线、不出右边界', EN, async ($, on) => {
+test('窗口变窄：信息栏宽度跟着收，加上右侧预留也不超过可用宽度；内容逐级收，不出右边界', EN, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
   await $.turn.complete(turn(990000, 140000, 5000))
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  const src = String((await svgOf(await $.ui.mount({ ...BAND(false), surface: 'desktop' })))!.props?.source)
-  const blocks = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H}" fill="transparent"\\/>`, 'g'))].map(m => [Number(m[1]), Number(m[2])])
-  const details = [...src.matchAll(/class="sub2">([^<]*)</g)].map(m => m[1]!)
-  expect(blocks).toHaveLength(4)
-  expect(details).toHaveLength(4)
-  expect(details[0]).toBe('84,000 tokens')
-  // 文字区 = 块宽 − 圆环和间隔（2R + 6 + 7 = 65）；下限按每字 0.5 个字号估（与插件的测宽函数无关）
-  details.forEach((d, i) => expect(blocks[i]![1]! - 65).toBeGreaterThanOrEqual(d.length * 12 * 0.5))
-  // 最后一块的右边不超过信息栏宽度（右边留白 22）
-  expect(blocks[3]![0]! + blocks[3]![1]!).toBeLessThanOrEqual(DEFAULT_DESKTOP_BAND_WIDTH - 22 + 0.6)
-})
-
-test('窗口变窄：信息栏宽度跟着收，加上右边按钮也不超过可用宽度（按钮不会被挤到下一行）；内容逐级收，不出右边界', EN, async ($, on) => {
-  on('session.measure', ($, e) => ({ changed: e.changed }))
-  on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
-  await $.session.measure(measure(42, 8, 63))
-  await $.turn.complete(turn(990000, 140000, 5000))
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  const seen = new Set<string>()
   for (const cols of [140, 115, 105, 70, 58, 45, 40]) {
     const band = { ...BAND(false), props: { ...BAND(false).props, bodyColumns: cols }, viewport: { columns: cols, rows: 40 }, surface: 'desktop' as const }
     const svg = (await svgOf(await $.ui.mount(band)))!
     const width = Number(svg.props?.width)
-    // 可用宽度 = 每列 8px − 右侧 8px；SVG、按钮和安全预留不超过它。
-    if (cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET >= minBandWidth(2) + EXPAND_BUTTON_WIDTH + BAND_SAFETY_PX) {
-      expect(width + EXPAND_BUTTON_WIDTH + BAND_SAFETY_PX).toBeLessThanOrEqual(cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET)
+    // 可用宽度 = 每列 8px − 右侧 8px；SVG、右侧预留和安全余量不超过它。
+    if (cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET >= MIN_BAND_W + BAND_RESERVED_WIDTH + BAND_SAFETY_PX) {
+      expect(width + BAND_RESERVED_WIDTH + BAND_SAFETY_PX).toBeLessThanOrEqual(cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET)
     }
     const src = String(svg.props?.source)
-    const blocks = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H}" fill="transparent"\\/>`, 'g'))].map(m => Number(m[1]) + Number(m[2]))
-    const expectedGaugeCount = width >= minBandWidth(4) ? 4 : width >= minBandWidth(3) ? 3 : 2
-    expect(blocks).toHaveLength(expectedGaugeCount)
-    expect(Math.max(...blocks)).toBeLessThanOrEqual(width - 22 + 0.6)
-    // 收掉的文字还在悬停提示里
-    expect(src).toContain('<title>Context 42% · 84,000 / 200,000 tokens</title>')
-    seen.add(src.includes('class="sub"') ? 'full' : src.includes('class="lab stk"') ? 'stacked' : src.includes('class="lab"') ? 'compact' : 'rings')
-  }
-  // 这组宽度把四种排法都走到了
-  expect([...seen].sort()).toEqual(['compact', 'full', 'rings', 'stacked'])
-
-  // 收起的细条同样不出右边界
-  await $.command.run({ command: 'clawd', args: '' } as never)
-  for (const cols of [140, 70, 58, 45]) {
-    const band = { ...BAND(false), props: { ...BAND(false).props, bodyColumns: cols }, viewport: { columns: cols, rows: 40 }, surface: 'desktop' as const }
-    const svg = (await svgOf(await $.ui.mount(band)))!
-    const width = Number(svg.props?.width)
-    const items = [...String(svg.props?.source).matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H_MINI}" fill="transparent"\\/>`, 'g'))].map(m => Number(m[1]) + Number(m[2]))
+    const items = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H_MINI}" fill="transparent"\\/>`, 'g'))].map(m => Number(m[1]) + Number(m[2]))
     expect(items.length).toBeGreaterThanOrEqual(2)
     expect(items.length).toBeLessThanOrEqual(4)
     expect(Math.max(...items)).toBeLessThanOrEqual(width - 14 + 0.6)
+    // 收掉的文字还在悬停提示里
+    expect(src).toContain('<title>Context 42% · 84,000 / 200,000 tokens</title>')
   }
 })
 
-test('每个圆环都计入最窄宽度，保留旧的四、五、六环常量', () => {
-  expect(minBandWidth(2)).toBe(270)
-  expect(minBandWidth(3)).toBe(334)
-  expect(minBandWidth(4)).toBe(MIN_BAND_W_WITH_ACTIVITY)
-  expect(minBandWidth(5)).toBe(MIN_BAND_W_WITH_FABLE_AND_ACTIVITY)
-  expect(minBandWidth(6)).toBe(526)
-})
-
-test('展开和细条在中英文窄窗口都按优先级隐藏圆环并保持等间距', () => {
+test('细条在中英文窄窗口都按优先级隐藏读数并保持等间距', () => {
   const dropOrder = ['cost', 'f', 'k', 'w']
-  const widths = [526, 525, 461, 397, 333, 270]
-  const hiddenCounts = [0, 1, 2, 3, 4, 4]
 
   for (const lang of ['zh', 'en'] as const) {
-    const fullTitles = [...bandSvgParts(ALL_GAUGES_BARS, false, 1000, false, lang, undefined, undefined, undefined, 0).gauges.matchAll(/<title>(.*?)<\/title>/g)]
+    const fullTitles = [...bandSvgParts(ALL_GAUGES_BARS, false, 1000, lang, undefined, undefined, undefined, 0).gauges.matchAll(/<title>(.*?)<\/title>/g)]
       .map(match => match[1]!)
-    const narrowTitles = bandSvgParts(ALL_GAUGES_BARS, false, 270, false, lang, undefined, undefined, undefined, 0).hidden
+    const narrowTitles = bandSvgParts(ALL_GAUGES_BARS, false, 270, lang, undefined, undefined, undefined, 0).hidden
 
     expect(narrowTitles).toEqual(
       [T[lang].cost, T[lang].fable, T[lang].cache, T[lang].weekly].map(label => fullTitles.find(title => title.startsWith(label))),
     )
 
-    for (const [i, width] of widths.entries()) {
-      const parts = bandSvgParts(ALL_GAUGES_BARS, false, width, false, lang, undefined, undefined, undefined, 0)
-      const blocks = gaugeBlocks(parts.gauges, H)
-      const titles = [...parts.gauges.matchAll(/<title>(.*?)<\/title>/g)]
-
-      expect(parts.hidden).toHaveLength(hiddenCounts[i]!)
-      expect(hiddenGaugeIds(parts.hidden, lang)).toEqual(dropOrder.slice(0, hiddenCounts[i]))
-      expect(titles).toHaveLength(6 - hiddenCounts[i]!)
-      expect(blocks).toHaveLength(6 - hiddenCounts[i]!)
-      expect(Math.max(...blocks.map(([x, w]) => x! + w!))).toBeLessThanOrEqual(width - 22 + 0.6)
-      expectEvenGaugeSpacing(blocks, width, CLAWD_X + 16 * 4.5 + ACTIVITY_LAYOUT_RESERVE, CLAWD_X)
-    }
-
     const miniWidths = [...Array.from({ length: 58 }, (_, i) => 500 - i * 4), 270]
     for (const width of miniWidths) {
-      const parts = bandSvgParts(ALL_GAUGES_BARS, false, width, true, lang, undefined, undefined, undefined, 0)
+      const parts = bandSvgParts(ALL_GAUGES_BARS, false, width, lang, undefined, undefined, undefined, 0)
       const blocks = gaugeBlocks(parts.gauges, H_MINI)
 
       expect(parts.hidden.length).toBeLessThanOrEqual(4)
@@ -1741,12 +1479,11 @@ test('展开和细条在中英文窄窗口都按优先级隐藏圆环并保持�
 })
 
 test('隐藏圆环不影响 gaugesKey，显示圆环仍会使 key 改变', () => {
-  const narrow = bandSvgParts(ALL_GAUGES_BARS, false, 270, false, 'en', undefined, undefined, undefined, 0)
+  const narrow = bandSvgParts(ALL_GAUGES_BARS, false, 270, 'en', undefined, undefined, undefined, 0)
   const hiddenWeeklyChanged = bandSvgParts(
     { ...ALL_GAUGES_BARS, to: { ...ALL_GAUGES_BARS.to!, weekly: { percent: 97 } } } as Bars,
     false,
     270,
-    false,
     'en',
     undefined,
     undefined,
@@ -1757,7 +1494,6 @@ test('隐藏圆环不影响 gaugesKey，显示圆环仍会使 key 改变', () =>
     { ...ALL_GAUGES_BARS, to: { ...ALL_GAUGES_BARS.to!, session: { percent: 21 } } } as Bars,
     false,
     270,
-    false,
     'en',
     undefined,
     undefined,
@@ -1772,9 +1508,9 @@ test('隐藏圆环不影响 gaugesKey，显示圆环仍会使 key 改变', () =>
   expect(hiddenWeeklyChanged.gaugesKey).toBe(narrow.gaugesKey)
   expect(shownSessionChanged.gaugesKey).not.toBe(narrow.gaugesKey)
 
-  const timed = bandSvgParts(ALL_GAUGES_BARS, false, 1000, false, 'en', undefined, { remainMs: 3600000, ttlMs: 3600000, startedAt: 0 }, undefined, 0)
-  const minuteLater = bandSvgParts(ALL_GAUGES_BARS, false, 1000, false, 'en', undefined, { remainMs: 3540000, ttlMs: 3600000, startedAt: 0 }, undefined, 60000)
-  const hiddenTimer = bandSvgParts(ALL_GAUGES_BARS, false, 270, false, 'en', undefined, { remainMs: 3600000, ttlMs: 3600000, startedAt: 0 }, undefined, 0)
+  const timed = bandSvgParts(ALL_GAUGES_BARS, false, 1000, 'en', undefined, { remainMs: 3600000, ttlMs: 3600000, startedAt: 0 }, undefined, 0)
+  const minuteLater = bandSvgParts(ALL_GAUGES_BARS, false, 1000, 'en', undefined, { remainMs: 3540000, ttlMs: 3600000, startedAt: 0 }, undefined, 60000)
+  const hiddenTimer = bandSvgParts(ALL_GAUGES_BARS, false, 270, 'en', undefined, { remainMs: 3600000, ttlMs: 3600000, startedAt: 0 }, undefined, 0)
 
   expect(minuteLater.gaugesKey).toBe(timed.gaugesKey)
   expect(hiddenTimer.gaugesKey).toBe(narrow.gaugesKey)
@@ -1785,7 +1521,7 @@ test('隐藏的每周额度达到 90% 时 Clawd 仍然冒汗', () => {
     ...ALL_GAUGES_BARS,
     to: { ...ALL_GAUGES_BARS.to!, weekly: { percent: 97 } },
   } as Bars
-  const parts = bandSvgParts(bars, false, 270, false, 'en', undefined, undefined, undefined, 0)
+  const parts = bandSvgParts(bars, false, 270, 'en', undefined, undefined, undefined, 0)
 
   expect(hiddenGaugeIds(parts.hidden, 'en')).toContain('w')
   expect(parts.clawd).toContain('class="sweat"')
@@ -1796,7 +1532,6 @@ test('Clawd 悬停文字会列出隐藏圆环，中英文正常宽度不增加�
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
   await $.turn.complete(turn(80, 10, 10))
-  await $.command.run({ command: 'clawd', args: '' } as never)
 
   const normal = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   const normalClawd = String((await normal.findAll({ type: 'Svg' }))[0]!.props?.source)
@@ -1813,10 +1548,72 @@ test('Clawd uses translated hidden-gauge hover lines in English', EN, async ($, 
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
   await $.turn.complete(turn(80, 10, 10))
-  await $.command.run({ command: 'clawd', args: '' } as never)
 
   const narrow = await $.ui.mount({ ...BAND(false), props: { ...BAND(false).props, bodyColumns: 30 }, surface: 'desktop' })
   const narrowClawd = String((await narrow.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(narrowClawd).toContain(`${T.en.hiddenNarrow}\n· ${T.en.cache}`)
   expect(narrowClawd).toContain(`\n· ${T.en.weekly}`)
+})
+
+// ───────── 细条上的预测耗尽提示 ─────────
+
+const PACE_NOW = new Date(2026, 9, 10, 14).getTime()
+const paceBars = (sessionPercent = 50) =>
+  ({
+    from: null,
+    to: {
+      contextPercent: 42,
+      contextTokens: 84000,
+      contextWindow: 200000,
+      session: { percent: sessionPercent, resetsAt: new Date(PACE_NOW + 4 * 3600000).toISOString() },
+      weekly: { percent: 10, resetsAt: new Date(PACE_NOW + 3 * 86400000).toISOString() },
+      cache: { rate: 92, read: 900, write: 50, fresh: 50 },
+    },
+  }) as unknown as Bars
+
+test('细条：5 小时额度消耗过快时，弧后面直接显示 ~HH:MM（告警色），完整句子仍在悬停提示里', () => {
+  const at = new Date(PACE_NOW + 3600000)
+  const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+  for (const lang of ['zh', 'en'] as const) {
+    const svg = bandSvg(paceBars(), false, 1100, lang, undefined, undefined, undefined, PACE_NOW)
+
+    expect(svg).toContain(`<g class="tm" transform="translate(`)
+    expect(svg).toContain(`<text class="warn">~${time}</text>`)
+    expect(svg).toContain(T[lang].paceWarning(time))
+    expect(svg).toContain('.tm .warn{fill:#FFCB7A}')
+    expect(svg).toContain('.tm .warn{fill:#B26E12}')
+    expect(svg.match(/class="warn">~/g)).toHaveLength(1)
+  }
+})
+
+test('细条：没有预测耗尽告警就没有提示元素，输出和宽度不变', () => {
+  const calm = bandSvg(paceBars(10), false, 1100, 'en', undefined, undefined, undefined, PACE_NOW)
+
+  expect(calm).not.toContain('class="warn"')
+  expect(calm).not.toContain('class="tm"')
+  expect(calm).not.toContain('.tm{font-weight:600;')
+})
+
+test('细条：窄窗口先去掉预测耗尽提示，再降档，不会少一个读数', () => {
+  const bars = paceBars()
+  const itemCount = (svg: string) => svg.match(/height="30" fill="transparent"/g)?.length ?? 0
+  let sawBoth = false
+  for (let width = 700; width >= 270; width -= 2) {
+    const withPace = bandSvgParts(bars, false, width, 'en', undefined, undefined, undefined, PACE_NOW).gauges
+    const calm = bandSvgParts(paceBars(10), false, width, 'en', undefined, undefined, undefined, PACE_NOW).gauges
+    // 带告警的读数个数、标签步骤和没有告警时相同（只有提示本身被收掉）
+    expect(itemCount(withPace)).toBe(itemCount(calm))
+    expect(withPace.match(/class="mlab"/g)?.length ?? 0).toBe(calm.match(/class="mlab"/g)?.length ?? 0)
+    expect(withPace.match(/class="mtrack"/g)?.length ?? 0).toBe(calm.match(/class="mtrack"/g)?.length ?? 0)
+    // 所有读数不出右边界
+    const right = [...withPace.matchAll(/<rect x="([\d.]+)" y="0" width="([\d.]+)" height="30" fill="transparent"/g)].map(m => Number(m[1]) + Number(m[2]))
+    expect(Math.max(...right)).toBeLessThanOrEqual(width - 14 + 0.6)
+    if (withPace.includes('class="warn"')) sawBoth = true
+    else if (sawBoth) break
+  }
+  expect(sawBoth).toBe(true)
+  // 窄到放不下时提示已经收掉，但读数还在
+  const narrow = bandSvgParts(bars, false, 270, 'en', undefined, undefined, undefined, PACE_NOW).gauges
+  expect(narrow).not.toContain('class="warn"')
+  expect(itemCount(narrow)).toBeGreaterThanOrEqual(2)
 })

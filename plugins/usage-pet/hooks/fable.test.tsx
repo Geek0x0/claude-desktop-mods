@@ -3,14 +3,14 @@ import type { TestBody } from 'claude-code/testing'
 import type { SessionAuthorization } from 'claude-code'
 
 import type { Bars } from '../types'
-import { bandAlt, bandSvgParts, MIN_BAND_W_WITH_FABLE_AND_ACTIVITY, minBandWidth } from './band'
+import { bandAlt, bandSvgParts, MIN_BAND_W } from './band'
 
 const bandSvg = (...args: Parameters<typeof bandSvgParts>) => {
   const { gauges, clawd } = bandSvgParts(...args)
   return gauges + clawd
 }
 
-const gaugeCount = (svg: string) => svg.match(/<g class="g(?: enter)?"/g)?.length ?? 0
+const gaugeCount = (svg: string) => svg.match(/height="30" fill="transparent"/g)?.length ?? 0
 
 test('Fable 每周额度排在每周额度后作为第五个圆环，并出现在收起模式、alt 文本和 Clawd 紧张状态中', () => {
   const bars = {
@@ -25,18 +25,15 @@ test('Fable 每周额度排在每周额度后作为第五个圆环，并出现�
       cache: { rate: 92, read: 900, write: 50, fresh: 50 },
     },
   } as unknown as Bars
-  const svg = bandSvg(bars, false, MIN_BAND_W_WITH_FABLE_AND_ACTIVITY, false, 'en')
+  const svg = bandSvg(bars, false, 1100, 'en')
 
   expect(gaugeCount(svg)).toBe(5)
-  const trackXs = [...svg.matchAll(/<circle cx="([\d.]+)" cy="40" r="26" class="track"\/>/g)].map(match => Number(match[1]))
-  expect(trackXs).toHaveLength(5)
-  expect(trackXs[4]! + 28.5).toBeLessThanOrEqual(MIN_BAND_W_WITH_FABLE_AND_ACTIVITY - 22)
   expect(svg.indexOf('<title>Weekly 40%')).toBeLessThan(svg.indexOf('<title>Fable weekly 28%'))
-  expect(bandSvg(bars, false, MIN_BAND_W_WITH_FABLE_AND_ACTIVITY, true, 'en')).toContain('<title>Fable weekly 28%')
+  expect(bandSvg(bars, false, 1100, 'en')).toContain('<title>Fable weekly 28%')
   expect(bandAlt(bars.to, false, 'en')).toBe('Context 20%, 5-hour 30%, Weekly 40%, Fable weekly 28%, Cache hit 92%; Claude is resting')
 
   const stressed = { ...bars, to: { ...bars.to!, fable: { percent: 90 } } }
-  expect(bandSvg(stressed, false, MIN_BAND_W_WITH_FABLE_AND_ACTIVITY, false, 'en')).toContain('class="clawd stressed"')
+  expect(bandSvg(stressed, false, 1100, 'en')).toContain('class="clawd stressed mini"')
 })
 
 test('没有 Fable 时保持原有四个圆环和 alt 文本', () => {
@@ -45,7 +42,7 @@ test('没有 Fable 时保持原有四个圆环和 alt 文本', () => {
     to: { contextPercent: 20, contextTokens: 40000, contextWindow: 200000, session: { percent: 30 }, weekly: { percent: 40 }, cache: { rate: 92, read: 900, write: 50, fresh: 50 } },
   }
 
-  expect(gaugeCount(bandSvg(bars, false, 1100, false, 'en'))).toBe(4)
+  expect(gaugeCount(bandSvg(bars, false, 1100, 'en'))).toBe(4)
   expect(bandAlt(bars.to, false, 'en')).toBe('Context 20%, 5-hour 30%, Weekly 40%, Cache hit 92%; Claude is resting')
 })
 
@@ -119,7 +116,6 @@ async function setup(
   })
   await $.session.start(START as never)
   await $.session.measure(MEASURE)
-  await $.command.run({ command: 'clawd', args: '' } as never)
 
   return { clock, network, statuses }
 }
@@ -147,7 +143,7 @@ test('session.start 读取大小写不敏感的 Fable 每周额度，后续用�
 
   const narrow = await $.ui.mount(NARROW_BAND)
   const narrowSvgs = await narrow.findAll({ type: 'Svg' })
-  expect((narrowSvgs[0]!.props?.width as number) + (narrowSvgs[1]!.props?.width as number)).toBe(minBandWidth(2))
+  expect((narrowSvgs[0]!.props?.width as number) + (narrowSvgs[1]!.props?.width as number)).toBe(MIN_BAND_W)
 })
 
 test('Fable 返回成功但没有匹配额度时，清除旧圆环', { options: { language: 'en' } }, async ($, on) => {
@@ -194,7 +190,7 @@ test('没有第一方授权时跳过 Fable 请求，普通信息栏仍正常显�
   const svgs = await ui.findAll({ type: 'Svg' })
   const svg = svgs[1]!
   expect(network.fetches).toBe(0)
-  expect((svgs[0]!.props?.width as number) + (svgs[1]!.props?.width as number)).toBe(minBandWidth(2))
+  expect((svgs[0]!.props?.width as number) + (svgs[1]!.props?.width as number)).toBe(MIN_BAND_W)
   expect(gaugeCount(String(svg.props?.source))).toBe(2)
   expect(String(svg.props?.alt)).not.toContain('Fable')
 })

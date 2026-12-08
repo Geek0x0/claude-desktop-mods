@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import type { PromptSubmitInput, SessionCompactInput } from 'claude-code'
 
-import { minBandWidth } from './band'
+import { MIN_BAND_W } from './band'
 import { mergePetProgress, NEW_PET, levelOf, normalize, onTurn, threshold } from './pet'
 
 const ZH = { options: { language: 'zh' } }
@@ -67,46 +67,31 @@ test('store 里读出来的脏数据补齐成完整的 Pet', () => {
   expect(normalize({ xp: -5, turns: 'x', streak: 3, achievements: ['a', 1] })).toEqual({ xp: 0, turns: 0, streak: 3, lastDay: undefined, achievements: ['a'] })
 })
 
-test('点阵命令：指定开关、大小写、中文和其他参数切换并持久化', ZH, async ($, on) => {
-  const writes: boolean[] = []
-  await start($, on, {}, on => {
-    on('state.set', ($, e, next) => {
-      if (e.key === 'dither') writes.push(e.value as boolean)
+const workingDither = async ($: Harness[0]) => {
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true } } as never)
 
-      return next(e)
-    })
-  })
+  return (await ui.findAll({ type: 'Svg' })).map(node => String(node.props?.source)).join('')
+}
 
-  const run = async (args: string) => $.command.run({ command: 'clawd-dither', args } as never)
-  expect(await run('on')).toEqual({ text: '紫色像素点阵：已开启' })
-  expect(await run('off')).toEqual({ text: '紫色像素点阵：已关闭' })
-  expect(await run(' ON ')).toEqual({ text: '紫色像素点阵：已开启' })
-  expect(await run('off')).toEqual({ text: '紫色像素点阵：已关闭' })
-  expect(await run('开')).toEqual({ text: '紫色像素点阵：已开启' })
-  expect(await run('关')).toEqual({ text: '紫色像素点阵：已关闭' })
-  expect(await run('')).toEqual({ text: '紫色像素点阵：已开启' })
-  expect(await run('anything')).toEqual({ text: '紫色像素点阵：已关闭' })
-  expect(writes).toEqual([false, true, false, true, false, true, false])
-  const writesBeforeRestart = writes.length
-  await $.session.start(START as never)
-  expect(writes).toHaveLength(writesBeforeRestart)
-  expect(await run('')).toEqual({ text: '紫色像素点阵：已开启' })
+test('点阵设置：默认关闭，干活时信息栏没有紫色点阵；没有 /clawd-dither 命令', ZH, async ($, on) => {
+  await start($, on, {})
+  expect(await workingDither($)).not.toContain('ultra-dither')
+  await expect($.command.run({ command: 'clawd-dither', args: 'on' } as never)).rejects.toThrow()
 })
 
-test('点阵命令：英文回复本地化，并在工作中的信息栏即时隐藏和恢复点阵', { options: { language: 'en' } }, async ($, on) => {
+test('点阵设置：dither = on（不分大小写、忽略首尾空格）干活时有点阵', { options: { language: 'en', dither: ' ON ' } }, async ($, on) => {
   await start($, on, {})
-  const workingBand = { ...BAND, props: { ...BAND.props, isWorking: true } }
-  const source = async () => {
-    const ui = await $.ui.mount(workingBand as never)
+  expect(await workingDither($)).toContain('ultra-dither')
+})
 
-    return (await ui.findAll({ type: 'Svg' })).map(node => String(node.props?.source)).join('')
-  }
+test('点阵设置：dither = off 或其他值都没有点阵', { options: { language: 'en', dither: 'off' } }, async ($, on) => {
+  await start($, on, {})
+  expect(await workingDither($)).not.toContain('ultra-dither')
+})
 
-  expect((await source())).toContain('ultra-dither')
-  expect(await $.command.run({ command: 'clawd-dither', args: 'OFF' } as never)).toEqual({ text: 'Purple pixel dither: off' })
-  expect(await source()).not.toContain('ultra-dither')
-  expect(await $.command.run({ command: 'clawd-dither', args: 'on' } as never)).toEqual({ text: 'Purple pixel dither: on' })
-  expect(await source()).toContain('ultra-dither')
+test('点阵设置：不认识的值保持关闭', { options: { language: 'en', dither: 'yes' } }, async ($, on) => {
+  await start($, on, {})
+  expect(await workingDither($)).not.toContain('ultra-dither')
 })
 
 test('跨会话合并养成：经验和回合取较大值，成就合并并保留较新的日期', () => {
@@ -242,7 +227,6 @@ test('通知：会话开始、升级和解锁成就都不弹提示，等级和�
   await $.turn.complete(turn(9900, 0, 100))
   expect(toasts).toEqual([])
 
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const band = await $.ui.mount(BAND)
   const bandSvg = String((await band.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(bandSvg).toContain('<title>Clawd Lv.2 · 经验 130 / 300')
@@ -264,7 +248,6 @@ test('成就按插件时钟判断：插件时钟在凌晨两点就解锁夜猫�
   await $.session.start(START as never)
 
   await $.turn.complete(turn(0, 0, 10))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const card = await $.ui.mount({ plugin: 'usage-pet', component: 'Pane', requestId: 'clawd-card', props: {}, viewport: { columns: 100, rows: 40 }, surface: 'desktop' } as never)
   const cardSvg = String((await card.findAll({ type: 'Svg' }))[0]!.props?.source)
 
@@ -274,7 +257,6 @@ test('成就按插件时钟判断：插件时钟在凌晨两点就解锁夜猫�
 test('子代理的回合不涨经验', ZH, async ($, on) => {
   await start($, on, { pet: { xp: 95, turns: 0, streak: 0, achievements: [] } })
   await $.turn.complete({ ...turn(50, 0, 50), agentId: 'sub-1' })
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount(BAND)
   expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).toContain('<title>Clawd Lv.1 · 经验 95 / 100')
 })
@@ -295,7 +277,6 @@ test('agent.spawn 和子代理工具调用刷新徽标，回合结束后移除�
   await $.tool.call({ tool: 'Read', agentId: 'sub-1' } as never)
   await clock.advance(1000)
 
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const shown = await $.ui.mount(BAND)
   const shownSource = String((await shown.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(shownSource).toContain('class="agent-count"')
@@ -376,7 +357,6 @@ test('子代理回合：七天显示的圆整数不变时不写周用量 atom', 
 
 test('主提示被后续钩子丢弃后：十分钟后仍进入睡眠', ZH, async ($, on) => {
   const { clock } = await start($, on, {}, undefined, undefined, true)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   expect(await $.prompt.submit({ text: 'discard this', asUser: true } as never)).toEqual({ drop: 'discarded by test stand-in' })
 
   await clock.advance(600_000)
@@ -487,7 +467,6 @@ test('工具调用期间显示工具图标，完成后恢复工作字形并透�
       return { result: { marker: 'unchanged' } as never }
     })
   })
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await clock.advance(600)
 
   const pending = $.tool.call({ tool: 'Bash', command: 'pwd' } as never)
@@ -499,8 +478,8 @@ test('工具调用期间显示工具图标，完成后恢复工作字形并透�
   const duringSvg = String(duringSvgNode.props?.source)
 
   expect(duringSvg).toContain('class="activity-icon terminal"')
-  expect(duringSvg).toContain('<g class="laptop">')
-  expect((duringSvgs[0]!.props?.width as number) + (duringSvgs[1]!.props?.width as number)).toBe(minBandWidth(2))
+  expect(duringSvg).toContain('class="clawd working mini"')
+  expect((duringSvgs[0]!.props?.width as number) + (duringSvgs[1]!.props?.width as number)).toBe(MIN_BAND_W)
 
   release()
   expect(await pending).toEqual({ result: { marker: 'unchanged' } })
@@ -509,7 +488,7 @@ test('工具调用期间显示工具图标，完成后恢复工作字形并透�
   const after = await $.ui.mount(workingBand as never)
   const afterSvg = String((await after.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(afterSvg).not.toContain('class="activity-icon terminal"')
-  expect(afterSvg).toContain('class="glyph"')
+  expect(afterSvg).toContain('class="clawd working mini"')
 })
 
 test('并行工具调用：较早调用结束时保留最新图标，全部结束后不残留旧图标', ZH, async ($, on) => {
@@ -533,7 +512,6 @@ test('并行工具调用：较早调用结束时保留最新图标，全部结�
       return { result: {} as never }
     })
   })
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await clock.advance(600)
 
   const bash = $.tool.call({ tool: 'Bash', command: 'pwd' } as never)
@@ -668,7 +646,6 @@ test('权限请求：许可工具完成后立即清除感叹号，后续工具�
     on('classic.PermissionRequest', () => permissionResult)
   })
 
-  await $.command.run({ command: 'clawd', args: '' } as never)
   expect(await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: { command: 'sleep 1' } } as never)).toEqual(permissionResult)
   await clock.advance(600)
 
@@ -719,7 +696,6 @@ test('权限请求：工具调用被拒绝时也清除它引起的感叹号', ZH
     })
   })
 
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const bash = $.tool.call({ tool: 'Bash', command: 'pwd' } as never)
   await started
   expect(await $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: { command: 'pwd' } } as never)).toEqual(permissionResult)
@@ -756,7 +732,6 @@ test('问题和计划：工具调用显示问号或感叹号，调用结束时�
       return { result: { tool: e.tool } as never }
     }),
   )
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await clock.advance(600)
 
   const question = $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
@@ -794,13 +769,12 @@ test('问题和计划：工具调用显示问号或感叹号，调用结束时�
   ui = await $.ui.mount(BAND)
   src = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(src).not.toContain('class="activity-icon bang"')
-  expect(src).toContain('class="clawd done')
+  expect(src).toContain('class="clawd mini done')
 })
 
 test('上下文预计算：压缩事件原样透传，不唤醒睡眠状态', ZH, async ($, on) => {
   const compactResult = { messages: [{ role: 'user', text: 'summary', toolUses: [] }], tokensBefore: 100, tokensAfter: 50 }
   const { clock } = await start($, on, {}, on => on('session.compact', () => compactResult as never))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await clock.advance(600_000)
 
   const compact = await $.session.compact({
@@ -816,13 +790,12 @@ test('上下文预计算：压缩事件原样透传，不唤醒睡眠状态', ZH
 
 test('主回合完成：完成姿势停留六秒，中断和子代理不显示完成状态', ZH, async ($, on) => {
   const { clock } = await start($, on, {})
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount(BAND)
 
   await clock.advance(600)
   await $.turn.complete(turn(0, 0, 0))
   await ui.redraw()
-  expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).toContain('class="clawd done')
+  expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).toContain('class="clawd mini done')
   await clock.advance(6000)
   await ui.redraw()
   expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toMatch(/class="clawd[^\"]* done"/)
@@ -830,12 +803,11 @@ test('主回合完成：完成姿势停留六秒，中断和子代理不显示�
   await $.turn.complete({ ...turn(0, 0, 0), isAborted: true, reason: 'aborted' } as never)
   await $.turn.complete({ ...turn(0, 0, 0), agentId: 'sub-1' } as never)
   await ui.redraw()
-  expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toContain('class="clawd done')
+  expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toContain('class="clawd mini done')
 })
 
 test('十分钟没有活动后进入睡眠，提示提交会唤醒 Clawd', ZH, async ($, on) => {
   const { clock } = await start($, on, {}, on => on('tool.call', () => ({ result: {} as never })))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount(BAND)
 
   await clock.advance(599_999)
@@ -875,7 +847,6 @@ test('上下文压缩：期间显示压扁姿势，结束后恢复并透传压�
       return compactResult as never
     })
   })
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await clock.advance(600)
 
   const compactInput: SessionCompactInput = {
@@ -887,14 +858,14 @@ test('上下文压缩：期间显示压扁姿势，结束后恢复并透传压�
   await started
   const during = await $.ui.mount(BAND)
   const duringSvg = String((await during.findAll({ type: 'Svg' }))[0]!.props?.source)
-  expect(duringSvg).toContain('class="clawd compacting')
+  expect(duringSvg).toContain('class="clawd mini compacting')
   expect(duringSvg).toContain('.compacting .hop{transform:scale')
 
   release()
   expect(await compact).toEqual(compactResult)
   await clock.advance(600)
   const after = await $.ui.mount(BAND)
-  expect(String((await after.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toContain('class="clawd compacting')
+  expect(String((await after.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toContain('class="clawd mini compacting')
 })
 
 test('测试工具结果：通过和失败显示六秒反应，安装命令不误报为测试', ZH, async ($, on) => {
@@ -911,7 +882,6 @@ test('测试工具结果：通过和失败显示六秒反应，安装命令不�
       return { result: {} as never }
     })
   })
-  await $.command.run({ command: 'clawd', args: '' } as never)
   await clock.advance(600)
   const ui = await $.ui.mount(BAND)
 
@@ -957,7 +927,6 @@ test('失误反应：工具错误显示叉叉，拒绝与子代理调用不显�
       e.tool === 'Read' ? { result: 'read failed' as never, isError: true } : { deny: 'blocked' },
     )
   })
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount(BAND)
 
   await $.tool.call({ tool: 'Read', file_path: '/tmp/missing' } as never)
@@ -984,7 +953,6 @@ test('失误反应：工具错误显示叉叉，拒绝与子代理调用不显�
 test('烦躁提示：插件代发的强烈文字原样透传但不计数', ZH, async ($, on) => {
   const forwarded: PromptSubmitInput[] = []
   const { clock } = await start($, on, {}, undefined, e => forwarded.push(e))
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount(BAND)
   const prompts = ['为什么又坏了？', '还是不行，继续试', '搞什么，还是不行']
   const attachments = [{ type: 'document' as const, filename: 'feedback.txt' }]
@@ -1004,7 +972,6 @@ test('烦躁提示：插件代发的强烈文字原样透传但不计数', ZH, a
 
 test('烦躁识别关闭：tantrums=off 时仍透传提示词但不触发跺脚', { options: { language: 'zh', tantrums: ' OFF ' } }, async ($, on) => {
   await start($, on, {})
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const prompts = ['为什么又这样', '还是不行', '搞什么']
 
   for (const text of prompts) {
@@ -1017,7 +984,6 @@ test('烦躁识别关闭：tantrums=off 时仍透传提示词但不触发跺脚'
 
 test('节日与季节关闭：seasonal=off 时不画时段、季节或节日装扮', { options: { language: 'zh', seasonal: ' OFF ' } }, async ($, on) => {
   await start($, on, {})
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const ui = await $.ui.mount(BAND)
   const src = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(src).not.toContain('class="mood-')
@@ -1042,7 +1008,6 @@ test('反应优先级：测试失败反应不会覆盖待处理的权限请求',
       return { result: { stdout: '1 failed', exitCode: 1 } as never }
     })
   })
-  await $.command.run({ command: 'clawd', args: '' } as never)
 
   const edit = $.tool.call({ tool: 'Edit', file_path: '/tmp/a', old_string: 'a', new_string: 'b' } as never)
   await editStarted

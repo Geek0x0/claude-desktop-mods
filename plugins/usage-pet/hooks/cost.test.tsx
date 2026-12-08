@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { Bars } from '../types'
-import { bandAlt, bandSvgParts, formatCost, MIN_BAND_W_WITH_COST_AND_ACTIVITY, MIN_BAND_W_WITH_FABLE_AND_COST_AND_ACTIVITY, minBandWidth } from './band'
+import { bandAlt, bandSvgParts, formatCost, MIN_BAND_W } from './band'
 import { cardAlt, cardSvg, type CardData } from './card'
 import { NEW_PET } from './pet'
 
@@ -25,21 +25,19 @@ const BARS = {
   },
 } as unknown as Bars
 
-test('会话费用：展开、细条和辅助文本显示 API 费用', () => {
-  const expanded = bandSvg(BARS, false, 1100, false, 'zh')
-  const mini = bandSvg(BARS, false, 1100, true, 'en')
+test('会话费用：细条和辅助文本显示 API 费用', () => {
+  const mini = bandSvg(BARS, false, 1100, 'en')
 
-  expect(expanded).toContain('class="cost-badge"')
-  expect(expanded).toContain('class="cost-glyph"')
-  expect(expanded).toContain('>费用</text>')
-  expect(expanded).toContain('>$0.24</text>')
-  expect(expanded).toContain('>本会话</text>')
-  expect(expanded).toContain('.cost-badge{fill:url(#grad-ok)')
-  expect(expanded).toContain('@media (prefers-color-scheme:light){.cost-badge{stroke:#C2603F}')
-  expect(expanded.indexOf('<title>Cache hit')).toBeLessThan(expanded.indexOf('<title>费用 $0.24'))
+  // 细条：费用数字用标签色、字重 600，其他读数不受影响
+  expect(mini).toContain('class="mval mcost">$0.24</text>')
+  expect(mini).toContain('.mval.mcost{font-weight:600;fill:#8C8A84}')
+  expect(mini).toContain('.mval.mcost{fill:#77746C}')
+  expect(mini.match(/class="mval mcost"/g)).toHaveLength(1)
+  expect(mini.indexOf('<title>Cache hit')).toBeLessThan(mini.indexOf('<title>Cost $0.24'))
   expect(mini).toContain('<title>Cost $0.24')
   expect(mini).toContain('>Cost</text>')
   expect(mini).toContain('>$0.24</text>')
+  expect(bandSvg(BARS, false, 1100, 'zh')).toContain('<title>费用 $0.24')
   const miniCost = mini.slice(mini.indexOf('<title>Cost $0.24'))
   expect(miniCost.slice(0, miniCost.indexOf('</g>'))).not.toContain('mfill')
   expect(bandAlt(BARS.to, false, 'en')).toBe('Context 20%, 5-hour 30%, Weekly 40%, Cache hit 92%, Cost $0.24; Claude is resting')
@@ -47,27 +45,17 @@ test('会话费用：展开、细条和辅助文本显示 API 费用', () => {
   expect(formatCost(123.456)).toBe('$123.46')
 })
 
-test('费用块：在最窄布局占一个完整块宽，最小宽度同时计入 Fable 和工具图标', () => {
-  const narrow = bandSvg(BARS, false, MIN_BAND_W_WITH_COST_AND_ACTIVITY, false, 'en')
-  const badge = narrow.match(/<circle cx="([\d.]+)" cy="[\d.]+" r="26" class="cost-badge"\/>/)
-
-  expect(MIN_BAND_W_WITH_COST_AND_ACTIVITY).toBe(462)
-  expect(MIN_BAND_W_WITH_FABLE_AND_COST_AND_ACTIVITY).toBe(526)
-  expect(badge).not.toBeNull()
-  expect(Number(badge?.[1]) + 28.5).toBeLessThanOrEqual(MIN_BAND_W_WITH_COST_AND_ACTIVITY - 22)
-})
-
 test('没有费用：信息栏输出保持旧样式和旧 alt 文本', () => {
   const noCost: Bars = {
     from: null,
     to: { contextPercent: 20, contextTokens: 40000, contextWindow: 200000, session: { percent: 30 }, weekly: { percent: 40 }, cache: { rate: 92, read: 900, write: 50, fresh: 50 } },
   }
-  const parts = bandSvgParts(noCost, false, 1100, false, 'en', undefined, undefined, undefined, 0)
+  const parts = bandSvgParts(noCost, false, 1100, 'en', undefined, undefined, undefined, 0)
 
-  expect(parts.clawd.length).toBe(10884)
-  expect(parts.gauges.length).toBe(13131)
-  expect(fingerprint(parts.clawd)).toBe(3898783688)
-  expect(fingerprint(parts.gauges)).toBe(712157436)
+  expect(parts.clawd.length).toBe(10639)
+  expect(parts.gauges.length).toBe(3743)
+  expect(fingerprint(parts.clawd)).toBe(1268464943)
+  expect(fingerprint(parts.gauges)).toBe(39376531)
   expect(parts.gauges).not.toContain('cost-badge')
   expect(bandAlt(noCost.to, false, 'en')).toBe('Context 20%, 5-hour 30%, Weekly 40%, Cache hit 92%; Claude is resting')
 })
@@ -159,15 +147,14 @@ test('费用来源：读取 session.usage，按 session.measure 更新并在无�
   })
   await $.session.start(START as never)
   await $.session.measure(MEASURE as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   barWrites = 0
 
   const band = async () => String((await (await $.ui.mount(BAND)).findAll({ type: 'Svg' }))[1]!.props?.source)
   expect(await band()).toContain('>$0.24</text>')
   const narrow = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 30 } })
   const narrowSvgs = await narrow.findAll({ type: 'Svg' })
-  expect(narrowSvgs[0]!.props?.width).toBe(120)
-  expect(narrowSvgs[0]!.props?.width as number + (narrowSvgs[1]!.props?.width as number)).toBe(minBandWidth(2))
+  expect(narrowSvgs[0]!.props?.width).toBe(109)
+  expect(narrowSvgs[0]!.props?.width as number + (narrowSvgs[1]!.props?.width as number)).toBe(MIN_BAND_W)
   await $.session.measure({ ...MEASURE, cost: { usd: 1.25 } } as never)
   expect(barWrites).toBe(1)
   expect(await band()).toContain('>$1.25</text>')

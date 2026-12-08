@@ -31,3 +31,24 @@ test('时段、季节和节日：按传入的本地日期选择对应装扮', ()
 test('季节选项关闭：不返回时段、季节或节日状态', () => {
   expect(moodAt(local(2026, 12, 25, 8), false)).toBe(undefined)
 })
+
+test('农历节日：春节（含除夕）、端午、中秋；闰月不算', () => {
+  const holiday = (y: number, m: number, d: number, h = 12) => moodAt(local(y, m, d, h))?.holiday
+  expect(holiday(2026, 2, 16)).toBe('spring-festival')
+  expect(holiday(2026, 2, 16, 23)).toBe('spring-festival')
+  expect(holiday(2027, 2, 6)).toBe('spring-festival')
+  expect(holiday(2026, 2, 17)).toBe('spring-festival')
+  expect(holiday(2026, 2, 23)).toBe('spring-festival')
+  expect(holiday(2026, 2, 24)).toBe(undefined)
+  expect(holiday(2026, 2, 15)).toBe(undefined)
+  for (const d of [18, 19, 20]) expect(holiday(2026, 6, d)).toBe('dragon-boat')
+  expect(holiday(2026, 6, 17)).toBe(undefined)
+  expect(holiday(2026, 6, 21)).toBe(undefined)
+  for (const d of [24, 25, 26]) expect(holiday(2026, 9, d)).toBe('mid-autumn')
+  expect(holiday(2026, 9, 23)).toBe(undefined)
+  expect(holiday(2026, 9, 27)).toBe(undefined)
+  expect(holiday(2026, 4, 10)).toBe(undefined)
+  // 2009 has a leap 5th month: 2009-06-26 is lunar 5bis/4, which must not count
+  expect(holiday(2009, 6, 26)).toBe(undefined)
+  expect(moodAt(local(2026, 2, 17), false)).toBe(undefined)
+})

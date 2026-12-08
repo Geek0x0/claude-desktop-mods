@@ -63,7 +63,7 @@ async function setup($: Harness[0], on: Harness[1], entries: Record<string, unkn
 }
 
 // 这些断言都走真实回显：measure → $.state 序列化 → ui.render → SVG，不是直接调 bandSvg。
-// 桌面端默认收起成细条，先跑 /clawd 展开；SVG 拆成 Clawd 和读数两块，断言时拼起来看。
+// 桌面端只有细条；SVG 拆成 Clawd 和读数两块，断言时拼起来看。
 const svgOf = async ($: Harness[0], surface: 'desktop' | 'terminal' = 'desktop') => {
   const nodes = await (await $.ui.mount(BAND(surface))).findAll({ type: 'Svg' })
   const source = nodes.map(node => String(node.props?.source)).join('')
@@ -74,26 +74,18 @@ const svgOf = async ($: Harness[0], surface: 'desktop' | 'terminal' = 'desktop')
 }
 const ZH = { options: { language: 'zh' } }
 
-test('展开：没有 5 小时额度就画三项，没有空圆环，分隔线两条且坐标合法', ZH, async ($, on) => {
+test('细条：没有 5 小时额度就只画三项，没有空圆环，坐标合法', ZH, async ($, on) => {
   await setup($, on)
   await $.session.measure(measure([WEEK]) as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const { source, alt } = await svgOf($)
+  expect(source).toContain('class="mlab"')
+  expect(source).not.toContain('5小时')
   expect(source).not.toContain('5 小时额度')
   expect(source).not.toContain('暂无读数')
   expect(source).toContain('每周额度')
-  expect(source.match(/class="sep"/g)).toHaveLength(2)
+  expect(source.match(/class="mval marc"/g)).toHaveLength(3)
   expect(source).not.toContain('NaN')
   expect(alt).toBe('上下文 42%，每周额度 50%，缓存命中 —；Claude 在休息')
-})
-
-test('收起成细条：同样只有三项', ZH, async ($, on) => {
-  await setup($, on)
-  await $.session.measure(measure([WEEK]) as never)
-  const { source } = await svgOf($)
-  expect(source).toContain('class="mlab"')
-  expect(source).not.toContain('5小时')
-  expect(source.match(/class="mval marc"/g)).toHaveLength(3)
 })
 
 test('终端：状态行只有上下文和每周两个读数', ZH, async ($, on) => {
@@ -114,24 +106,21 @@ test('终端：状态行只有上下文和每周两个读数', ZH, async ($, on)
 test('Max / Pro：两个额度都有，还是四项，不写任何记录', ZH, async ($, on) => {
   const store = await setup($, on)
   await $.session.measure(measure([FIVE, WEEK]) as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   const { source } = await svgOf($)
   expect(source).toContain('5 小时额度')
-  expect(source.match(/class="sep"/g)).toHaveLength(3)
+  expect(source.match(/class="mval marc"/g)).toHaveLength(4)
   expect(store.has('noFiveHour')).toBe(false)
 })
 
 test('刚开的会话还没有任何读数：不知道套餐时保留四项', ZH, async ($, on) => {
   await setup($, on)
   await $.session.measure(measure([]) as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   expect((await svgOf($)).source).toContain('5 小时额度')
 })
 
 test('新会话第一次回复之前：记得上次没有 5 小时额度，一开始就不画空圆环', ZH, async ($, on) => {
   await setup($, on, { noFiveHour: true })
   await $.session.measure(measure([]) as never)
-  await $.command.run({ command: 'clawd', args: '' } as never)
   expect((await svgOf($)).source).not.toContain('5 小时额度')
 })
 
@@ -164,7 +153,6 @@ test('记录写不进去：这次照样不画空圆环，不让 store 的问题�
 
 test('换回有 5 小时额度的套餐（或窗口过期后下一次回复带回来）：圆环回来，记录改回去', ZH, async ($, on) => {
   const store = await setup($, on, { noFiveHour: true }, [WEEK])
-  await $.command.run({ command: 'clawd', args: '' } as never)
   expect((await svgOf($)).source).not.toContain('5 小时额度')
   await $.session.measure(measure([FIVE, WEEK]) as never)
   const { source } = await svgOf($)
@@ -185,7 +173,7 @@ test('窄窗口：没有 5 小时额度时按优先级收，保留上下文与�
     },
   } as unknown as Bars
   // 270 正好是只放得下两块的最小宽度（band.test.tsx 窄窗口用例的下限）
-  const parts = bandSvgParts(bars, false, 270, false, 'zh', undefined, undefined, undefined, 0)
+  const parts = bandSvgParts(bars, false, 270, 'zh', undefined, undefined, undefined, 0)
 
   expect(parts.hidden).toHaveLength(1)
   expect(parts.hidden[0]).toContain('缓存命中')
