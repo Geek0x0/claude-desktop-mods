@@ -27,11 +27,11 @@ export function paceWarningAt(
 // 桌面端把 Clawd 和读数分成两张 SVG。AbovePrompt 重画时，source 未变的那一部分会保留 CSS 动画。
 // 「一次性」动画（圆环扫过、数字滚动、+N% 提示、Clawd 跳一下）只在 from ≠ to 时才写进去。
 
-// 细条高度：Clawd 10 格 × 4px，刚好容下本体；帽子等装扮可以稍微探出
-export const H_MINI = 40
+// 细条高度：Clawd 10 格 × 3px，刚好容下本体；帽子等装扮可以稍微探出
+export const H_MINI = 30
 
-export const MINI_U = 4
-export const MINI_X = 18
+export const MINI_U = 3
+export const MINI_X = 14
 export const MINI_WALK_X = 10
 const MINI_Y = (H_MINI - 10 * MINI_U) / 2
 const MINI_W = 16 * MINI_U
@@ -44,29 +44,25 @@ const MINI_ACTIVITY_RESERVE = Math.ceil(
   (MINI_WALK_X + ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - MINI_LAYOUT_W / MINI_U) * MINI_U,
 )
 // 收起条的仪表弧：开口朝下，左下顺时针经顶部到右下，百分比放在开口里
-const MINI_ARC_R = 17.5
-const MINI_ARC_STROKE = 4.5
+const MINI_ARC_R = 13.5
+const MINI_ARC_STROKE = 3.5
 const MINI_ARC_W = 2 * MINI_ARC_R + MINI_ARC_STROKE
 const MINI_ARC_HALF_GAP = (75 * Math.PI) / 180 // 开口半角（自正下方起），弧共扫 210°
 const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆心的水平偏移
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
-const MINI_ARC_VALUE_SIZE = 14
-const MINI_ARC_VALUE_DROP = 4 // 数字基线在圆心下方
-const MINI_TEXT_BASELINE = H_MINI / 2 + 4.5 // 标签与弧内数字共用
+const MINI_ARC_VALUE_SIZE = 11
+const MINI_ARC_VALUE_DROP = 3 // 数字基线在圆心下方
+const MINI_TEXT_BASELINE = H_MINI / 2 + 4 // 标签与弧内数字共用
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
-// 压缩阈值刻度：径向短线，外端 = 弧外缘（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.75px，避开 "100" 的字形半宽
+// 压缩阈值刻度：径向短线，外端 = 弧外缘（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.5px，避开 "100" 的字形半宽 9
 const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2
-const MINI_TICK_INNER = 13.5
-// 读数之间的最小间距、标签与弧 / 数字的间距、弧旁小字（倒计时、预测耗尽）的前导间距
-const MINI_GAP = 32
-const MINI_LABEL_GAP = 10
-const MINI_NOTE_GAP = 8
+const MINI_TICK_INNER = 10.25
 const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
 const MINI_LABEL_SIZE = 13
 const MINI_VALUE_SIZE = 13
 const OUT = 'cubic-bezier(.23,1,.32,1)'
-// 桌面端给信息栏的最小宽度：40px 细条里「上下文 + 5 小时」两项（最坏 100%）连同工具图标空间刚好放得下
-export const MIN_BAND_W = 304
+// 桌面端给信息栏的最小宽度。沿用旧展开版「两个圆环」的下限，收起条的宽度夹取因此不变
+export const MIN_BAND_W = 270
 
 const ACTIVITY_PIXELS: Record<ToolIcon, string[]> = {
   terminal: ['.TTTTT.', 'TNNNNNT', 'TNWNNNT', 'TNNWNNT', 'TNWNNNT', 'TNNWWWT', '.TTTTT.'],
@@ -146,10 +142,10 @@ function doneSparklesSvg(): string {
 
 function reactionFaceSvg(reaction?: ReactionKind): string {
   if (reaction === 'test-fail' || reaction === 'oops') {
-    return `<g class="reaction-x-eyes">${[3.5, 11].map(x => [0, 0.25, 0.5, 0.75, 1].map(d => px(x + d, 2 + d, 0.5, 0.5, '#231511') + px(x + 1 - d, 2 + d, 0.5, 0.5, '#231511')).join('')).join('')}</g>`
+    return `<g class="reaction-x-eyes">${[11, 31].map(x => [0, 1, 2, 3, 4].map(d => c3(x + d, 6 + d, 2, 2, '#231511') + c3(x + 4 - d, 6 + d, 2, 2, '#231511')).join('')).join('')}</g>`
   }
   if (reaction === 'tantrum') {
-    return `<g class="angry-eyes">${px(3.5, 1.5, 1, 0.5, '#231511')}${px(4.5, 2, 1, 0.5, '#231511')}${px(11.5, 1.5, 1, 0.5, '#231511')}${px(10.5, 2, 1, 0.5, '#231511')}${px(4, 3, 1.5, 0.5, '#231511')}${px(10.5, 3, 1.5, 0.5, '#231511')}</g>`
+    return `<g class="angry-eyes">${c3(10, 4, 3, 2, '#231511')}${c3(13, 6, 3, 2, '#231511')}${c3(35, 4, 3, 2, '#231511')}${c3(32, 6, 3, 2, '#231511')}${c3(12, 9, 5, 2, '#231511')}${c3(31, 9, 5, 2, '#231511')}</g>`
   }
 
   return ''
@@ -328,12 +324,12 @@ export function textWidth(text: string, size: number): number {
 }
 
 // 缓存倒计时的字号：比标题（14）和副标题（12）都小，只当旁注
-const TIMER_SIZE = 11
+const TIMER_SIZE = 9
 // 标题右边的缓存倒计时留宽：最长的那一档（60m / 60分 / cold / 已过期）
 const timerWidth = (g: Gauge, size: number, lang: Lang) =>
   g.timerMs === undefined
     ? 0
-    : MINI_NOTE_GAP + Math.max(textWidth(T[lang].cacheLeft(Math.max(60, Math.ceil((g.timerTtlMs ?? g.timerMs) / 60000))), size), textWidth(T[lang].cacheCold, size))
+    : 6 + Math.max(textWidth(T[lang].cacheLeft(Math.max(60, Math.ceil((g.timerTtlMs ?? g.timerMs) / 60000))), size), textWidth(T[lang].cacheCold, size))
 
 // 缓存倒计时：插件不能每分钟重画（重画会让所有动画从头播），所以把每一分钟的数字都画好，
 // 用 SMIL 按时间轮流显示：剩 m 分钟那一个在 [剩余-m 分, 剩余-(m-1) 分) 这段时间可见，最后换成「已过期」
@@ -410,6 +406,13 @@ function dropGauges(gauges: Gauge[], fits: (shown: Gauge[]) => boolean): { shown
 const px = (x: number, y: number, w: number, h: number, fill: string, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`
 
+// 细节画在 1/3 格上（细条里一格 3px，所以是 1px）：坐标按像素写；paint 是颜色或 class 名，不给就沿用外层的填色
+const c3 = (x: number, y: number, w: number, h: number, paint = '') => {
+  const n = (v: number) => +(v / 3).toFixed(3)
+
+  return `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}"${paint ? ` ${paint.startsWith('#') ? 'fill' : 'class'}="${paint}"` : ''}/>`
+}
+
 const HEART = 'M0 .5C0-.3 1-.4 1.2.3 1.4-.4 2.4-.3 2.4.5 2.4 1.3 1.2 2 1.2 2S0 1.3 0 .5Z'
 
 // 养成解锁的装扮（Clawd 的格子坐标，头顶 y<0）。画在 body 里，跟着呼吸、跳、跑一起动
@@ -433,27 +436,28 @@ const CROWN =
   px(5.1, -1, 0.6, 0.6, '#5FB0F0') +
   px(10.3, -1, 0.6, 0.6, '#5FB0F0')
 // 细条里的版本：和 MINI_* 节日帽同一高度范围（顶端不高于 y=-.3），不被细条上沿裁掉
-const MINI_SPROUT = px(6.5, 0.5, 1.25, 0.5, '#7BC163') + px(8.25, 0, 1.5, 0.5, '#8ED073') + px(7.75, 0.25, 0.5, 1.25, '#5E9E4B')
+const MINI_SPROUT = c3(19, 2, 4, 2, '#7BC163') + c3(25, 0, 5, 2, '#8ED073') + c3(23, 1, 2, 4, '#5E9E4B')
 const MINI_CAP =
-  px(4.5, 0, 7, 0.5, '#4F7FE4') +
-  px(4, 0.5, 8, 0.5, '#3E6FD8') +
-  px(5, 0.5, 1.5, 0.5, '#8FB0F2') +
-  px(4, 1, 8, 0.5, '#3260C4') +
-  px(10.5, 1, 4, 0.5, '#2B57B3') +
-  px(14, 1, 0.5, 0.5, '#234A9C')
+  c3(14, 0, 20, 1, '#4F7FE4') +
+  c3(12, 1, 24, 3, '#3E6FD8') +
+  c3(15, 1, 5, 1, '#8FB0F2') +
+  c3(12, 4, 24, 1, '#3260C4') +
+  c3(31, 3, 13, 2, '#2B57B3') +
+  c3(43, 3, 1, 2, '#234A9C')
 const MINI_CROWN =
-  px(4.5, 0, 0.5, 0.5, '#F2C14E') + px(6.25, 0, 0.5, 0.5, '#F2C14E') + px(7.75, 0, 0.5, 0.5, '#F7D774') + px(9.25, 0, 0.5, 0.5, '#F2C14E') + px(11, 0, 0.5, 0.5, '#F2C14E') +
-  px(4.5, 0.5, 7, 0.5, '#F2C14E') +
-  px(4.5, 1, 7, 0.5, '#D9A23A') +
-  px(7.75, 0.5, 0.5, 0.5, '#E5484D') +
-  px(5.75, 0.5, 0.5, 0.5, '#5FB0F0') +
-  px(9.75, 0.5, 0.5, 0.5, '#5FB0F0')
+  c3(14, 0, 2, 2, '#F2C14E') + c3(19, 0, 2, 2, '#F2C14E') + c3(23, 0, 2, 2, '#F7D774') + c3(27, 0, 2, 2, '#F2C14E') + c3(32, 0, 2, 2, '#F2C14E') +
+  c3(14, 2, 20, 2, '#F2C14E') +
+  c3(14, 4, 20, 1, '#D9A23A') +
+  c3(23, 2, 2, 2, '#E5484D') +
+  c3(17, 2, 2, 2, '#5FB0F0') +
+  c3(29, 2, 2, 2, '#5FB0F0')
 const MINI_WITCH_HAT =
-  px(6.5, 0, 3, 0.5, '#3B2A55') +
-  px(9.5, 0, 1, 0.5, '#2A1E3D') +
-  `<rect x="5.5" y=".5" width="5" height=".5" class="halloween-orange"/>` +
-  `<rect x="7.75" y=".5" width=".5" height=".5" class="halloween-gold"/>` +
-  px(3.5, 1, 9, 0.5, '#2A1E3D')
+  c3(20, 0, 7, 1, '#3B2A55') +
+  c3(27, 0, 3, 1, '#2A1E3D') +
+  c3(18, 1, 12, 1, '#3B2A55') +
+  c3(16, 2, 16, 1, 'halloween-orange') +
+  c3(23, 2, 2, 1, 'halloween-gold') +
+  c3(10, 3, 28, 2, '#2A1E3D')
 const SANTA_HAT =
   `<g class="mood-hat santa"><path d="M4.4-.25H12L10.5-2.1Q8.5-3.1 6.5-1.55Z" fill="#D94343"/>` +
   `<rect x="3.7" y="-.65" width="9.2" height=".75" class="mood-paper-white"/>` +
@@ -475,17 +479,17 @@ const SPRING_HAT =
   `<path d="M8-2.5V-.65" stroke="#55504C" stroke-width=".15" fill="none"/>` +
   `<circle cx="8" cy="-2.75" r=".5" fill="#E5484D"/></g>`
 const MINI_SPRING_HAT =
-  `<g class="mood-hat spring-festival">${px(5.5, 0, 5, 0.5, '#1E1B1A')}${px(4.5, 0.5, 7, 0.5, '#1E1B1A')}${px(7.75, 0.5, 0.5, 0.5, '#55504C')}${px(4.5, 1, 7, 0.5, '#322E2C')}${px(7.5, 0, 1, 0.5, '#E5484D')}</g>`
+  `<g class="mood-hat spring-festival">${c3(17, 0, 14, 1, '#1E1B1A')}${c3(14, 1, 20, 2, '#1E1B1A')}${c3(14, 3, 20, 2, '#322E2C')}${c3(22, 0, 4, 1, '#E5484D')}</g>`
 const MINI_SANTA_HAT =
-  `<g class="mood-hat santa">${px(5.5, 0, 5, 0.5, '#D94343')}${px(4.5, 0.5, 6.5, 0.5, '#D94343')}${px(6, 0, 2, 0.5, '#E86A6A')}` +
-  `<rect x="4" y="1" width="8" height=".5" class="mood-paper-white"/><rect x="10.5" y="0" width="1" height="1" class="mood-paper-white"/></g>`
+  `<g class="mood-hat santa">${c3(17, 0, 14, 1, '#D94343')}${c3(14, 1, 19, 2, '#D94343')}${c3(18, 0, 5, 1, '#E86A6A')}` +
+  `${c3(12, 3, 24, 2, 'mood-paper-white')}${c3(31, 0, 3, 3, 'mood-paper-white')}</g>`
 const MINI_PARTY_HAT =
-  `<g class="mood-hat party">${px(7, 0, 2, 0.5, '#8F63CE')}${px(6, 0.5, 4, 0.5, '#8F63CE')}${px(5, 1, 6, 0.5, '#7A4FBA')}` +
-  `<rect x="7.75" y="0" width=".5" height=".5" class="mood-gold"/><rect x="6.5" y=".5" width=".5" height=".5" class="mood-blue"/>${px(9, 0.5, 0.5, 0.5, '#E5484D')}` +
-  `<rect x="5.5" y="1" width="1" height=".5" class="mood-gold"/><rect x="7.5" y="1" width="1" height=".5" class="mood-gold"/><rect x="9.5" y="1" width="1" height=".5" class="mood-gold"/></g>`
+  `<g class="mood-hat party">${c3(21, 1, 6, 1, '#8F63CE')}${c3(19, 2, 10, 1, '#8F63CE')}${c3(17, 3, 14, 1, '#8F63CE')}${c3(15, 4, 18, 1, '#7A4FBA')}` +
+  `${c3(23, 0, 2, 1, 'mood-gold')}${c3(20, 2, 2, 1, 'mood-blue')}${c3(26, 3, 2, 1, '#E5484D')}` +
+  `${c3(17, 4, 2, 1, 'mood-gold')}${c3(23, 4, 2, 1, 'mood-gold')}${c3(29, 4, 2, 1, 'mood-gold')}</g>`
 const MINI_NIGHTCAP =
-  `<g class="mood-hat nightcap">${px(5.5, 0, 5, 0.5, '#4766B2')}${px(6, 0, 2, 0.5, '#5B7BC8')}${px(4.5, 0.5, 7.5, 0.5, '#4766B2')}${px(4, 1, 8, 0.5, '#293F79')}${px(12, 0.5, 0.5, 0.5, '#354F91')}` +
-  `<rect x="12.5" y=".5" width="1" height="1" class="mood-paper-white"/></g>`
+  `<g class="mood-hat nightcap">${c3(17, 0, 14, 1, '#4766B2')}${c3(18, 0, 6, 1, '#5B7BC8')}${c3(13, 1, 23, 2, '#4766B2')}${c3(12, 3, 24, 2, '#293F79')}${c3(36, 1, 2, 2, '#354F91')}` +
+  `${c3(38, 2, 3, 3, 'mood-paper-white')}</g>`
 
 // 讨糖南瓜桶（以桶左上角为原点，3×2.4 格）
 const PAIL =
@@ -513,8 +517,8 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
     : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : head === 'crown' ? CROWN : ''
   const hat = halloween ? (mini ? MINI_WITCH_HAT : WITCH_HAT) : moodHat || levelHat
   const tie = bowtie
-    ? px(6.5, 5, 0.5, 1.5, '#E5484D') + px(7, 5.25, 0.5, 1, '#E5484D') + px(9, 5, 0.5, 1.5, '#E5484D') + px(8.5, 5.25, 0.5, 1, '#E5484D') +
-      px(6.5, 5, 0.5, 0.5, '#F0686C') + px(9, 5, 0.5, 0.5, '#F0686C') + px(7.5, 5.5, 1, 0.5, '#B83238')
+    ? c3(20, 15, 2, 4, '#E5484D') + c3(22, 16, 1, 2, '#E5484D') + c3(26, 15, 2, 4, '#E5484D') + c3(25, 16, 1, 2, '#E5484D') +
+      c3(20, 15, 2, 1, '#F0686C') + c3(26, 15, 2, 1, '#F0686C') + c3(23, 16, 2, 2, '#B83238')
     : ''
 
   // 南瓜桶挂在右钳子上
@@ -525,40 +529,39 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
 
 // Clawd 的身子（不含阴影、笔记本、爱心）：信息栏和战报卡共用
 export function clawdBody(isStressed: boolean, level = 1, halloween = false, pailExtra = '', mood?: Mood, mini = false): string {
-  // 半格（2px）精度：每只眼睛一组（高光、下反光跟着一起眨）
+  // 细节画在 1/3 格上（细条里是 1px）：每只眼睛一组（高光、下反光跟着一起眨）
   const eye = (x: number) =>
-    `<g class="eye">${px(x, 2, 1, 2, '#231511')}${px(x, 2, 0.5, 0.5, '#F6E7DC')}${px(x + 0.5, 3.5, 0.5, 0.5, '#4A2E24')}</g>`
-  const eyes = `<g class="eyes"><g class="look">${eye(4)}${eye(11)}</g></g>`
-  const caret = (x: number) =>
-    [[0, 1], [0.5, 0.5], [1, 0], [1.5, 0.5], [2, 1]].map(([dx, dy]) => px(x + dx!, 2.25 + dy!, 0.5, 0.75, '#231511')).join('')
-  const happy = `<g class="happy">${caret(3.5)}${caret(10.5)}</g>`
-  const cheeks = `<g class="cheek">${px(2.5, 4, 1.5, 0.75, '#F7909F')}${px(12, 4, 1.5, 0.75, '#F7909F')}</g>`
+    `<g class="eye">${c3(x, 6, 3, 6, '#231511')}${c3(x, 6, 2, 2, '#F6E7DC')}${c3(x + 2, 11, 1, 1, '#4A2E24')}</g>`
+  const eyes = `<g class="eyes"><g class="look">${eye(12)}${eye(33)}</g></g>`
+  const caret = (x: number) => [3, 2, 1, 0, 1, 2, 3].map((dy, i) => c3(x + i, 7 + dy, 1, 2, '#231511')).join('')
+  const happy = `<g class="happy">${caret(10)}${caret(31)}</g>`
+  const cheeks = `<g class="cheek">${c3(8, 12, 4, 2, '#F7909F')}${c3(36, 12, 4, 2, '#F7909F')}</g>`
   const brows = isStressed
-    ? px(3.5, 1.25, 1, 0.5, '#231511') + px(4.5, 1, 0.75, 0.5, '#231511') + px(11.5, 1.25, 1, 0.5, '#231511') + px(10.75, 1, 0.75, 0.5, '#231511')
+    ? c3(10, 3, 3, 2, '#231511') + c3(13, 2, 3, 2, '#231511') + c3(35, 3, 3, 2, '#231511') + c3(32, 2, 3, 2, '#231511')
     : ''
+  // 先铺一块底色：钳子旋转（测试通过时举起）时各色条之间不露缝
   const arm = (x: number, tip: number) =>
-    px(tip, 4, 1.5, 2, '#D97757') + px(tip, 4, 1.5, 0.5, '#E99B80') + px(x, 4.5, 2, 0.5, '#D97757') + px(x, 5, 2, 0.5, '#C96B4D') + px(tip, 5.5, 1.5, 0.5, '#BC6448')
-  const foot = (x: number) => px(x, 8.5, 1, 0.5, '#A8553C')
+    c3(tip, 12, 5, 6, '#D97757') + c3(tip, 12, 5, 1, '#E99B80') + c3(x, 13, 6, 2, '#D97757') + c3(x, 15, 6, 2, '#C96B4D') + c3(tip, 17, 5, 1, '#BC6448')
+  const leg = (x: number, fill: string) => c3(x, 21, 3, 6, fill) + c3(x, 25, 3, 2, '#A8553C')
 
   const body =
-    `<g class="legA">${px(3, 7, 1, 2, '#B9644A')}${px(10, 7, 1, 2, '#AE5C43')}${foot(3)}${foot(10)}</g>` +
-    `<g class="legB">${px(5, 7, 1, 2, '#AE5C43')}${px(12, 7, 1, 2, '#B9644A')}${foot(5)}${foot(12)}</g>` +
-    px(2.5, 0, 11, 0.5, '#E99B80') +
-    px(2, 0.5, 12, 6, '#D97757') +
-    px(2, 0.5, 0.5, 5, '#DE8264') +
-    px(2.5, 0.5, 1.5, 0.5, '#DE8264') +
-    px(13.5, 0.5, 0.5, 5, '#C96B4D') +
-    px(2, 5.5, 12, 0.5, '#C96B4D') +
-    px(2, 6, 12, 0.5, '#BC6448') +
-    px(2.5, 6.5, 11, 0.5, '#A8553C') +
-    `<g class="armL">${arm(0, 0.5)}</g>` +
-    `<g class="armR">${arm(14, 14)}</g>` +
+    `<g class="legA">${leg(9, '#B9644A')}${leg(30, '#AE5C43')}</g>` +
+    `<g class="legB">${leg(15, '#AE5C43')}${leg(36, '#B9644A')}</g>` +
+    c3(7, 0, 34, 1, '#E99B80') +
+    c3(6, 1, 36, 19, '#D97757') +
+    c3(6, 1, 1, 16, '#DE8264') +
+    c3(7, 1, 4, 1, '#DE8264') +
+    c3(41, 1, 1, 17, '#C96B4D') +
+    c3(6, 17, 36, 1, '#C96B4D') +
+    c3(6, 18, 36, 2, '#BC6448') +
+    c3(7, 20, 34, 1, '#A8553C') +
+    `<g class="armL">${arm(0, 1)}</g>` +
+    `<g class="armR">${arm(42, 42)}</g>` +
     eyes +
-    `<g class="shades">${px(2, 2, 12, 0.5, '#141414')}` +
-    px(3, 1.5, 3.5, 2, '#141414') + px(3.5, 3.5, 2.5, 0.5, '#141414') +
-    px(9.5, 1.5, 3.5, 2, '#141414') + px(10, 3.5, 2.5, 0.5, '#141414') +
-    `<rect x="3.5" y="2" width="1" height=".5" fill="#F6E7DC" opacity=".8"/>` +
-    `<rect x="10" y="2" width="1" height=".5" fill="#F6E7DC" opacity=".8"/></g>` +
+    `<g class="shades">${c3(6, 6, 36, 2, '#141414')}` +
+    c3(9, 5, 11, 6, '#141414') + c3(10, 11, 9, 1, '#141414') +
+    c3(28, 5, 11, 6, '#141414') + c3(29, 11, 9, 1, '#141414') +
+    c3(10, 6, 3, 1, '#F6E7DC') + c3(29, 6, 3, 1, '#F6E7DC') + `</g>` +
     happy +
     cheeks +
     brows +
@@ -675,7 +678,7 @@ function clawd(
   const isDone = pose === 'done'
   const reactionFace = reactionFaceSvg(reaction)
   const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, true)
-  const sleepEyes = isSleeping ? `<g class="sleep-eyes">${px(3.5, 3, 2, 0.5, '#231511')}${px(10.5, 3, 2, 0.5, '#231511')}</g>` : ''
+  const sleepEyes = isSleeping ? `<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>` : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
   // 讨糖时：第一下点击是给糖，第二下才空翻
   const flipOn = candy ? 'hit2.click' : 'hit.click'
@@ -718,7 +721,7 @@ function clawd(
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
-    `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}"><rect x="2.5" y="9.5" width="11" height=".5"/><rect x="3.5" y="9.25" width="9" height=".25"/></g>` +
+    `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>` +
     `<g class="spin"><animateTransform attributeName="transform" type="rotate" from="0 8 4.5" to="360 8 4.5" dur=".7s" begin="${flipOn}" calcMode="spline" keyTimes="0;1" keySplines=".3 .1 .2 1"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
     `<g class="${hopClass}"><g class="tremble"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g></g>` +
@@ -808,7 +811,7 @@ const MINI_CLAWD_STYLE =
   `@keyframes step{from{transform:none}to{transform:translateY(-.9px)}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:12px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:10px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
   `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}}`
 
@@ -997,13 +1000,13 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
       const showProgress = showBar && g.kind !== 'cost'
 
       const pace = withPace ? g.pace : undefined
-      const paceW = pace === undefined ? 0 : MINI_NOTE_GAP + textWidth(pace, TIMER_SIZE)
+      const paceW = pace === undefined ? 0 : 6 + textWidth(pace, TIMER_SIZE)
 
-      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, pace, w: (showLabel ? labelW + MINI_LABEL_GAP : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) + paceW }
+      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, pace, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) + paceW }
     })
-  // 间距至少 32px：Clawd 干活时会往右跑 40px，不能撞上第一项。图标空间一直预留。
+  // 间距至少 24px：Clawd 干活时会往右跑 20px，不能撞上第一项。图标空间一直预留。
   const fits = (list: { w: number }[]) =>
-    2 * MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE + list.reduce((a, b) => a + b.w, 0) + list.length * MINI_GAP <= width
+    2 * MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE + list.reduce((a, b) => a + b.w, 0) + list.length * 24 <= width
   const selection = dropGauges(gauges, shown => fits(measure(shown, false, false)))
   const compact = measure(selection.shown, false, false)
   // 预测耗尽的短提示只在「标签 + 细条」和「标签 + 百分比」两档里画，而且比降档先收：
@@ -1020,12 +1023,12 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   const canShowActivityIcon = items !== undefined
   const selected = items ?? compact
   const layoutWidth = MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE
-  const gap = Math.max(MINI_GAP, (width - 2 * MINI_X - layoutWidth - selected.reduce((a, b) => a + b.w, 0)) / selected.length)
+  const gap = Math.max(24, (width - 2 * MINI_X - layoutWidth - selected.reduce((a, b) => a + b.w, 0)) / selected.length)
   let x = MINI_X + layoutWidth + gap
   const parts: string[] = []
   selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, w }) => {
     const t = g.tier ?? tier(g.to ?? 0)
-    const barX = x + (showLabel ? labelW + MINI_LABEL_GAP : 0)
+    const barX = x + (showLabel ? labelW + 8 : 0)
     const fill = (Math.min(100, Math.max(0, g.to ?? 0)) / 100) * 100
     const cx = barX + MINI_ARC_W / 2
     const arcValue = value.replace(/%$/, '')
@@ -1044,8 +1047,8 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
         (showBar
           ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}">${arcValue}</text>`
           : `<text x="${barX.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
-        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + MINI_NOTE_GAP, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
-        (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + MINI_NOTE_GAP, pace)) +
+        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
+        (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, pace)) +
         `</g>`,
     )
     x += w + gap
@@ -1076,14 +1079,14 @@ function escapeXml(text: string): string {
 }
 
 function agentBadgeSvg(count: number): string {
-  // 细条里 Clawd 干活时会走到最右，工具图标跟着走（占 y≈0–22），徽章放在图标下面的右下角，右缘对齐图标右缘
-  const width = 18
-  const height = 14
-  const x = Math.round(MINI_X + (ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL + MINI_WALK_X) * MINI_U - width)
-  const y = 24
+  // 细条里 Clawd 干活时会走到 x≈92，工具图标跟着走（占 y≈0–16），徽章放在图标下面的右下角
+  const x = 95
+  const y = 18
+  const width = 14
+  const height = 11
   const label = count > 99 ? '99+' : String(count)
   // 「×99+」比胶囊宽，字号缩小才放得下
-  const fontSize = 10 * (label.length > 2 ? 0.75 : 1)
+  const fontSize = 7.5 * (label.length > 2 ? 0.75 : 1)
   const textY = (y + height / 2 + fontSize * 0.36).toFixed(2)
 
   return (

@@ -10,7 +10,7 @@ const bandSvg = (...args: Parameters<typeof bandSvgParts>) => {
   return gauges + clawd
 }
 
-const gaugeCount = (svg: string) => svg.match(/height="40" fill="transparent"/g)?.length ?? 0
+const gaugeCount = (svg: string) => svg.match(/height="30" fill="transparent"/g)?.length ?? 0
 
 test('Fable 每周额度排在每周额度后作为第五个圆环，并出现在收起模式、alt 文本和 Clawd 紧张状态中', () => {
   const bars = {

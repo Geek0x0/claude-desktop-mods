@@ -1,6 +1,6 @@
 # usage-pet
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 40px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.2.0**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.2.0**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, an amber run-out time beside the 5-hour arc near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -10,7 +10,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 
 ## What it does
 
-- **A single 40px strip**: context, 5-hour limit, weekly limit and cache hit rate (cumulative for the main conversation this session; subagents excluded), plus an optional Fable weekly reading. Each reading is a small gauge arc open at the bottom with its value in the opening; the label sits before it. Amber from 80%, red from 95%. The Context arc marks where auto-compaction kicks in (hidden when auto-compact is off). Hover a reading for the details: tokens left before compaction (or "compacting soon" at or past the mark), reset time, or time left. When a 5-hour, weekly or Fable weekly limit is on pace to run out before reset, the expected run-out time (for example `~14:30`, or `~Wed 16:21` for the weekly windows) appears in amber next to the arc; hover for the full sentence (hidden in the first 10% of a window). Plans without a 5-hour limit (verified Ultra) don't show the 5-hour meter.
+- **A single 30px strip**: context, 5-hour limit, weekly limit and cache hit rate (cumulative for the main conversation this session; subagents excluded), plus an optional Fable weekly reading. Each reading is a small gauge arc open at the bottom with its value in the opening; the label sits before it. Amber from 80%, red from 95%. The Context arc marks where auto-compaction kicks in (hidden when auto-compact is off). Hover a reading for the details: tokens left before compaction (or "compacting soon" at or past the mark), reset time, or time left. When a 5-hour, weekly or Fable weekly limit is on pace to run out before reset, the expected run-out time (for example `~14:30`, or `~Wed 16:21` for the weekly windows) appears in amber next to the arc; hover for the full sentence (hidden in the first 10% of a window). Plans without a 5-hour limit (verified Ultra) don't show the 5-hour meter.
 - **Optional Fable weekly reading**: appears after Weekly when the account has that allowance, with percent used and reset time; it uses the same amber/red thresholds. Clawd sweats when any 5-hour, weekly or Fable limit reaches 90%. It appears only with an eligible first-party OAuth Claude subscription login. API keys, Bedrock/Vertex, gateways, no login or a failed request leave it hidden; a failed later refresh keeps the last good value.
 - **Cache countdown**: hidden while Claude works; appears next to Cache hit after the first reply (about 1 hour on a subscription, 5 minutes on an API key). It sits next to the cache reading, turns amber in the last 5 minutes and says "cold" once expired.
 - **Session cost**: shown after Cache hit as `Cost $…` in muted grey, with `This session` in its hover; also shown in the terminal status line and as a `/clawd-card` tile. It matches `/cost`'s API-equivalent total; subscription amounts are estimates, not bills. Hidden when the host reports no cost.
@@ -21,7 +21,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 - **Growth**: Clawd earns 10 XP per turn (+5 at 90%+ cache hit, +20 for the first turn of the day), with a sprout at Lv.2, bow tie at Lv.3, cap at Lv.5 and crown at Lv.10. Hover Clawd for level, XP and streak. Of 8 achievements (Cache master, Night owl, Close call, Full week…), only those newly unlocked this session appear on `/clawd-card`; there are no pop-ups, and progress persists across sessions.
 - **Report card**: `/clawd-card` makes a card of this session (duration, turns, tool calls, files edited, tokens, cache hit, cost when available, level, achievements unlocked this session), copies it to the clipboard and saves it to Pictures/Clawd Reports (keeps the latest 20; older ones go to the Trash), ready to paste into X (exported with Quick Look on macOS; on Windows with Edge, or Chrome, and older cards go to the Recycle Bin; on Linux with Chrome, Chromium or Edge, to the clipboard with wl-copy or xclip, and older cards go to the Trash).
 - **Halloween** (Oct 25 to Nov 1): Clawd wears a witch hat and carries a pumpkin pail; while Claude works he turns into a bedsheet ghost and candy floats up instead of code. After each turn he holds out his pail for **trick or treat**: click him once to give candy (he's happy for 3 seconds), twice for a flip, three times and he jumps for joy and throws candy. Ignore him for 12 seconds and he stomps in a huff until you click. Turn time-of-day, seasonal and holiday looks off with `seasonal: off` in `/config`.
-- **Stays out of the way**: the band is always a 40px strip; there is nothing to expand. In narrow windows the run-out time goes first, then labels shorten, then readings are hidden in this order: Cost, Fable weekly, Cache hit, Weekly; Context and 5-hour stay visible (Context and Weekly on plans without a 5-hour limit).
+- **Stays out of the way**: the band is always a 30px strip; there is nothing to expand. In narrow windows the run-out time goes first, then labels shorten, then readings are hidden in this order: Cost, Fable weekly, Cache hit, Weekly; Context and 5-hour stay visible (Context and Weekly on plans without a 5-hour limit).
 - English and Chinese, light and dark appearance, macOS and Windows. The terminal shows context, 5-hour, weekly and optional Fable readings plus session cost when the host provides it in the footer status line instead of a band, with no cache hit or Clawd; Remote Control, mobile and web show nothing.
 
 ## Install
@@ -90,7 +90,7 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 
 ### 功能
 
-- **一条 40px 的细条**：上下文、5 小时额度、每周额度、缓存命中率（仅主对话本会话，排除子代理），以及可选的 Fable 每周额度。每项读数是一段底部开口的小仪表弧，数值放在开口里，前面是标签。80% 变琥珀色，95% 变红，缓存命中低于 50% 才提醒。上下文的弧上标出自动压缩位置（关闭自动压缩时不显示）。悬停某项看详情：距压缩还剩多少 tokens（已到位置时显示「即将压缩」）、重置时间或剩余时间。5 小时、每周和 Fable 每周额度若可能在重置前用完，预计用完的时间（如 `~14:30`，每周类不在今天时如 `~周三 16:21`）会用琥珀色直接显示在弧旁边，悬停可看完整说明（窗口前 10% 不显示）。没有 5 小时额度的套餐（已验证的 Ultra）不显示 5 小时额度
+- **一条 30px 的细条**：上下文、5 小时额度、每周额度、缓存命中率（仅主对话本会话，排除子代理），以及可选的 Fable 每周额度。每项读数是一段底部开口的小仪表弧，数值放在开口里，前面是标签。80% 变琥珀色，95% 变红，缓存命中低于 50% 才提醒。上下文的弧上标出自动压缩位置（关闭自动压缩时不显示）。悬停某项看详情：距压缩还剩多少 tokens（已到位置时显示「即将压缩」）、重置时间或剩余时间。5 小时、每周和 Fable 每周额度若可能在重置前用完，预计用完的时间（如 `~14:30`，每周类不在今天时如 `~周三 16:21`）会用琥珀色直接显示在弧旁边，悬停可看完整说明（窗口前 10% 不显示）。没有 5 小时额度的套餐（已验证的 Ultra）不显示 5 小时额度
 - **Fable 每周（可选第五项）**：有额度时显示在每周之后，沿用额度弧的琥珀色 / 红色阈值。仅当符合条件的 Claude 订阅 OAuth 登录有 Fable 每周额度时显示；API 密钥、Bedrock/Vertex、网关、未登录或请求失败时不显示，刷新失败保留上次读数。插件在会话开始、`/clear`、`/resume`、`/branch` 之后和回复后自行 GET Anthropic 用量接口（`https://api.anthropic.com/api/oauth/usage`），最多每 5 分钟一次；宿主添加凭据，插件看不到令牌，也不发送提示词、回复或遥测。策略 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` 或组织网页请求限制可能会阻止获取
 - **缓存倒计时**：Claude 工作时隐藏，首轮回复后才显示在缓存命中旁（订阅约 1 小时、API 密钥 5 分钟，每次回复重新计时），剩 5 分钟变色，过期显示「已过期」。缓存过期后下一轮要把整段对话重新写入缓存，更耗额度
 - **本会话费用**：在 Cache hit 后以柔和的灰色显示「费用 $…」，悬停可看「本会话」。终端在页脚状态行显示费用，`/clawd-card` 也显示费用。金额与 `/cost` 的 API 等价总额一致；订阅金额是估算，不是账单；宿主未提供费用时隐藏
@@ -106,7 +106,7 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 - **万圣节**（10 月 25 日到 11 月 1 日）：Clawd 戴巫师帽、拎南瓜桶；Claude 干活时披上床单变幽灵，旁边飘的代码换成糖果。每答完一轮他会举起桶**讨糖**：点他一下就是给糖（开心 3 秒），连点两下空翻、三下跳起来撒糖；12 秒没人理他就生气跺脚，点一下就消气。不想要时段、季节和节日装扮：`/config` 里把 `seasonal` 填成 `off`
 - **鼠标**：放到 Clawd 身上会冒爱心，点它会空翻；放到某项读数上显示详细数值
 - **近 7 天用量**：战报卡（`/clawd-card`）上显示最近 7 天（从现在往回 7×24 小时）用了多少 tokens，所有会话合计、含子代理。插件自己按小时记账（Claude 只给当前会话的用量），所以从装上 1.9.0 起才开始记，不满 7 天时会写明从哪天开始；别的会话的用量最多每 5 分钟重读一次，本会话照常即时计入
-- **始终是细条**：信息栏固定为 40px 的细条，没有展开 / 收起。窗口变窄时，先收掉预计用完时间，再缩短标签，最后依次隐藏费用、Fable 每周、缓存命中和每周额度；上下文与 5 小时额度始终保留（没有 5 小时额度的套餐保留上下文与每周额度）。
+- **始终是细条**：信息栏固定为 30px 的细条，没有展开 / 收起。窗口变窄时，先收掉预计用完时间，再缩短标签，最后依次隐藏费用、Fable 每周、缓存命中和每周额度；上下文与 5 小时额度始终保留（没有 5 小时额度的套餐保留上下文与每周额度）。
 
 ### 安装
 

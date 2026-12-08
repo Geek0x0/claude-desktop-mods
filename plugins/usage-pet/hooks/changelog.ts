@@ -8,8 +8,8 @@ export const CHANGELOG: Release[] = [
   {
     version: '2.2.0',
     notes: {
-      zh: ['Clawd 画得更精细：身体、钳子、腿、眼睛和领结改用 2px 的半格细节（削角、分级明暗、眼睛高光），细条里的帽子、墨镜和表情按同一网格重画；像素边缘不再做抗锯齿，呼吸和跳动时不发虚'],
-      en: ['Clawd is drawn in finer detail: the body, claws, legs, eyes and bow tie now use 2px half-cell detail (chipped corners, stepped shading, eye highlights), and the strip hats, sunglasses and faces are redrawn on the same grid; pixel edges are no longer anti-aliased, so Clawd stays crisp while breathing and hopping'],
+      zh: ['Clawd 画得更精细：身体、钳子、腿、眼睛和领结加了像素级细节（削角、分级明暗、眼睛高光），细条里的帽子、墨镜和表情按同一网格重画；像素边缘不再做抗锯齿，呼吸和跳动时不发虚', '信息栏细条的高度从 40px 改回 30px，仪表弧、数字和 Clawd 回到 2.0 的大小'],
+      en: ['Clawd is drawn in finer detail: the body, claws, legs, eyes and bow tie gain pixel-level detail (chipped corners, stepped shading, eye highlights), and the strip hats, sunglasses and faces are redrawn on the same grid; pixel edges are no longer anti-aliased, so Clawd stays crisp while breathing and hopping', 'The strip is 30px tall again instead of 40px; the gauges, numbers and Clawd return to their 2.0 size'],
     },
   },
   {
