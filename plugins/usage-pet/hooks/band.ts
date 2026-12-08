@@ -36,10 +36,12 @@ export const MINI_WALK_X = 10
 const MINI_Y = (H_MINI - 10 * MINI_U) / 2
 const MINI_W = 16 * MINI_U
 const MINI_LAYOUT_W = MINI_W + MINI_WALK_X * MINI_U // 细条里 Clawd 最多向右跑 10 格
-const ACTIVITY_ICON_X = 16.4
-const ACTIVITY_ICON_Y = 0.15
+// 工具图标：每个像素 2/3 格（Desktop 120% 缩放下正好 2 个屏幕像素），像素之间不留缝；离上沿 1/3 格。
+// X 取 17：离钳子一格，而且两张 SVG 的分界（cut）保持 95
+const ACTIVITY_ICON_X = 17
+const ACTIVITY_ICON_Y = 1 / 3
 const ACTIVITY_ICON_SIZE = 7
-const ACTIVITY_ICON_CELL = 0.75
+const ACTIVITY_ICON_CELL = 2 / 3
 const MINI_ACTIVITY_RESERVE = Math.ceil(
   (MINI_WALK_X + ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - MINI_LAYOUT_W / MINI_U) * MINI_U,
 )
@@ -100,14 +102,15 @@ function activityIconSvg(icon: ToolIcon): string {
         .map((color, x) =>
           color === '.'
             ? ''
-            : `<rect x="${x}" y="${y}" width=".92" height=".92" class="activity-pixel pixel-${color.toLowerCase()}"/>`,
+            : `<rect x="${x}" y="${y}" width="1" height="1" class="activity-pixel pixel-${color.toLowerCase()}"/>`,
         )
         .join(''),
     )
     .join('')
   const spinner = icon === 'spinner' ? '<g class="activity-spinner">' + pixels + '</g>' : pixels
 
-  return `<g class="activity-icon ${icon}" transform="translate(${ACTIVITY_ICON_X} ${ACTIVITY_ICON_Y}) scale(${ACTIVITY_ICON_CELL})">${spinner}</g>`
+  // 外面包一层 .unflip：Clawd 往回走时整组会水平翻转，图标自己再翻回来，不镜像
+  return `<g class="unflip"><g class="activity-icon ${icon}" transform="translate(${ACTIVITY_ICON_X} ${+ACTIVITY_ICON_Y.toFixed(4)}) scale(${+ACTIVITY_ICON_CELL.toFixed(4)})">${spinner}</g></g>`
 }
 
 function sleepZSvg(): string {
@@ -545,8 +548,8 @@ export function clawdBody(isStressed: boolean, level = 1, halloween = false, pai
   const leg = (x: number, fill: string) => c3(x, 21, 3, 6, fill) + c3(x, 25, 3, 2, '#A8553C')
 
   const body =
-    `<g class="legA">${leg(9, '#B9644A')}${leg(30, '#AE5C43')}</g>` +
-    `<g class="legB">${leg(15, '#AE5C43')}${leg(36, '#B9644A')}</g>` +
+    `<g class="legs"><g class="legA">${leg(9, '#B9644A')}${leg(30, '#AE5C43')}</g>` +
+    `<g class="legB">${leg(15, '#AE5C43')}${leg(36, '#B9644A')}</g></g>` +
     c3(7, 0, 34, 1, '#E99B80') +
     c3(6, 1, 36, 19, '#D97757') +
     c3(6, 1, 1, 16, '#DE8264') +
@@ -689,13 +692,13 @@ function clawd(
   const moodEffects = moodEffectsSvg(mood)
 
   const hearts = [
-    [2.2, -1.2, '0s', -1.2],
-    [11.6, -2, '.45s', 1],
-    [7, -3.2, '.9s', 0.2],
+    [-2.4, 5.6, '0s', -0.8],
+    [16.6, 6.2, '.45s', 0.8],
+    [18.6, 4.4, '.9s', 0.3],
   ]
     .map(
       ([x, y, delay, dx]) =>
-        `<g transform="translate(${x} ${y}) scale(.75)"><path class="heart" d="${HEART}" fill="#FF7A93" style="animation-delay:${delay};--dx:${dx}px"/></g>`,
+        `<g transform="translate(${x} ${y}) scale(.75)"><path class="heart" d="${HEART}" fill="#FF7A93" style="animation-delay:${delay};--dx:${dx}"/></g>`,
     )
     .join('')
 
@@ -757,49 +760,56 @@ const STYLE =
   // SVG 是 XML，syntax 里的尖括号要转义
   ['tx', 'ty', 'r'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:false;initial-value:0}`).join('') +
   ['sx', 'sy', 'o'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:false;initial-value:1}`).join('') +
-  `.hop,.breath,.tremble,.pace,.armL,.armR,.legA,.legB,.eye,.look,.shades,.shadow,.aura{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scale(var(--sx,1),var(--sy,1))}` +
+  // 呼吸：身体下沉 1/3 格（120% 缩放下 1 个屏幕像素）再回来，腿反向抵消所以留在原地、被身体盖住一行。
+  // 不做缩放：缩放后每个像素各自取整，腿和领结会粗细不均。
+  // 跳：细条没有头顶余量，所以不往上跳，而是「下蹲（--dip，身体压到腿上）→ 脚离地（--lift，腿缩进身体、阴影变窄）→ 落地（小幅下蹲）」。
+  // --bob / --dip / --lift 要让腿继承，--face（朝向，1 或 -1）要让工具图标继承，所以注册成可继承
+  ['bob', 'dip', 'lift'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:true;initial-value:0}`).join('') +
+  `@property --face{syntax:"&lt;number&gt;";inherits:true;initial-value:1}` +
+  `.breath{transform:translateY(calc((var(--bob,0) + var(--dip,0))*1px))}.legs{transform:translateY(calc((var(--bob,0) + var(--dip,0) + var(--lift,0))*-1px))}` +
+  `.hop,.tremble,.armL,.armR,.legA,.legB,.eye,.look,.shadow,.aura{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scale(var(--sx,1),var(--sy,1))}` +
   `.hop,.breath,.tremble{transform-origin:50% 100%}` +
-  `.breath{animation:breath 3.2s ease-in-out infinite}.working .breath{animation:breath .9s ease-in-out infinite}` +
-  `.hop.idle{animation:idlehop 9s ${OUT} 2s infinite}.hop.once{animation:hop .8s ${OUT} both}` +
-  `.shadow{fill:#000;--o:.42;opacity:var(--o,.42);transform-origin:center}.shadow.idle{animation:idleshadow 9s ${OUT} 2s infinite}.shadow.once{animation:shadow .8s ${OUT} both}` +
+  `.breath{animation:breath 3.2s steps(1,end) infinite}.working .breath{animation:breath .9s steps(1,end) infinite}` +
+  `.hop.idle{animation:idlehop 9s steps(1,end) 2s infinite}.hop.once{animation:hop .8s steps(1,end) both}` +
+  `.shadow{fill:#000;--o:.42;opacity:var(--o,.42);transform-origin:center}.shadow.idle{animation:idleshadow 9s steps(1,end) 2s infinite}.shadow.once{animation:shadow .8s steps(1,end) both}` +
   `.eye{transform-origin:center;animation:blink 4.6s infinite}.working .eye{animation-duration:3.3s}` +
   `.look{animation:look 7s ease-in-out infinite}.working .look{animation:focus 4s ease-in-out infinite}` +
   `.happy,.cheek{opacity:0;transition:opacity .18s ease}` +
-  // 墨镜不全程戴：空闲时 9 秒一轮「戴着 → 推到额头露出眼睛 → 拉回来」；Claude 干活时推到头顶专心敲代码
-  `.shades{opacity:0;transition:opacity .18s ease}.chill .shades{opacity:1;animation:shadesCycle 9s ease-in-out infinite}` +
+  // 墨镜不全程戴：空闲时 9 秒一轮「戴着 → 摘下露出眼睛 → 戴回去」；Claude 干活时摘下专心敲代码（细条里额头被帽子占着，没有地方往上推）
+  `.shades{opacity:0;transition:opacity .18s ease}.chill .shades{--o:1;opacity:var(--o,1);transition:none;animation:shadesCycle 9s ease-in-out infinite}` +
   `.chill .eyes{--o:0;opacity:var(--o,0);animation:eyesPeek 9s ease-in-out infinite}` +
-  `.chill.working .shades{animation:none;transform:translateY(-1.9px)}.chill.working .eyes{animation:none;opacity:1}` +
+  `.chill.working .shades{animation:none;opacity:0}.chill.working .eyes{animation:none;opacity:1}` +
   `.chill .breath{animation-duration:5s}.chill .hop.idle{animation-duration:14s}` +
   `.working .armL{animation:tap .24s ease-in-out infinite alternate}.working .armR{animation:tap .24s ease-in-out .12s infinite alternate}` +
   `.working .legA,.working .legB{opacity:0}` +
   `.aura{--o:0;opacity:var(--o,0);transform-origin:center}.working .aura{animation:aura 2.4s ease-in-out infinite}` +
   `.stressed .tremble{animation:tremble .16s linear infinite}` +
-  `.heart{opacity:0;transform-origin:center}` +
-  `@media (hover:hover){.clawd:hover .hop{animation:bounce .55s cubic-bezier(.3,.7,.4,1) infinite}` +
-  `.clawd:hover .shadow{animation:bshadow .55s cubic-bezier(.3,.7,.4,1) infinite}` +
+  `.heart{--o:0;opacity:var(--o,0);transform-origin:center;transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scale(var(--sx,1),var(--sy,1))}` +
+  `@media (hover:hover){.clawd:hover .hop{animation:bounce .55s steps(1,end) infinite}` +
+  `.clawd:hover .shadow{animation:bshadow .55s steps(1,end) infinite}` +
   `.clawd:hover .eyes,.clawd:hover .shades{opacity:0;animation:none}.clawd:hover .happy{opacity:1}.clawd:hover .cheek{opacity:.9}` +
   `.clawd:hover .heart{animation:heart 1.35s ${OUT} infinite}}` +
   `#hit,#hit2,#hit3{cursor:pointer}` +
   // keyframes
-  `@keyframes shadesCycle{0%,50%{--ty:0}56%,80%{--ty:-1.9}86%,100%{--ty:0}}` +
+  `@keyframes shadesCycle{0%,52%{--o:1}56%,80%{--o:0}84%,100%{--o:1}}` +
   `@keyframes eyesPeek{0%,52%{--o:0}56%,80%{--o:1}84%,100%{--o:0}}` +
-  `@keyframes breath{0%,100%{--sx:1;--sy:1}50%{--sx:1.03;--sy:.955}}` +
-  `@keyframes idlehop{0%,86%,100%{--ty:0;--sx:1;--sy:1}88%{--ty:0;--sx:1.1;--sy:.88}92%{--ty:-3;--sx:.94;--sy:1.08}96%{--ty:0;--sx:1.07;--sy:.93}98%{--ty:0;--sx:.98;--sy:1.02}}` +
-  `@keyframes hop{0%{--ty:0;--sx:1.12;--sy:.86}35%{--ty:-3.6;--sx:.93;--sy:1.09}65%{--ty:0;--sx:1.08;--sy:.92}82%{--ty:0;--sx:.98;--sy:1.03}100%{--ty:0;--sx:1;--sy:1}}` +
-  `@keyframes idleshadow{0%,86%,100%{--sx:1;--sy:1;--o:.42}92%{--sx:.6;--sy:.6;--o:.2}}` +
-  `@keyframes shadow{0%{--sx:1.1;--sy:1.1}35%{--sx:.55;--sy:.55;--o:.18}65%{--sx:1.08;--sy:1.08}100%{--sx:1;--sy:1}}` +
-  `@keyframes bounce{0%,100%{--ty:0;--sx:1.05;--sy:.95}50%{--ty:-2.4;--sx:.97;--sy:1.04}}` +
-  `@keyframes bshadow{0%,100%{--sx:1.05;--sy:1.05}50%{--sx:.65;--sy:.65;--o:.22}}` +
+  `@keyframes breath{0%,100%{--bob:0}50%{--bob:.34}}` +
+  `@keyframes idlehop{0%{--dip:0;--lift:0}86%{--dip:.67;--lift:0}88.5%{--dip:0;--lift:.67}93%{--dip:.34;--lift:0}96%,100%{--dip:0;--lift:0}}` +
+  `@keyframes hop{0%{--dip:.67;--lift:0}25%{--dip:0;--lift:.67}65%{--dip:.34;--lift:0}85%,100%{--dip:0;--lift:0}}` +
+  `@keyframes idleshadow{0%{--sx:1;--o:.42}88.5%{--sx:.7;--o:.25}93%,100%{--sx:1;--o:.42}}` +
+  `@keyframes shadow{0%{--sx:1}25%{--sx:.7}65%,100%{--sx:1}}` +
+  `@keyframes bounce{0%{--dip:.34;--lift:0}35%,100%{--dip:0;--lift:.67}}` +
+  `@keyframes bshadow{0%{--sx:1}35%,100%{--sx:.7}}` +
   `@keyframes blink{0%,91%,97%,100%{--sy:1}94%{--sy:.25}}` +
   `@keyframes look{0%,16%{--tx:0}22%,40%{--tx:.8}46%,62%{--tx:-.8}68%,100%{--tx:0}}` +
   `@keyframes focus{0%,70%{--tx:0;--ty:.55}76%,92%{--tx:.5;--ty:-.1}100%{--tx:0;--ty:.55}}` +
   `@keyframes tap{from{--ty:0}to{--ty:-.8}}` +
   `@keyframes aura{0%,100%{--o:.15;--sx:.92;--sy:.92}50%{--o:.4;--sx:1.06;--sy:1.06}}` +
   `@keyframes tremble{0%,100%{--tx:0}25%{--tx:.34}75%{--tx:-.34}}` +
-  `@keyframes heart{0%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translate(var(--dx),-5px) scale(.8)}}` +
+  `@keyframes heart{0%{--o:0;--tx:0;--ty:0;--sx:.4;--sy:.4}20%{--o:1;--sx:1;--sy:1}100%{--o:0;--tx:var(--dx);--ty:-5;--sx:.8;--sy:.8}}` +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}` +
   `@media (prefers-color-scheme:light){` +
-  `.shadow{--o:.16}@keyframes idleshadow{0%,86%,100%{--sx:1;--sy:1;--o:.16}92%{--sx:.6;--sy:.6;--o:.08}}}`
+  `.shadow{--o:.16}@keyframes idleshadow{0%{--sx:1;--o:.16}88.5%{--sx:.7;--o:.1}93%,100%{--sx:1;--o:.16}}}`
 
 const GAUGE_BASE_STYLE =
   BASE_STYLE +
@@ -811,9 +821,10 @@ const COMPACT_TICK_STYLE =
   `@media (prefers-color-scheme:light){.compact-tick{stroke:#77746C}}`
 
 const MINI_CLAWD_STYLE =
-  `.pace{transform-origin:center}.mini.working .pace{animation:pace 3.2s ease-in-out infinite}` +
+  // 转身绕 Clawd 自己的中心（离这一组左缘 8 格），不是连工具图标在内的整组中心：否则每次转身都会横跳一下，还会压到子代理徽章
+  `.pace{transform-origin:8px 50%;transform:translateX(calc(var(--tx,0)*1px)) scaleX(var(--face,1))}.unflip{transform-origin:center;transform:scaleX(var(--face,1))}.mini.working .pace{animation:pace 3.2s ease-in-out infinite}` +
   `.mini.working .legA,.mini.working .legB{opacity:1}.mini.working .legA{animation:step .3s ease-in-out infinite alternate}.mini.working .legB{animation:step .3s ease-in-out .15s infinite alternate}` +
-  `@keyframes pace{0%{--tx:0;--sx:1}46%{--tx:${MINI_WALK_X};--sx:1}50%{--tx:${MINI_WALK_X};--sx:-1}96%{--tx:0;--sx:-1}100%{--tx:0;--sx:1}}` +
+  `@keyframes pace{0%{--tx:0;--face:1}46%{--tx:${MINI_WALK_X};--face:1;animation-timing-function:steps(1,end)}50%{--tx:${MINI_WALK_X};--face:-1}96%{--tx:0;--face:-1;animation-timing-function:steps(1,end)}100%{--tx:0;--face:1}}` +
   `@keyframes step{from{--ty:0}to{--ty:-.9}}`
 
 const MINI_GAUGE_STYLE =
@@ -849,8 +860,8 @@ const ACTIVITY_STYLE =
   `@media (prefers-color-scheme:light){.activity-pixel.pixel-w,.activity-pixel.pixel-s{fill:#4D4A43}.activity-pixel.pixel-t{fill:#377C60}.activity-pixel.pixel-p{fill:#A84F35}.activity-pixel.pixel-y,.activity-pixel.pixel-a{fill:#8A5B00}.activity-pixel.pixel-g{fill:#4B765D}.activity-pixel.pixel-b{fill:#3C6F92}}` +
   `.activity-spinner{transform-box:fill-box;transform-origin:center;transform:rotate(calc(var(--r,0)*1deg));animation:activity-spin .9s steps(8) infinite}@keyframes activity-spin{to{--r:360}}`
 const NEEDS_STYLE =
-  `.needs-you .eyes{opacity:1;animation:none;transform:scale(1.25);transform-origin:center}.needs-you .shades{opacity:0;animation:none}.needs-you .hop{animation:needs-hop .85s ease-in-out infinite}.needs-you .activity-icon{opacity:var(--o,1);animation:needs-blink .7s steps(2,end) infinite}` +
-  `@keyframes needs-hop{0%,100%{--ty:0}50%{--ty:-1.4}}@keyframes needs-blink{0%,49%{--o:1}50%,100%{--o:0}}`
+  `.needs-you .eyes{opacity:1;animation:none;transform:scale(1.25);transform-origin:center}.needs-you .shades{opacity:0;animation:none}.needs-you .hop{animation:needs-hop .85s steps(1,end) infinite}.needs-you .activity-icon{opacity:var(--o,1);animation:needs-blink .7s steps(2,end) infinite}` +
+  `@keyframes needs-hop{0%{--dip:0;--lift:0}50%,100%{--dip:0;--lift:.67}}@keyframes needs-blink{0%,49%{--o:1}50%,100%{--o:0}}`
 const DONE_STYLE =
   `.done .eyes{opacity:0;animation:none}.done .happy{opacity:1}.done .shades{opacity:0;animation:none}.done-sparkle{--o:.75;opacity:var(--o,.75);transform:scale(var(--sx,1),var(--sy,1));animation:done-sparkle 1.1s ease-in-out infinite}.done-sparkle-pixel{fill:#F2C14E}@media (prefers-color-scheme:light){.done-sparkle-pixel{fill:#8A5B00}}` +
   `@keyframes done-sparkle{0%,100%{--o:.4}50%{--o:1;--sx:1.15;--sy:1.15}}`
@@ -865,7 +876,7 @@ const REACTION_STYLE =
   `.reaction .eyes,.reaction .shades{opacity:0;animation:none}.reaction .happy{opacity:0}` +
   `.reaction.test-pass .armL rect,.reaction.test-pass .armR rect,.reaction.tantrum .legA rect,.reaction.tantrum .legB rect{shape-rendering:auto}` +
   `.reaction.test-pass .happy{opacity:1}.reaction.test-pass .armL{transform-origin:100% 100%;transform:rotate(42deg) translateY(-.45px)}.reaction.test-pass .armR{transform-origin:0 100%;transform:rotate(-42deg) translateY(-.45px)}` +
-  `.reaction.test-pass .hop{animation:reaction-hop .78s ease-in-out infinite}.reaction.test-fail .reaction-x-eyes,.reaction.oops .reaction-x-eyes,.reaction.tantrum .angry-eyes{display:block}` +
+  `.reaction.test-pass .hop{animation:reaction-hop .78s steps(1,end) infinite}.reaction.test-fail .reaction-x-eyes,.reaction.oops .reaction-x-eyes,.reaction.tantrum .angry-eyes{display:block}` +
   `.clawd.reaction.test-fail .happy,.clawd.reaction.oops .happy,.clawd.reaction.tantrum .happy{opacity:0}` +
   `.reaction.oops .hop{animation:oops-shake .32s ease-in-out infinite}.reaction.tantrum .hop{animation:tantrum-stomp .42s steps(2,end) infinite}` +
   `.reaction.tantrum .legA,.reaction.tantrum .legB{transform-origin:50% 0;animation:stomp-leg .42s steps(2,end) infinite}.reaction.tantrum .legB{animation-delay:.21s}` +
@@ -873,7 +884,7 @@ const REACTION_STYLE =
   `.tantrum-steam .steam-pixel-mid{fill:#B4B1A8}.tantrum-steam .steam-pixel-dark{fill:#8C8A84}.tantrum-steam .steam-pixel-light{fill:#D4D1C9}` +
   `.reaction-pixel-blue{fill:#69A9D0}.reaction-pixel-gold{fill:#F2C14E}.reaction-pixel-green{fill:#91BDA2}` +
   `@media (prefers-color-scheme:light){.tantrum-steam .steam-pixel-mid{fill:#6C6962}.tantrum-steam .steam-pixel-dark{fill:#77746C}.tantrum-steam .steam-pixel-light{fill:#5E5B54}.reaction-pixel-blue{fill:#3C6F92}.reaction-pixel-gold{fill:#8A5B00}.reaction-pixel-green{fill:#4B765D}}` +
-  `@keyframes reaction-hop{0%,100%{--ty:0}50%{--ty:-1.5}}@keyframes oops-shake{0%,100%{--tx:0}25%{--tx:-.55}75%{--tx:.55}}` +
+  `@keyframes reaction-hop{0%{--dip:0;--lift:.67}50%,100%{--dip:.34;--lift:0}}@keyframes oops-shake{0%,100%{--tx:0}25%{--tx:-.55}75%{--tx:.55}}` +
   `@keyframes tantrum-stomp{0%,100%{--ty:0}50%{--ty:-.45}}@keyframes stomp-leg{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}` +
   `@keyframes confetti-float{from{transform:translateY(0) rotate(0)}to{transform:translateY(-1px) rotate(18deg)}}@keyframes steam-puff{from{opacity:.5;transform:translateY(0)}to{opacity:1;transform:translateY(-1px)}}`
 const MOOD_STYLE =

@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.4.1',
+    notes: {
+      zh: ['放松模式下墨镜不再往上推（细条里会和帽子叠在一起、被上沿裁掉），改为摘下几秒露出眼睛再戴回；Claude 干活时摘下', '呼吸改为身体下沉 1 个像素再回来，不再整体缩放，腿和领结的像素不再被挤得粗细不均', '各种跳（空闲小跳、数据变化、完成、等你回应、测试通过、悬停）不再往上跳出细条被裁掉，改为原地「下蹲 → 脚离地 → 落地」；悬停的爱心挪到身体两侧，现在看得见了', '工具图标每个像素对齐屏幕像素，不再有缝；Clawd 往回走时图标不再镜像，转身也不再横跳、不会压到子代理徽章'],
+      en: ['In chill mode the sunglasses no longer slide up (in the strip they collided with the hat and were clipped at the top); they come off for a few seconds to show the eyes, and stay off while Claude works', 'Breathing is now a one-pixel bob of the body instead of scaling the whole sprite, so the legs and bow tie no longer get uneven pixels', 'Hops (idle, data change, done, needs you, tests pass, hover) no longer jump out of the strip and get clipped: Clawd crouches, lifts his feet and lands in place. The hover hearts moved beside the body, where they are visible', 'Tool icon pixels line up with screen pixels, with no gaps; the icon is no longer mirrored when Clawd walks back, and he turns in place instead of jumping sideways onto the subagent badge'],
+    },
+  },
+  {
     version: '2.4.0',
     notes: {
       zh: ['仪表弧和弧内数字放大约 20%（弧半径 13.5→16，线宽 3.5→4.2，数字 11→13.2px），标签大小不变', 'Clawd 动起来也保持清晰：呼吸、小跳、小跑、眨眼等动画改为每帧重画，不再被浏览器合成缩放而发虚；额度告急时的发抖改为 1 个像素的幅度'],

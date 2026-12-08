@@ -525,7 +525,7 @@ test('工具活动：细条仅在图标和首个读数之间留得下间距时�
   const miniClawdRight = Number(miniClawd?.[1]) + 16 * Number(miniClawd?.[2])
   const miniIconLeft = Number(miniClawd?.[1]) + Number(miniIcon?.[1]) * Number(miniClawd?.[2])
   expect(miniIconLeft).toBeGreaterThanOrEqual(miniClawdRight)
-  expect(Math.abs(7 * Number(miniIcon?.[3]) * Number(miniClawd?.[2]) - 13.125) < 0.01).toBe(true)
+  expect(Math.abs(7 * Number(miniIcon?.[3]) * Number(miniClawd?.[2]) - 7 * (2 / 3) * MINI_U) < 0.01).toBe(true)
   expect(mini).not.toContain('class="glyph"')
   expect(mini).not.toContain('<g class="laptop">')
   const miniAtMinClawd = miniAtMin.match(/class="clawd working[^\"]* mini" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)"/)
@@ -1392,7 +1392,7 @@ test('放松模式：缓存命中低于 90% 不戴墨镜', ZH, async ($, on) => 
   expect(String((await svgOf(ui))!.props?.source)).not.toMatch(/class="clawd[^"]* chill"/)
 })
 
-test('放松模式 + 干活：墨镜和干活两种状态同时挂在 Clawd 上（干活时墨镜推到头顶）', ZH, async ($, on) => {
+test('放松模式 + 干活：墨镜和干活两种状态同时挂在 Clawd 上（干活时墨镜摘下）', ZH, async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
   await $.session.measure(measure(42, 8, 63))
@@ -1400,7 +1400,7 @@ test('放松模式 + 干活：墨镜和干活两种状态同时挂在 Clawd 上�
   const ui = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
   const src = String((await svgOf(ui))!.props?.source)
   expect(src).toMatch(/class="clawd working[^"]* chill"/)
-  expect(src).toContain('.chill.working .shades{animation:none;transform:translateY(-1.9px)}')
+  expect(src).toContain('.chill.working .shades{animation:none;opacity:0}')
 })
 
 test('放松模式 + 睡眠或完成：眼睛静止闭合；待你状态仍保持睁眼', () => {
@@ -1690,7 +1690,7 @@ test('Clawd 的循环动画只改已注册的自定义属性，不直接做 tran
     ...(['test-pass', 'test-fail', 'oops', 'tantrum'] as const).map(reaction => bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'reaction', reaction }).clawd),
   ]
   // 这几个还是直接做 transform / opacity 动画：只在短暂的反应或悬停里出现
-  const direct = new Set(['heart', 'stomp-leg', 'confetti-float', 'steam-puff', 'mood-steam'])
+  const direct = new Set(['stomp-leg', 'confetti-float', 'steam-puff', 'mood-steam'])
   const seen = new Set<string>()
   for (const src of sources) {
     expect(src).toContain('@property --tx{syntax:"&lt;number&gt;";inherits:false;initial-value:0}')
@@ -1701,7 +1701,54 @@ test('Clawd 的循环动画只改已注册的自定义属性，不直接做 tran
       if (!direct.has(m[1]!)) expect(/transform:|opacity:/.test(m[2]!)).toBe(false)
     }
   }
-  for (const name of ['breath', 'idlehop', 'hop', 'blink', 'look', 'pace', 'step', 'tap', 'tremble', 'idleshadow', 'aura', 'drip', 'sleep-z', 'done-sparkle', 'needs-hop', 'needs-blink', 'compacting-squish', 'reaction-hop', 'oops-shake', 'tantrum-stomp', 'activity-spin']) expect(seen.has(name)).toBe(true)
+  for (const name of ['breath', 'idlehop', 'hop', 'blink', 'look', 'pace', 'step', 'tap', 'tremble', 'idleshadow', 'aura', 'drip', 'sleep-z', 'done-sparkle', 'needs-hop', 'needs-blink', 'compacting-squish', 'reaction-hop', 'oops-shake', 'tantrum-stomp', 'activity-spin', 'heart', 'bounce']) expect(seen.has(name)).toBe(true)
+})
+
+test('呼吸是身体下沉一个像素、腿留在原地，不做缩放；放松模式的墨镜是摘下而不是往上推', () => {
+  const { clawd } = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', { level: 5, title: 'Clawd' }, undefined, { kind: 'idle' })
+  expect(clawd).toContain('@property --bob{syntax:"&lt;number&gt;";inherits:true;initial-value:0}')
+  expect(clawd).toContain('.breath{transform:translateY(calc((var(--bob,0) + var(--dip,0))*1px))}.legs{transform:translateY(calc((var(--bob,0) + var(--dip,0) + var(--lift,0))*-1px))}')
+  expect(clawd).toContain('@keyframes breath{0%,100%{--bob:0}50%{--bob:.34}}')
+  expect(clawd).toContain('.breath{animation:breath 3.2s steps(1,end) infinite}')
+  // 两组腿都包在 .legs 里，而且在 .breath 里面：身体下沉时腿被反向抵消
+  expect(clawd).toMatch(/<g class="breath"><g class="legs"><g class="legA">.*?<\/g><g class="legB">.*?<\/g><\/g>/)
+  expect(clawd).toContain('@keyframes shadesCycle{0%,52%{--o:1}56%,80%{--o:0}84%,100%{--o:1}}')
+  expect(clawd).toContain('.chill.working .shades{animation:none;opacity:0}')
+  expect(clawd.includes('translateY(-1.9px)')).toBe(false)
+})
+
+
+test('跳不出细条：各种跳只用下蹲（--dip）和抬脚（--lift），不向上位移也不缩放；爱心在身体两侧；工具图标对齐像素、往回走时不镜像', () => {
+  const pet = { level: 5, title: 'Clawd' }
+  const idle = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'idle' }).clawd
+  const needs = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'needs-you', icon: 'bang' }).clawd
+  const pass = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'reaction', reaction: 'test-pass', icon: 'check' }).clawd
+  const working = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, undefined, { kind: 'working', icon: 'terminal' }, 0, 0, false).clawd
+  const keyframes = (src: string, name: string) => src.match(new RegExp(`@keyframes ${name}\\{((?:[^{}]*\\{[^{}]*\\})*)\\}`))![1]!
+  for (const [src, name] of [[idle, 'idlehop'], [idle, 'hop'], [idle, 'bounce'], [needs, 'needs-hop'], [pass, 'reaction-hop']] as const) {
+    const body = keyframes(src, name)
+    expect(/--(dip|lift):/.test(body)).toBe(true)
+    expect(/--(tx|ty|sx|sy):/.test(body)).toBe(false)
+    // 下蹲和抬脚都不超过 2/3 格（2 个屏幕像素），而且不是负数（负数 = 往上）
+    for (const m of body.matchAll(/--(?:dip|lift):(-?[\d.]+)/g)) {
+      expect(+m[1]!).toBeGreaterThanOrEqual(0)
+      expect(+m[1]!).toBeLessThanOrEqual(0.67)
+    }
+  }
+  // 悬停的爱心在身体两侧，起点和终点都在细条内（y 0..10 格；爱心高 1.5 格，上飘 3.75 格）
+  const hearts = [...idle.matchAll(/<g transform="translate\((-?[\d.]+) (-?[\d.]+)\) scale\(\.75\)"><path class="heart"/g)]
+  expect(hearts.length).toBe(3)
+  for (const m of hearts) {
+    expect(+m[2]! + 1.5).toBeLessThanOrEqual(10)
+    expect(+m[2]! - 3.75).toBeGreaterThanOrEqual(0)
+    expect(+m[1]! < 0 || +m[1]! >= 16).toBe(true)
+  }
+  // 工具图标：每像素 2/3 格、不留缝，包在 .unflip 里跟着朝向翻回来；转身绕 Clawd 自己的中心
+  expect(working).toContain('<g class="unflip"><g class="activity-icon terminal" transform="translate(17 0.3333) scale(0.6667)">')
+  expect(working).toContain('width="1" height="1" class="activity-pixel')
+  expect(working).toContain('.unflip{transform-origin:center;transform:scaleX(var(--face,1))}')
+  expect(working).toContain('.pace{transform-origin:8px 50%;transform:translateX(calc(var(--tx,0)*1px)) scaleX(var(--face,1))}')
+  expect(working.includes('--sx:-1')).toBe(false)
 })
 
 test('战报卡用的全尺寸装扮不变', () => {
@@ -1714,7 +1761,7 @@ test('战报卡用的全尺寸装扮不变', () => {
 })
 
 test('节日手持物件：在细条内（y 0..10 格），不压到活动图标框；春节帽是黑色', () => {
-  const iconBottom = 0.15 + 7 * 0.75 // ACTIVITY_ICON_Y + 7 cells * .75
+  const iconBottom = 1 / 3 + 7 * (2 / 3) // ACTIVITY_ICON_Y + 7 cells * (2/3)
   const items = [
     ['mood-lantern', new Date(2026, 1, 17, 12)],
     ['mood-zongzi', new Date(2026, 5, 19, 12)],

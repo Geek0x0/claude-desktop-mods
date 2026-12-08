@@ -52,9 +52,9 @@ test('没有费用：信息栏输出保持旧样式和旧 alt 文本', () => {
   }
   const parts = bandSvgParts(noCost, false, 1100, 'en', undefined, undefined, undefined, 0)
 
-  expect(parts.clawd.length).toBe(12939)
+  expect(parts.clawd.length).toBe(13415)
   expect(parts.gauges.length).toBe(3730)
-  expect(fingerprint(parts.clawd)).toBe(438100998)
+  expect(fingerprint(parts.clawd)).toBe(1972023152)
   expect(fingerprint(parts.gauges)).toBe(1621582685)
   expect(parts.gauges).not.toContain('cost-badge')
   expect(bandAlt(noCost.to, false, 'en')).toBe('Context 20%, 5-hour 30%, Weekly 40%, Cache hit 92%; Claude is resting')
