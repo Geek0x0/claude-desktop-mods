@@ -146,10 +146,10 @@ function doneSparklesSvg(): string {
 
 function reactionFaceSvg(reaction?: ReactionKind): string {
   if (reaction === 'test-fail' || reaction === 'oops') {
-    return `<g class="reaction-x-eyes" fill="none" stroke="#231511" stroke-width=".65" stroke-linecap="square"><path d="M3.6 1.9 5.1 3.4M5.1 1.9 3.6 3.4M10.9 1.9 12.4 3.4M12.4 1.9 10.9 3.4"/></g>`
+    return `<g class="reaction-x-eyes">${[3.5, 11].map(x => [0, 0.25, 0.5, 0.75, 1].map(d => px(x + d, 2 + d, 0.5, 0.5, '#231511') + px(x + 1 - d, 2 + d, 0.5, 0.5, '#231511')).join('')).join('')}</g>`
   }
   if (reaction === 'tantrum') {
-    return `<g class="angry-eyes" fill="none" stroke="#231511" stroke-width=".65" stroke-linecap="square"><path d="M3.4 1.6 5.2 2.1M10.8 2.1 12.6 1.6M4 3.2h1.2M10.8 3.2H12"/></g>`
+    return `<g class="angry-eyes">${px(3.5, 1.5, 1, 0.5, '#231511')}${px(4.5, 2, 1, 0.5, '#231511')}${px(11.5, 1.5, 1, 0.5, '#231511')}${px(10.5, 2, 1, 0.5, '#231511')}${px(4, 3, 1.5, 0.5, '#231511')}${px(10.5, 3, 1.5, 0.5, '#231511')}</g>`
   }
 
   return ''
@@ -433,19 +433,27 @@ const CROWN =
   px(5.1, -1, 0.6, 0.6, '#5FB0F0') +
   px(10.3, -1, 0.6, 0.6, '#5FB0F0')
 // 细条里的版本：和 MINI_* 节日帽同一高度范围（顶端不高于 y=-.3），不被细条上沿裁掉
-const MINI_SPROUT = px(7.8, 0.3, 0.4, 1.2, '#5E9E4B') + px(6.6, 0.2, 1.2, 0.6, '#7BC163') + px(8.2, 0, 1.2, 0.6, '#8ED073')
+const MINI_SPROUT = px(6.5, 0.5, 1.25, 0.5, '#7BC163') + px(8.25, 0, 1.5, 0.5, '#8ED073') + px(7.75, 0.25, 0.5, 1.25, '#5E9E4B')
 const MINI_CAP =
-  `<rect x="3.8" y=".1" width="8.4" height="1.4" rx=".6" fill="#3E6FD8"/>` +
-  px(4.6, 0.4, 1.6, 0.3, '#7FA3EC') +
-  `<rect x="10.4" y="1.15" width="4" height=".45" rx=".2" fill="#2B57B3"/>`
+  px(4.5, 0, 7, 0.5, '#4F7FE4') +
+  px(4, 0.5, 8, 0.5, '#3E6FD8') +
+  px(5, 0.5, 1.5, 0.5, '#8FB0F2') +
+  px(4, 1, 8, 0.5, '#3260C4') +
+  px(10.5, 1, 4, 0.5, '#2B57B3') +
+  px(14, 1, 0.5, 0.5, '#234A9C')
 const MINI_CROWN =
-  `<path d="M4.6 1.5V.2L6.2.9 8 .05 9.8.9 11.4.2V1.5Z" fill="#F2C14E"/>` +
-  px(4.6, 1.1, 6.8, 0.4, '#D9A23A') +
-  px(7.7, 0.7, 0.6, 0.5, '#E5484D')
+  px(4.5, 0, 0.5, 0.5, '#F2C14E') + px(6.25, 0, 0.5, 0.5, '#F2C14E') + px(7.75, 0, 0.5, 0.5, '#F7D774') + px(9.25, 0, 0.5, 0.5, '#F2C14E') + px(11, 0, 0.5, 0.5, '#F2C14E') +
+  px(4.5, 0.5, 7, 0.5, '#F2C14E') +
+  px(4.5, 1, 7, 0.5, '#D9A23A') +
+  px(7.75, 0.5, 0.5, 0.5, '#E5484D') +
+  px(5.75, 0.5, 0.5, 0.5, '#5FB0F0') +
+  px(9.75, 0.5, 0.5, 0.5, '#5FB0F0')
 const MINI_WITCH_HAT =
-  `<path d="M5.8 1.2 9 -.2 10.2 1.2Z" fill="#3B2A55"/><path d="M9 -.2 10.7.2 9.9.7Z" fill="#2A1E3D"/>` +
-  px(3.6, 1.05, 8.8, 0.45, '#2A1E3D') +
-  `<rect x="6.3" y=".8" width="3.2" height=".3" class="halloween-orange"/>`
+  px(6.5, 0, 3, 0.5, '#3B2A55') +
+  px(9.5, 0, 1, 0.5, '#2A1E3D') +
+  `<rect x="5.5" y=".5" width="5" height=".5" class="halloween-orange"/>` +
+  `<rect x="7.75" y=".5" width=".5" height=".5" class="halloween-gold"/>` +
+  px(3.5, 1, 9, 0.5, '#2A1E3D')
 const SANTA_HAT =
   `<g class="mood-hat santa"><path d="M4.4-.25H12L10.5-2.1Q8.5-3.1 6.5-1.55Z" fill="#D94343"/>` +
   `<rect x="3.7" y="-.65" width="9.2" height=".75" class="mood-paper-white"/>` +
@@ -467,13 +475,17 @@ const SPRING_HAT =
   `<path d="M8-2.5V-.65" stroke="#55504C" stroke-width=".15" fill="none"/>` +
   `<circle cx="8" cy="-2.75" r=".5" fill="#E5484D"/></g>`
 const MINI_SPRING_HAT =
-  `<g class="mood-hat spring-festival"><path d="M5 1.25Q5.3.15 8 .15 10.7.15 11 1.25Z" fill="#1E1B1A" stroke="#55504C" stroke-width=".12"/><rect x="4.5" y="1.05" width="7" height=".35" fill="#322E2C"/><circle cx="8" cy=".1" r=".35" fill="#E5484D"/></g>`
+  `<g class="mood-hat spring-festival">${px(5.5, 0, 5, 0.5, '#1E1B1A')}${px(4.5, 0.5, 7, 0.5, '#1E1B1A')}${px(7.75, 0.5, 0.5, 0.5, '#55504C')}${px(4.5, 1, 7, 0.5, '#322E2C')}${px(7.5, 0, 1, 0.5, '#E5484D')}</g>`
 const MINI_SANTA_HAT =
-  `<g class="mood-hat santa"><path d="M5 1.2 8 .15 11 1.2Z" fill="#D94343"/><rect x="4.4" y="1.05" width="7.2" height=".5" class="mood-paper-white"/><circle cx="8" cy=".1" r=".35" class="mood-paper-white"/></g>`
+  `<g class="mood-hat santa">${px(5.5, 0, 5, 0.5, '#D94343')}${px(4.5, 0.5, 6.5, 0.5, '#D94343')}${px(6, 0, 2, 0.5, '#E86A6A')}` +
+  `<rect x="4" y="1" width="8" height=".5" class="mood-paper-white"/><rect x="10.5" y="0" width="1" height="1" class="mood-paper-white"/></g>`
 const MINI_PARTY_HAT =
-  `<g class="mood-hat party"><path d="M5 1.3 8 .1 11 1.3Z" fill="#8F63CE"/><rect x="6.3" y=".8" width="3.4" height=".35" class="mood-gold"/><circle cx="8" cy=".05" r=".35" class="mood-gold"/></g>`
+  `<g class="mood-hat party">${px(7, 0, 2, 0.5, '#8F63CE')}${px(6, 0.5, 4, 0.5, '#8F63CE')}${px(5, 1, 6, 0.5, '#7A4FBA')}` +
+  `<rect x="7.75" y="0" width=".5" height=".5" class="mood-gold"/><rect x="6.5" y=".5" width=".5" height=".5" class="mood-blue"/>${px(9, 0.5, 0.5, 0.5, '#E5484D')}` +
+  `<rect x="5.5" y="1" width="1" height=".5" class="mood-gold"/><rect x="7.5" y="1" width="1" height=".5" class="mood-gold"/><rect x="9.5" y="1" width="1" height=".5" class="mood-gold"/></g>`
 const MINI_NIGHTCAP =
-  `<g class="mood-hat nightcap"><path d="M4.5 1.25Q5 .15 8 .15 10.8 .15 11.5 1.25L12.5 1.55 11.6 1.8Z" fill="#4766B2"/>${px(4.5, 1.05, 7.2, .35, '#293F79')}<circle cx="12.55" cy="1.55" r=".35" class="mood-paper-white"/></g>`
+  `<g class="mood-hat nightcap">${px(5.5, 0, 5, 0.5, '#4766B2')}${px(6, 0, 2, 0.5, '#5B7BC8')}${px(4.5, 0.5, 7.5, 0.5, '#4766B2')}${px(4, 1, 8, 0.5, '#293F79')}${px(12, 0.5, 0.5, 0.5, '#354F91')}` +
+  `<rect x="12.5" y=".5" width="1" height="1" class="mood-paper-white"/></g>`
 
 // 讨糖南瓜桶（以桶左上角为原点，3×2.4 格）
 const PAIL =
@@ -501,7 +513,8 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
     : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : head === 'crown' ? CROWN : ''
   const hat = halloween ? (mini ? MINI_WITCH_HAT : WITCH_HAT) : moodHat || levelHat
   const tie = bowtie
-    ? `<path d="M6.4 5.3 7.8 5.85 6.4 6.4Z" fill="#E5484D"/><path d="M9.6 5.3 8.2 5.85 9.6 6.4Z" fill="#E5484D"/>` + px(7.6, 5.55, 0.8, 0.6, '#B83238')
+    ? px(6.5, 5, 0.5, 1.5, '#E5484D') + px(7, 5.25, 0.5, 1, '#E5484D') + px(9, 5, 0.5, 1.5, '#E5484D') + px(8.5, 5.25, 0.5, 1, '#E5484D') +
+      px(6.5, 5, 0.5, 0.5, '#F0686C') + px(9, 5, 0.5, 0.5, '#F0686C') + px(7.5, 5.5, 1, 0.5, '#B83238')
     : ''
 
   // 南瓜桶挂在右钳子上
@@ -512,36 +525,40 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
 
 // Clawd 的身子（不含阴影、笔记本、爱心）：信息栏和战报卡共用
 export function clawdBody(isStressed: boolean, level = 1, halloween = false, pailExtra = '', mood?: Mood, mini = false): string {
-  const eyes =
-    `<g class="eyes"><g class="look">` +
-    px(4, 2, 1, 2, '#231511', ' class="eye"') +
-    px(11, 2, 1, 2, '#231511', ' class="eye"') +
-    px(4.1, 2.1, 0.35, 0.35, '#F6E7DC', ' class="eye glint"') +
-    px(11.1, 2.1, 0.35, 0.35, '#F6E7DC', ' class="eye glint"') +
-    `</g></g>`
-  const happy =
-    `<g class="happy" fill="none" stroke="#231511" stroke-width=".55" stroke-linecap="round" stroke-linejoin="round">` +
-    `<path d="M3.6 3.3 4.5 2.4 5.4 3.3"/><path d="M10.6 3.3 11.5 2.4 12.4 3.3"/></g>`
-  const cheeks = `<g class="cheek">${px(2.6, 4.1, 1.7, 0.7, '#F7909F')}${px(11.7, 4.1, 1.7, 0.7, '#F7909F')}</g>`
+  // 半格（2px）精度：每只眼睛一组（高光、下反光跟着一起眨）
+  const eye = (x: number) =>
+    `<g class="eye">${px(x, 2, 1, 2, '#231511')}${px(x, 2, 0.5, 0.5, '#F6E7DC')}${px(x + 0.5, 3.5, 0.5, 0.5, '#4A2E24')}</g>`
+  const eyes = `<g class="eyes"><g class="look">${eye(4)}${eye(11)}</g></g>`
+  const caret = (x: number) =>
+    [[0, 1], [0.5, 0.5], [1, 0], [1.5, 0.5], [2, 1]].map(([dx, dy]) => px(x + dx!, 2.25 + dy!, 0.5, 0.75, '#231511')).join('')
+  const happy = `<g class="happy">${caret(3.5)}${caret(10.5)}</g>`
+  const cheeks = `<g class="cheek">${px(2.5, 4, 1.5, 0.75, '#F7909F')}${px(12, 4, 1.5, 0.75, '#F7909F')}</g>`
   const brows = isStressed
-    ? `<g stroke="#231511" stroke-width=".42" stroke-linecap="round"><line x1="3.4" y1="1.55" x2="5.1" y2="1.05"/><line x1="12.6" y1="1.55" x2="10.9" y2="1.05"/></g>`
+    ? px(3.5, 1.25, 1, 0.5, '#231511') + px(4.5, 1, 0.75, 0.5, '#231511') + px(11.5, 1.25, 1, 0.5, '#231511') + px(10.75, 1, 0.75, 0.5, '#231511')
     : ''
+  const arm = (x: number, tip: number) =>
+    px(tip, 4, 1.5, 2, '#D97757') + px(tip, 4, 1.5, 0.5, '#E99B80') + px(x, 4.5, 2, 0.5, '#D97757') + px(x, 5, 2, 0.5, '#C96B4D') + px(tip, 5.5, 1.5, 0.5, '#BC6448')
+  const foot = (x: number) => px(x, 8.5, 1, 0.5, '#A8553C')
 
   const body =
-    `<g class="legA">${px(3, 7, 1, 2, '#B9644A')}${px(10, 7, 1, 2, '#B9644A')}</g>` +
-    `<g class="legB">${px(5, 7, 1, 2, '#B9644A')}${px(12, 7, 1, 2, '#B9644A')}</g>` +
-    px(2, 0, 12, 1, '#E99B80') +
-    px(2, 1, 12, 5, '#D97757') +
-    px(2, 1, 1, 5, '#DE8264') +
-    px(2, 6, 12, 1, '#BC6448') +
-    `<g class="armL">${px(0, 4, 2, 1, '#D97757')}${px(0, 5, 2, 1, '#BC6448')}</g>` +
-    `<g class="armR">${px(14, 4, 2, 1, '#D97757')}${px(14, 5, 2, 1, '#BC6448')}</g>` +
+    `<g class="legA">${px(3, 7, 1, 2, '#B9644A')}${px(10, 7, 1, 2, '#AE5C43')}${foot(3)}${foot(10)}</g>` +
+    `<g class="legB">${px(5, 7, 1, 2, '#AE5C43')}${px(12, 7, 1, 2, '#B9644A')}${foot(5)}${foot(12)}</g>` +
+    px(2.5, 0, 11, 0.5, '#E99B80') +
+    px(2, 0.5, 12, 6, '#D97757') +
+    px(2, 0.5, 0.5, 5, '#DE8264') +
+    px(2.5, 0.5, 1.5, 0.5, '#DE8264') +
+    px(13.5, 0.5, 0.5, 5, '#C96B4D') +
+    px(2, 5.5, 12, 0.5, '#C96B4D') +
+    px(2, 6, 12, 0.5, '#BC6448') +
+    px(2.5, 6.5, 11, 0.5, '#A8553C') +
+    `<g class="armL">${arm(0, 0.5)}</g>` +
+    `<g class="armR">${arm(14, 14)}</g>` +
     eyes +
-    `<g class="shades"><rect x="2" y="1.85" width="12" height=".45" fill="#141414"/>` +
-    `<rect x="2.9" y="1.55" width="3.5" height="2.3" rx=".45" fill="#141414"/>` +
-    `<rect x="9.6" y="1.55" width="3.5" height="2.3" rx=".45" fill="#141414"/>` +
-    `<rect x="3.4" y="1.95" width="1.2" height=".38" fill="#F6E7DC" opacity=".8"/>` +
-    `<rect x="10.1" y="1.95" width="1.2" height=".38" fill="#F6E7DC" opacity=".8"/></g>` +
+    `<g class="shades">${px(2, 2, 12, 0.5, '#141414')}` +
+    px(3, 1.5, 3.5, 2, '#141414') + px(3.5, 3.5, 2.5, 0.5, '#141414') +
+    px(9.5, 1.5, 3.5, 2, '#141414') + px(10, 3.5, 2.5, 0.5, '#141414') +
+    `<rect x="3.5" y="2" width="1" height=".5" fill="#F6E7DC" opacity=".8"/>` +
+    `<rect x="10" y="2" width="1" height=".5" fill="#F6E7DC" opacity=".8"/></g>` +
     happy +
     cheeks +
     brows +
@@ -658,7 +675,7 @@ function clawd(
   const isDone = pose === 'done'
   const reactionFace = reactionFaceSvg(reaction)
   const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, true)
-  const sleepEyes = isSleeping ? `<g class="sleep-eyes">${px(3.7, 3.1, 1.6, 0.45, '#231511')}${px(10.7, 3.1, 1.6, 0.45, '#231511')}</g>` : ''
+  const sleepEyes = isSleeping ? `<g class="sleep-eyes">${px(3.5, 3, 2, 0.5, '#231511')}${px(10.5, 3, 2, 0.5, '#231511')}</g>` : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
   // 讨糖时：第一下点击是给糖，第二下才空翻
   const flipOn = candy ? 'hit2.click' : 'hit.click'
@@ -701,7 +718,7 @@ function clawd(
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
-    `<ellipse cx="8" cy="9.75" rx="6.3" ry=".55" class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}"/>` +
+    `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}"><rect x="2.5" y="9.5" width="11" height=".5"/><rect x="3.5" y="9.25" width="9" height=".25"/></g>` +
     `<g class="spin"><animateTransform attributeName="transform" type="rotate" from="0 8 4.5" to="360 8 4.5" dur=".7s" begin="${flipOn}" calcMode="spline" keyTimes="0;1" keySplines=".3 .1 .2 1"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
     `<g class="${hopClass}"><g class="tremble"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g></g>` +
@@ -730,6 +747,8 @@ const STYLE =
   BASE_STYLE +
   // Clawd
   `.clawd *{transform-box:fill-box}` +
+  // 像素矩形不做抗锯齿：呼吸、跳这些非整数缩放时边缘不发虚，相邻矩形之间也不露缝（圆角矩形除外）
+  `.breath rect:not([rx]),.shadow rect{shape-rendering:crispEdges}` +
   `.hop,.breath,.tremble{transform-origin:50% 100%}` +
   `.breath{animation:breath 3.2s ease-in-out infinite}.working .breath{animation:breath .9s ease-in-out infinite}` +
   `.hop.idle{animation:idlehop 9s ${OUT} 2s infinite}.hop.once{animation:hop .8s ${OUT} both}` +
@@ -762,7 +781,7 @@ const STYLE =
   `@keyframes shadow{0%{transform:scale(1.1)}35%{transform:scale(.55);opacity:.18}65%{transform:scale(1.08)}100%{transform:none}}` +
   `@keyframes bounce{0%,100%{transform:scale(1.05,.95)}50%{transform:translateY(-2.4px) scale(.97,1.04)}}` +
   `@keyframes bshadow{0%,100%{transform:scale(1.05)}50%{transform:scale(.65);opacity:.22}}` +
-  `@keyframes blink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.12)}}` +
+  `@keyframes blink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.25)}}` +
   `@keyframes look{0%,16%{transform:none}22%,40%{transform:translate(.8px,0)}46%,62%{transform:translate(-.8px,0)}68%,100%{transform:none}}` +
   `@keyframes focus{0%,70%{transform:translate(0,.55px)}76%,92%{transform:translate(.5px,-.1px)}100%{transform:translate(0,.55px)}}` +
   `@keyframes tap{from{transform:none}to{transform:translateY(-.8px)}}` +
@@ -835,6 +854,7 @@ const SLEEP_STYLE =
   `@keyframes sleep-z{0%{opacity:0;transform:translateY(1px)}20%{opacity:.8}100%{opacity:0;transform:translateY(-2.5px)}}`
 const REACTION_STYLE =
   `.reaction .eyes,.reaction .shades{opacity:0;animation:none}.reaction .happy{opacity:0}` +
+  `.reaction .armL rect,.reaction .armR rect,.reaction .legA rect,.reaction .legB rect{shape-rendering:auto}` +
   `.reaction.test-pass .happy{opacity:1}.reaction.test-pass .armL{transform-origin:100% 100%;transform:rotate(42deg) translateY(-.45px)}.reaction.test-pass .armR{transform-origin:0 100%;transform:rotate(-42deg) translateY(-.45px)}` +
   `.reaction.test-pass .hop{animation:reaction-hop .78s ease-in-out infinite}.reaction.test-fail .reaction-x-eyes,.reaction.oops .reaction-x-eyes,.reaction.tantrum .angry-eyes{display:block}` +
   `.clawd.reaction.test-fail .happy,.clawd.reaction.oops .happy,.clawd.reaction.tantrum .happy{opacity:0}` +

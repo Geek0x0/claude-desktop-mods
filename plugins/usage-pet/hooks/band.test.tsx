@@ -1648,6 +1648,25 @@ test('细条里的等级帽子和万圣节巫师帽：顶端不高于节日迷�
   }
 })
 
+test('细条里的 Clawd 画在半格网格上：只用矩形，坐标是 1/4 格的整数倍，并关闭抗锯齿', () => {
+  const looks: [number, boolean, Date | undefined][] = [
+    [1, false, undefined], [2, false, undefined], [3, false, undefined], [5, false, undefined], [10, false, undefined],
+    [1, true, undefined],
+    [1, false, new Date(2026, 11, 25, 12)], [1, false, new Date(2026, 11, 31, 12)], [1, false, new Date(2026, 1, 16, 12)], [1, false, new Date(2026, 5, 1, 23)],
+  ]
+  for (const [level, halloween, at] of looks) {
+    for (const stressed of [false, true]) {
+      // 南瓜桶是矢量画的，不在这条规则里
+      const body = clawdBody(stressed, level, halloween, '', at ? moodAt(at) : undefined, true).split('<g class="hw-pail"')[0]!
+      expect(/<(path|circle|ellipse|line)\b| rx=/.test(body)).toBe(false)
+      for (const m of body.matchAll(/ (?:x|y|width|height)="(-?[\d.]+)"/g)) expect((+m[1]! * 4) % 1).toBe(0)
+    }
+  }
+  const { clawd } = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', { level: 5, title: 'Clawd' })
+  expect(clawd).toContain('.breath rect:not([rx]),.shadow rect{shape-rendering:crispEdges}')
+  expect(clawd).toContain('<g class="shadow idle"><rect x="2.5" y="9.5" width="11" height=".5"/>')
+})
+
 test('战报卡用的全尺寸装扮不变', () => {
   const full = (level: number, halloween = false) => clawdBody(false, level, halloween)
   expect(full(2)).toContain('<rect x="7.75" y="-1.7" width="0.5" height="1.7" fill="#5E9E4B"/>')
