@@ -8,7 +8,7 @@ Mods for the **Code tab of the Claude Desktop app**.
 >
 > **Unofficial.** Not affiliated with or endorsed by Anthropic. Clawd is Anthropic's mascot; the pixel version here is fan-made.
 
-![usage-pet demo: Clawd works with a terminal icon and a purple “×2” subagent badge, asks a question with a blinking “?”, then cheers as the usage readings count up and idle shows the 60m cache countdown](assets/usage-pet-demo.gif)
+![usage-pet demo: the strip goes from idle to Clawd working with a terminal icon, purple dither and a “×2” subagent badge, then asks a question with a “?” and cheers when done, while the gauge arcs update](assets/usage-pet-demo.gif)
 
 ## Mods
 
