@@ -204,7 +204,7 @@ test('细条步行范围：cut 里留足 Clawd 向右跑的空间', () => {
   expect(clawd).not.toBeNull()
   const availableRight = (mini.cut - Number(clawd?.[1])) / Number(clawd?.[2]) - MINI_WALK_X
 
-  expect(mini.clawd).toContain(`translateX(${MINI_WALK_X}px)`)
+  expect(mini.clawd).toContain(`--tx:${MINI_WALK_X}`)
   expect(availableRight).toBe((mini.cut - MINI_X) / MINI_U - MINI_WALK_X)
 })
 
@@ -344,28 +344,28 @@ test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, a
   expect(H_MINI).toBe(25)
   expect(mini).toContain('.mlab{font-size:13px;')
   expect(mini).toContain('.mval{font-size:13px;')
-  expect(mini).toMatch(/<path d="M[\d. ]+A13.5 13.5 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
-  expect(mini).toMatch(/<path d="M[\d. ]+A13.5 13.5 0 1 1 [\d. ]+" pathLength="100" fill="none" stroke="url\(#grad-[^"]+\)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="[\d.]+ 100" class="mfill /)
-  expect(mini).toContain('.mval.marc{font-size:11px;stroke:none}')
-  expect(mini).toContain('.mval.marc.w3{font-size:10px}')
+  expect(mini).toMatch(/<path d="M[\d. ]+A16 16 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
+  expect(mini).toMatch(/<path d="M[\d. ]+A16 16 0 1 1 [\d. ]+" pathLength="100" fill="none" stroke="url\(#grad-[^"]+\)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="[\d.]+ 100" class="mfill /)
+  expect(mini).toContain('.mval.marc{font-size:13.2px;stroke:none}')
+  expect(mini).toContain('.mval.marc.w3{font-size:12px}')
   expect(mini).not.toMatch(/class="mval marc w3">\d{1,2}</)
   const full = bandSvg({ ...bars, to: { ...bars.to, session: { percent: 100 } } } as unknown as Bars, false, 1100)
   expect(full).toContain('class="mval marc w3">100</text>')
   expect(mini).toContain('text-anchor="middle" class="mval marc">42</text>')
-  expect(mini).toContain('y="19" class="mlab"')
+  expect(mini).toContain('y="21.8" class="mlab"')
   // 数字放在弧的开口里，基线与标签相同；"100" 和 "—" 按 textWidth 量，不能比开口净宽大，
   // 字形顶部（约 0.72 × 字号）处弧内缘的宽度也要放得下
-  const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A13.5 13.5 0 1 1 ([\d.]+) /)!
-  const size = 11
-  const gapW = Number(ex) - Number(sx) - 3.5
+  const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A16 16 0 1 1 ([\d.]+) /)!
+  const size = 13.2
+  const gapW = Number(ex) - Number(sx) - 4.2
   expect(textWidth('100', size)).toBeLessThanOrEqual(gapW)
   expect(textWidth('—', size)).toBeLessThanOrEqual(gapW)
-  const cy = Number(sy) - 13.5 * Math.cos((75 * Math.PI) / 180)
+  const cy = Number(sy) - 16 * Math.cos((75 * Math.PI) / 180)
   const baseline = Number(mini.match(/y="([\d.]+)" text-anchor="middle" class="mval marc"/)![1])
   expect(baseline).toBe(Number(mini.match(/y="([\d.]+)" class="mlab"/)![1]))
-  expect(cy - 13.5 - 1.75).toBeGreaterThanOrEqual(0.5)
+  expect(cy - 16 - 2.1).toBeGreaterThanOrEqual(0.39)
   const dyTop = cy - (baseline - 0.72 * size) // 字形顶部在圆心上方多少
-  expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((13.5 - 1.75) ** 2 - dyTop ** 2))
+  expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((16 - 2.1) ** 2 - dyTop ** 2))
   expect(mini).toContain('translate(15 0) scale(2.5)')
 })
 
@@ -396,7 +396,7 @@ test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将�
   const mini = bandSvg(bars(100000), false, 1100)
   const tick = mini.match(/<line x1="([\d.]+)" y1="([\d.]+)" x2="[\d.]+" y2="([\d.]+)" class="compact-tick" transform="rotate\((-?[\d.]+) ([\d.]+) ([\d.]+)\)"\/>/)!
   const [, x1, y1, y2, deg, rcx, rcy] = tick
-  const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A13.5 13.5 0 1 1 ([\d.]+) /)!
+  const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A16 16 0 1 1 ([\d.]+) /)!
   expect(Math.abs(Number(x1) - (Number(sx) + Number(ex)) / 2)).toBeLessThan(0.1)
   expect(rcx).toBe(x1)
   expect(Number(deg)).toBe(0)
@@ -546,7 +546,7 @@ test('需要你、完成、压缩和睡眠：细条画对应姿势并遵守减�
   const states: { activity: Activity; marker?: string; pose: string }[] = [
     { activity: { kind: 'needs-you', icon: 'question' }, marker: 'class="activity-icon question"', pose: '.needs-you .hop{animation:' },
     { activity: { kind: 'done' }, marker: 'class="done-sparkle"', pose: '.done .happy{opacity:1}' },
-    { activity: { kind: 'compacting' }, marker: '.compacting .hop{transform:scale', pose: '@keyframes compacting-squish' },
+    { activity: { kind: 'compacting' }, marker: '.compacting .hop{--sx:1.18', pose: '@keyframes compacting-squish' },
     { activity: { kind: 'sleep' }, marker: 'class="sleep-z"', pose: '.clawd.sleep{opacity:.5}' },
   ]
 
@@ -1677,6 +1677,31 @@ test('细条高 25px：一格 2.5px，Clawd 左缘和两张 SVG 的分界在 120
   const badge = parts.clawd.match(/<g class="agent-count"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/)!
   expect(+badge[2]! + +badge[4]!).toBeLessThanOrEqual(H_MINI)
   expect(+badge[1]! + +badge[3]!).toBeLessThanOrEqual(parts.cut)
+})
+
+test('Clawd 的循环动画只改已注册的自定义属性，不直接做 transform / opacity 动画（否则浏览器合成缩放会把像素弄糊）', () => {
+  const pet = { level: 5, title: 'Clawd' }
+  const stressedBars: Bars = { from: null, to: { contextWindow: 200000, session: { percent: 95 } } }
+  const sources = [
+    bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'idle' }).clawd,
+    bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, undefined, { kind: 'working', icon: 'spinner' }, 0, 0, false).clawd,
+    bandSvgParts(stressedBars, false, 1100, 'zh', pet, undefined, { kind: 'idle' }).clawd,
+    ...(['needs-you', 'done', 'compacting', 'sleep'] as const).map(kind => bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind, icon: kind === 'needs-you' ? 'bang' : undefined }).clawd),
+    ...(['test-pass', 'test-fail', 'oops', 'tantrum'] as const).map(reaction => bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'reaction', reaction }).clawd),
+  ]
+  // 这几个还是直接做 transform / opacity 动画：只在短暂的反应或悬停里出现
+  const direct = new Set(['heart', 'stomp-leg', 'confetti-float', 'steam-puff', 'mood-steam'])
+  const seen = new Set<string>()
+  for (const src of sources) {
+    expect(src).toContain('@property --tx{syntax:"&lt;number&gt;";inherits:false;initial-value:0}')
+    expect(src).toContain('@property --o{syntax:"&lt;number&gt;";inherits:false;initial-value:1}')
+    expect(src.includes('<number>')).toBe(false)
+    for (const m of src.matchAll(/@keyframes ([\w-]+)\{((?:[^{}]*\{[^{}]*\})*)\}/g)) {
+      seen.add(m[1]!)
+      if (!direct.has(m[1]!)) expect(/transform:|opacity:/.test(m[2]!)).toBe(false)
+    }
+  }
+  for (const name of ['breath', 'idlehop', 'hop', 'blink', 'look', 'pace', 'step', 'tap', 'tremble', 'idleshadow', 'aura', 'drip', 'sleep-z', 'done-sparkle', 'needs-hop', 'needs-blink', 'compacting-squish', 'reaction-hop', 'oops-shake', 'tantrum-stomp', 'activity-spin']) expect(seen.has(name)).toBe(true)
 })
 
 test('战报卡用的全尺寸装扮不变', () => {

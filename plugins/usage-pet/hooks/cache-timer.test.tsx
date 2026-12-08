@@ -56,12 +56,12 @@ test('缓存倒计时：Claude 干活时、还没答过时不显示', () => {
 
 test('缓存倒计时：这一块按「标签 + 倒计时」留宽，不压到右边缘', () => {
   const svg = bandSvg(BARS, false, 1100, 'en', undefined, { remainMs: HOUR, ttlMs: HOUR })
-  // 共享组的原点就是倒计时文字的位置；字比数字（13）小，按中线对齐：底线比数字底线（y=19）高 (13-9)×0.36 = 1.44px
+  // 共享组的原点就是倒计时文字的位置；字比数字（13）小，按中线对齐：底线比数字底线（y=21.8）高 (13-9)×0.36 = 1.44px
   const timerPosition = svg.match(/<g class="tm" transform="translate\(([\d.]+) ([\d.]+)\)" style="font-size:9px">/)
   const x = Number(timerPosition?.[1])
-  expect(timerPosition?.[2]).toBe('17.56')
+  expect(timerPosition?.[2]).toBe('20.36')
   expect(svg.match(/class="mlab"/g)?.length).toBeGreaterThan(0)
-  expect(x).toBeGreaterThan(Number(svg.match(/<text x="([\d.]+)" y="19" class="mlab">Cache hit</)?.[1]) + 40)
+  expect(x).toBeGreaterThan(Number(svg.match(/<text x="([\d.]+)" y="21.8" class="mlab">Cache hit</)?.[1]) + 40)
   // 最宽的一档是「cold」：4 个小写字母 × 0.58 × 9px ≈ 20.9px
   expect(x + 4 * 0.58 * 9).toBeLessThanOrEqual(1100 - 14)
   expect(svg).toContain('style="font-size:9px"')

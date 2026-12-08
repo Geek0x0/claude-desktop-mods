@@ -44,19 +44,19 @@ const MINI_ACTIVITY_RESERVE = Math.ceil(
   (MINI_WALK_X + ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - MINI_LAYOUT_W / MINI_U) * MINI_U,
 )
 // 收起条的仪表弧：开口朝下，左下顺时针经顶部到右下，百分比放在开口里
-const MINI_ARC_R = 13.5
-const MINI_ARC_STROKE = 3.5
+const MINI_ARC_R = 16
+const MINI_ARC_STROKE = 4.2
 const MINI_ARC_W = 2 * MINI_ARC_R + MINI_ARC_STROKE
 const MINI_ARC_HALF_GAP = (75 * Math.PI) / 180 // 开口半角（自正下方起），弧共扫 210°
 const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆心的水平偏移
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
-const MINI_ARC_VALUE_SIZE = 11
-const MINI_ARC_VALUE_DROP = 3 // 数字基线在圆心下方
-const MINI_TEXT_BASELINE = 19 // 标签与弧内数字共用；固定值，仪表弧不随细条高度缩放
+const MINI_ARC_VALUE_SIZE = 13.2
+const MINI_ARC_VALUE_DROP = 3.3 // 数字基线在圆心下方
+const MINI_TEXT_BASELINE = 21.8 // 标签与弧内数字共用；固定值：弧顶离上沿 0.4px，弧脚离下沿约 0.3px
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
-// 压缩阈值刻度：径向短线，外端 = 弧外缘（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.5px，避开 "100" 的字形半宽 9
-const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2
-const MINI_TICK_INNER = 10.25
+// 压缩阈值刻度：径向短线，外端比弧外缘内收 0.35px（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.6px，避开 "100" 的字形半宽
+const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2 - 0.35
+const MINI_TICK_INNER = 12.3
 const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
 const MINI_LABEL_SIZE = 13
 const MINI_VALUE_SIZE = 13
@@ -752,21 +752,27 @@ const STYLE =
   `.clawd *{transform-box:fill-box}` +
   // 像素矩形不做抗锯齿：呼吸、跳这些非整数缩放时边缘不发虚，相邻矩形之间也不露缝（圆角矩形除外）
   `.breath rect:not([rx]),.shadow rect{shape-rendering:crispEdges}` +
+  // 动画不直接改 transform / opacity，而是改已注册的自定义属性（--tx/--ty 位移、--sx/--sy 缩放，单位是格；--r 旋转角度；--o 不透明度）：
+  // 直接做 transform / opacity 动画时浏览器会把那一组单独合成一层再插值缩放，连带身体的像素边缘也糊了；改属性则每帧重画，边缘保持锐利。
+  // SVG 是 XML，syntax 里的尖括号要转义
+  ['tx', 'ty', 'r'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:false;initial-value:0}`).join('') +
+  ['sx', 'sy', 'o'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:false;initial-value:1}`).join('') +
+  `.hop,.breath,.tremble,.pace,.armL,.armR,.legA,.legB,.eye,.look,.shades,.shadow,.aura{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scale(var(--sx,1),var(--sy,1))}` +
   `.hop,.breath,.tremble{transform-origin:50% 100%}` +
   `.breath{animation:breath 3.2s ease-in-out infinite}.working .breath{animation:breath .9s ease-in-out infinite}` +
   `.hop.idle{animation:idlehop 9s ${OUT} 2s infinite}.hop.once{animation:hop .8s ${OUT} both}` +
-  `.shadow{fill:#000;opacity:.42;transform-origin:center}.shadow.idle{animation:idleshadow 9s ${OUT} 2s infinite}.shadow.once{animation:shadow .8s ${OUT} both}` +
+  `.shadow{fill:#000;--o:.42;opacity:var(--o,.42);transform-origin:center}.shadow.idle{animation:idleshadow 9s ${OUT} 2s infinite}.shadow.once{animation:shadow .8s ${OUT} both}` +
   `.eye{transform-origin:center;animation:blink 4.6s infinite}.working .eye{animation-duration:3.3s}` +
-  `.look{transition:transform .3s ${OUT};animation:look 7s ease-in-out infinite}.working .look{animation:focus 4s ease-in-out infinite}` +
+  `.look{animation:look 7s ease-in-out infinite}.working .look{animation:focus 4s ease-in-out infinite}` +
   `.happy,.cheek{opacity:0;transition:opacity .18s ease}` +
   // 墨镜不全程戴：空闲时 9 秒一轮「戴着 → 推到额头露出眼睛 → 拉回来」；Claude 干活时推到头顶专心敲代码
   `.shades{opacity:0;transition:opacity .18s ease}.chill .shades{opacity:1;animation:shadesCycle 9s ease-in-out infinite}` +
-  `.chill .eyes{opacity:0;animation:eyesPeek 9s ease-in-out infinite}` +
+  `.chill .eyes{--o:0;opacity:var(--o,0);animation:eyesPeek 9s ease-in-out infinite}` +
   `.chill.working .shades{animation:none;transform:translateY(-1.9px)}.chill.working .eyes{animation:none;opacity:1}` +
   `.chill .breath{animation-duration:5s}.chill .hop.idle{animation-duration:14s}` +
   `.working .armL{animation:tap .24s ease-in-out infinite alternate}.working .armR{animation:tap .24s ease-in-out .12s infinite alternate}` +
   `.working .legA,.working .legB{opacity:0}` +
-  `.aura{opacity:0;transform-origin:center}.working .aura{animation:aura 2.4s ease-in-out infinite}` +
+  `.aura{--o:0;opacity:var(--o,0);transform-origin:center}.working .aura{animation:aura 2.4s ease-in-out infinite}` +
   `.stressed .tremble{animation:tremble .16s linear infinite}` +
   `.heart{opacity:0;transform-origin:center}` +
   `@media (hover:hover){.clawd:hover .hop{animation:bounce .55s cubic-bezier(.3,.7,.4,1) infinite}` +
@@ -775,25 +781,25 @@ const STYLE =
   `.clawd:hover .heart{animation:heart 1.35s ${OUT} infinite}}` +
   `#hit,#hit2,#hit3{cursor:pointer}` +
   // keyframes
-  `@keyframes shadesCycle{0%,50%{transform:none}56%,80%{transform:translateY(-1.9px)}86%,100%{transform:none}}` +
-  `@keyframes eyesPeek{0%,52%{opacity:0}56%,80%{opacity:1}84%,100%{opacity:0}}` +
-  `@keyframes breath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.955)}}` +
-  `@keyframes idlehop{0%,86%,100%{transform:none}88%{transform:scale(1.1,.88)}92%{transform:translateY(-3px) scale(.94,1.08)}96%{transform:scale(1.07,.93)}98%{transform:scale(.98,1.02)}}` +
-  `@keyframes hop{0%{transform:scale(1.12,.86)}35%{transform:translateY(-3.6px) scale(.93,1.09)}65%{transform:scale(1.08,.92)}82%{transform:scale(.98,1.03)}100%{transform:none}}` +
-  `@keyframes idleshadow{0%,86%,100%{transform:none;opacity:.42}92%{transform:scale(.6);opacity:.2}}` +
-  `@keyframes shadow{0%{transform:scale(1.1)}35%{transform:scale(.55);opacity:.18}65%{transform:scale(1.08)}100%{transform:none}}` +
-  `@keyframes bounce{0%,100%{transform:scale(1.05,.95)}50%{transform:translateY(-2.4px) scale(.97,1.04)}}` +
-  `@keyframes bshadow{0%,100%{transform:scale(1.05)}50%{transform:scale(.65);opacity:.22}}` +
-  `@keyframes blink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.25)}}` +
-  `@keyframes look{0%,16%{transform:none}22%,40%{transform:translate(.8px,0)}46%,62%{transform:translate(-.8px,0)}68%,100%{transform:none}}` +
-  `@keyframes focus{0%,70%{transform:translate(0,.55px)}76%,92%{transform:translate(.5px,-.1px)}100%{transform:translate(0,.55px)}}` +
-  `@keyframes tap{from{transform:none}to{transform:translateY(-.8px)}}` +
-  `@keyframes aura{0%,100%{opacity:.15;transform:scale(.92)}50%{opacity:.4;transform:scale(1.06)}}` +
-  `@keyframes tremble{0%,100%{transform:none}25%{transform:translateX(.14px)}75%{transform:translateX(-.14px)}}` +
+  `@keyframes shadesCycle{0%,50%{--ty:0}56%,80%{--ty:-1.9}86%,100%{--ty:0}}` +
+  `@keyframes eyesPeek{0%,52%{--o:0}56%,80%{--o:1}84%,100%{--o:0}}` +
+  `@keyframes breath{0%,100%{--sx:1;--sy:1}50%{--sx:1.03;--sy:.955}}` +
+  `@keyframes idlehop{0%,86%,100%{--ty:0;--sx:1;--sy:1}88%{--ty:0;--sx:1.1;--sy:.88}92%{--ty:-3;--sx:.94;--sy:1.08}96%{--ty:0;--sx:1.07;--sy:.93}98%{--ty:0;--sx:.98;--sy:1.02}}` +
+  `@keyframes hop{0%{--ty:0;--sx:1.12;--sy:.86}35%{--ty:-3.6;--sx:.93;--sy:1.09}65%{--ty:0;--sx:1.08;--sy:.92}82%{--ty:0;--sx:.98;--sy:1.03}100%{--ty:0;--sx:1;--sy:1}}` +
+  `@keyframes idleshadow{0%,86%,100%{--sx:1;--sy:1;--o:.42}92%{--sx:.6;--sy:.6;--o:.2}}` +
+  `@keyframes shadow{0%{--sx:1.1;--sy:1.1}35%{--sx:.55;--sy:.55;--o:.18}65%{--sx:1.08;--sy:1.08}100%{--sx:1;--sy:1}}` +
+  `@keyframes bounce{0%,100%{--ty:0;--sx:1.05;--sy:.95}50%{--ty:-2.4;--sx:.97;--sy:1.04}}` +
+  `@keyframes bshadow{0%,100%{--sx:1.05;--sy:1.05}50%{--sx:.65;--sy:.65;--o:.22}}` +
+  `@keyframes blink{0%,91%,97%,100%{--sy:1}94%{--sy:.25}}` +
+  `@keyframes look{0%,16%{--tx:0}22%,40%{--tx:.8}46%,62%{--tx:-.8}68%,100%{--tx:0}}` +
+  `@keyframes focus{0%,70%{--tx:0;--ty:.55}76%,92%{--tx:.5;--ty:-.1}100%{--tx:0;--ty:.55}}` +
+  `@keyframes tap{from{--ty:0}to{--ty:-.8}}` +
+  `@keyframes aura{0%,100%{--o:.15;--sx:.92;--sy:.92}50%{--o:.4;--sx:1.06;--sy:1.06}}` +
+  `@keyframes tremble{0%,100%{--tx:0}25%{--tx:.34}75%{--tx:-.34}}` +
   `@keyframes heart{0%{opacity:0;transform:scale(.4)}20%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translate(var(--dx),-5px) scale(.8)}}` +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}` +
   `@media (prefers-color-scheme:light){` +
-  `.shadow{opacity:.16}@keyframes idleshadow{0%,86%,100%{transform:none;opacity:.16}92%{transform:scale(.6);opacity:.08}}}`
+  `.shadow{--o:.16}@keyframes idleshadow{0%,86%,100%{--sx:1;--sy:1;--o:.16}92%{--sx:.6;--sy:.6;--o:.08}}}`
 
 const GAUGE_BASE_STYLE =
   BASE_STYLE +
@@ -807,11 +813,11 @@ const COMPACT_TICK_STYLE =
 const MINI_CLAWD_STYLE =
   `.pace{transform-origin:center}.mini.working .pace{animation:pace 3.2s ease-in-out infinite}` +
   `.mini.working .legA,.mini.working .legB{opacity:1}.mini.working .legA{animation:step .3s ease-in-out infinite alternate}.mini.working .legB{animation:step .3s ease-in-out .15s infinite alternate}` +
-  `@keyframes pace{0%{transform:none}46%{transform:translateX(${MINI_WALK_X}px)}50%{transform:translateX(${MINI_WALK_X}px) scaleX(-1)}96%{transform:scaleX(-1)}100%{transform:none}}` +
-  `@keyframes step{from{transform:none}to{transform:translateY(-.9px)}}`
+  `@keyframes pace{0%{--tx:0;--sx:1}46%{--tx:${MINI_WALK_X};--sx:1}50%{--tx:${MINI_WALK_X};--sx:-1}96%{--tx:0;--sx:-1}100%{--tx:0;--sx:1}}` +
+  `@keyframes step{from{--ty:0}to{--ty:-.9}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:10px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:12px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
   `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}}`
 
@@ -841,23 +847,23 @@ const ACTIVITY_STYLE =
   `.activity-icon{shape-rendering:crispEdges}` +
   Object.entries(ACTIVITY_COLORS).map(([code, color]) => `.activity-pixel.pixel-${code.toLowerCase()}{fill:${color}}`).join('') +
   `@media (prefers-color-scheme:light){.activity-pixel.pixel-w,.activity-pixel.pixel-s{fill:#4D4A43}.activity-pixel.pixel-t{fill:#377C60}.activity-pixel.pixel-p{fill:#A84F35}.activity-pixel.pixel-y,.activity-pixel.pixel-a{fill:#8A5B00}.activity-pixel.pixel-g{fill:#4B765D}.activity-pixel.pixel-b{fill:#3C6F92}}` +
-  `.activity-spinner{transform-box:fill-box;transform-origin:center;animation:activity-spin .9s steps(8) infinite}@keyframes activity-spin{to{transform:rotate(360deg)}}`
+  `.activity-spinner{transform-box:fill-box;transform-origin:center;transform:rotate(calc(var(--r,0)*1deg));animation:activity-spin .9s steps(8) infinite}@keyframes activity-spin{to{--r:360}}`
 const NEEDS_STYLE =
-  `.needs-you .eyes{opacity:1;animation:none;transform:scale(1.25);transform-origin:center}.needs-you .shades{opacity:0;animation:none}.needs-you .hop{animation:needs-hop .85s ease-in-out infinite}.needs-you .activity-icon{animation:needs-blink .7s steps(2,end) infinite}` +
-  `@keyframes needs-hop{0%,100%{transform:none}50%{transform:translateY(-1.4px)}}@keyframes needs-blink{0%,49%{opacity:1}50%,100%{opacity:0}}`
+  `.needs-you .eyes{opacity:1;animation:none;transform:scale(1.25);transform-origin:center}.needs-you .shades{opacity:0;animation:none}.needs-you .hop{animation:needs-hop .85s ease-in-out infinite}.needs-you .activity-icon{opacity:var(--o,1);animation:needs-blink .7s steps(2,end) infinite}` +
+  `@keyframes needs-hop{0%,100%{--ty:0}50%{--ty:-1.4}}@keyframes needs-blink{0%,49%{--o:1}50%,100%{--o:0}}`
 const DONE_STYLE =
-  `.done .eyes{opacity:0;animation:none}.done .happy{opacity:1}.done .shades{opacity:0;animation:none}.done-sparkle{opacity:.75;animation:done-sparkle 1.1s ease-in-out infinite}.done-sparkle-pixel{fill:#F2C14E}@media (prefers-color-scheme:light){.done-sparkle-pixel{fill:#8A5B00}}` +
-  `@keyframes done-sparkle{0%,100%{opacity:.4}50%{opacity:1;transform:scale(1.15)}}`
+  `.done .eyes{opacity:0;animation:none}.done .happy{opacity:1}.done .shades{opacity:0;animation:none}.done-sparkle{--o:.75;opacity:var(--o,.75);transform:scale(var(--sx,1),var(--sy,1));animation:done-sparkle 1.1s ease-in-out infinite}.done-sparkle-pixel{fill:#F2C14E}@media (prefers-color-scheme:light){.done-sparkle-pixel{fill:#8A5B00}}` +
+  `@keyframes done-sparkle{0%,100%{--o:.4}50%{--o:1;--sx:1.15;--sy:1.15}}`
 const COMPACTING_STYLE =
-  `.compacting .hop{transform:scale(1.18,.76);transform-origin:50% 100%;animation:compacting-squish .36s ease-in-out infinite alternate}` +
-  `@keyframes compacting-squish{from{transform:scale(1.12,.82)}to{transform:scale(1.24,.7)}}`
+  `.compacting .hop{--sx:1.18;--sy:.76;transform-origin:50% 100%;animation:compacting-squish .36s ease-in-out infinite alternate}` +
+  `@keyframes compacting-squish{from{--sx:1.12;--sy:.82}to{--sx:1.24;--sy:.7}}`
 const SLEEP_STYLE =
-  `.clawd.sleep{opacity:.5}.sleep .eyes{opacity:0;animation:none}.sleep .shades{opacity:0;animation:none}.sleep-eyes{display:block}.sleep .hop,.sleep .pace{animation:none!important;transform:none}.sleep-z{opacity:.8;animation:sleep-z 1.8s ease-out infinite}` +
+  `.clawd.sleep{opacity:.5}.sleep .eyes{opacity:0;animation:none}.sleep .shades{opacity:0;animation:none}.sleep-eyes{display:block}.sleep .hop,.sleep .pace{animation:none!important;transform:none}.sleep-z{--o:.8;opacity:var(--o,.8);transform:translateY(calc(var(--ty,0)*1px));animation:sleep-z 1.8s ease-out infinite}` +
   `.sleep-z-pixel{fill:#F0EEE6}@media (prefers-color-scheme:light){.sleep-z-pixel{fill:#4D4A43}}` +
-  `@keyframes sleep-z{0%{opacity:0;transform:translateY(1px)}20%{opacity:.8}100%{opacity:0;transform:translateY(-2.5px)}}`
+  `@keyframes sleep-z{0%{--o:0;--ty:1}20%{--o:.8}100%{--o:0;--ty:-2.5}}`
 const REACTION_STYLE =
   `.reaction .eyes,.reaction .shades{opacity:0;animation:none}.reaction .happy{opacity:0}` +
-  `.reaction .armL rect,.reaction .armR rect,.reaction .legA rect,.reaction .legB rect{shape-rendering:auto}` +
+  `.reaction.test-pass .armL rect,.reaction.test-pass .armR rect,.reaction.tantrum .legA rect,.reaction.tantrum .legB rect{shape-rendering:auto}` +
   `.reaction.test-pass .happy{opacity:1}.reaction.test-pass .armL{transform-origin:100% 100%;transform:rotate(42deg) translateY(-.45px)}.reaction.test-pass .armR{transform-origin:0 100%;transform:rotate(-42deg) translateY(-.45px)}` +
   `.reaction.test-pass .hop{animation:reaction-hop .78s ease-in-out infinite}.reaction.test-fail .reaction-x-eyes,.reaction.oops .reaction-x-eyes,.reaction.tantrum .angry-eyes{display:block}` +
   `.clawd.reaction.test-fail .happy,.clawd.reaction.oops .happy,.clawd.reaction.tantrum .happy{opacity:0}` +
@@ -867,8 +873,8 @@ const REACTION_STYLE =
   `.tantrum-steam .steam-pixel-mid{fill:#B4B1A8}.tantrum-steam .steam-pixel-dark{fill:#8C8A84}.tantrum-steam .steam-pixel-light{fill:#D4D1C9}` +
   `.reaction-pixel-blue{fill:#69A9D0}.reaction-pixel-gold{fill:#F2C14E}.reaction-pixel-green{fill:#91BDA2}` +
   `@media (prefers-color-scheme:light){.tantrum-steam .steam-pixel-mid{fill:#6C6962}.tantrum-steam .steam-pixel-dark{fill:#77746C}.tantrum-steam .steam-pixel-light{fill:#5E5B54}.reaction-pixel-blue{fill:#3C6F92}.reaction-pixel-gold{fill:#8A5B00}.reaction-pixel-green{fill:#4B765D}}` +
-  `@keyframes reaction-hop{0%,100%{transform:none}50%{transform:translateY(-1.5px)}}@keyframes oops-shake{0%,100%{transform:none}25%{transform:translateX(-.55px)}75%{transform:translateX(.55px)}}` +
-  `@keyframes tantrum-stomp{0%,100%{transform:translateY(0)}50%{transform:translateY(-.45px)}}@keyframes stomp-leg{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}` +
+  `@keyframes reaction-hop{0%,100%{--ty:0}50%{--ty:-1.5}}@keyframes oops-shake{0%,100%{--tx:0}25%{--tx:-.55}75%{--tx:.55}}` +
+  `@keyframes tantrum-stomp{0%,100%{--ty:0}50%{--ty:-.45}}@keyframes stomp-leg{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}` +
   `@keyframes confetti-float{from{transform:translateY(0) rotate(0)}to{transform:translateY(-1px) rotate(18deg)}}@keyframes steam-puff{from{opacity:.5;transform:translateY(0)}to{opacity:1;transform:translateY(-1px)}}`
 const MOOD_STYLE =
   `.mood-coffee{shape-rendering:crispEdges}.mood-steam{transform-origin:center;animation:mood-steam 2.6s ease-in-out infinite}` +
@@ -877,8 +883,8 @@ const MOOD_STYLE =
   `@media (prefers-color-scheme:light){.mood-gold{fill:#8A5B00}.mood-cake-rim{fill:#B07A1E}.mood-string{stroke:#8A7A55}.mood-string-fill{fill:#8A7A55}.mood-blue{fill:#3C6F92}.mood-paper-white{fill:#514E47}.mood-coffee-cup{fill:#5A4638}.mood-coffee-handle{stroke:#5A4638}.mood-steam{stroke:#6B6862}}` +
   `@keyframes mood-steam{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.8;transform:translateY(-.7px)}}`
 const SWEAT_STYLE =
-  `.sweat{fill:#8FD0FF}.sweat{animation:drip 1.5s ease-in infinite}` +
-  `@keyframes drip{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:0;transform:translateY(2.4px)}}` +
+  `.sweat{fill:#8FD0FF}.sweat{opacity:var(--o,1);transform:translateY(calc(var(--ty,0)*1px));animation:drip 1.5s ease-in infinite}` +
+  `@keyframes drip{0%{--o:0;--ty:0}20%{--o:1}100%{--o:0;--ty:2.4}}` +
   `@media (prefers-color-scheme:light){.sweat{fill:#2D7FB8}}`
 
 function activityStyle(activity?: Activity, showIcon = true): string {

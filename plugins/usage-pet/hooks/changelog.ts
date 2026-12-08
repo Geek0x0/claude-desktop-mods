@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.4.0',
+    notes: {
+      zh: ['仪表弧和弧内数字放大约 20%（弧半径 13.5→16，线宽 3.5→4.2，数字 11→13.2px），标签大小不变', 'Clawd 动起来也保持清晰：呼吸、小跳、小跑、眨眼等动画改为每帧重画，不再被浏览器合成缩放而发虚；额度告急时的发抖改为 1 个像素的幅度'],
+      en: ['The gauge arcs and the numbers inside them are about 20% larger (arc radius 13.5→16, stroke 3.5→4.2, numbers 11→13.2px); labels keep their size', 'Clawd stays crisp while moving: breathing, hopping, pacing, blinking and the other animations now repaint every frame instead of being scaled by the compositor, which blurred the pixels; the tremble near a limit is now one pixel wide'],
+    },
+  },
+  {
     version: '2.3.0',
     notes: {
       zh: ['信息栏细条的高度从 30px 改为 25px：Clawd 相应变小，仪表弧和文字大小不变；在 Desktop 120% 缩放下，Clawd 的像素细节正好对齐屏幕像素'],
