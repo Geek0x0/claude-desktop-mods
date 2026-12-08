@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.0.1',
+    notes: {
+      zh: ['细条里，等级帽子（小芽、帽子、皇冠）和万圣节巫师帽现在完整显示，不再被顶端裁掉', '春节、端午、中秋的手持小物件更大更好认（灯笼、粽子、月饼），春节帽改为传统的黑色小帽'],
+      en: ['In the strip, the level hats (sprout, cap, crown) and the Halloween witch hat are now fully visible instead of clipped at the top', 'The Spring Festival, Dragon Boat and Mid-Autumn hand items are larger and easier to recognise (lantern, zongzi, mooncake), and the Spring Festival cap is now a traditional black skullcap'],
+    },
+  },
+  {
     version: '2.0.0',
     notes: {
       zh: [

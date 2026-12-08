@@ -5,6 +5,7 @@ import type { Activity, Bars } from '../types'
 import { moodAt } from './mood'
 import {
   bandSvgParts,
+  clawdBody,
   MINI_U,
   MINI_WALK_X,
   MINI_X,
@@ -1616,4 +1617,61 @@ test('细条：窄窗口先去掉预测耗尽提示，再降档，不会少一�
   const narrow = bandSvgParts(bars, false, 270, 'en', undefined, undefined, undefined, PACE_NOW).gauges
   expect(narrow).not.toContain('class="warn"')
   expect(itemCount(narrow)).toBeGreaterThanOrEqual(2)
+})
+
+// Topmost y of the SVG shapes in a fragment (rect y, circle cy-r, path d coordinates).
+const topY = (svg: string): number => {
+  const ys: number[] = []
+  for (const m of svg.matchAll(/<rect [^>]*?\by="(-?[\d.]+)"/g)) ys.push(+m[1]!)
+  for (const m of svg.matchAll(/<circle [^>]*?cy="(-?[\d.]+)" r="(-?[\d.]+)"/g)) ys.push(+m[1]! - +m[2]!)
+  for (const m of svg.matchAll(/ d="([^"]+)"/g)) {
+    for (const seg of m[1]!.matchAll(/([MLQVHZ])([^MLQVHZ]*)/g)) {
+      const n = (seg[2]!.match(/-?\d*\.?\d+/g) ?? []).map(Number)
+      if (seg[1] === 'V') ys.push(...n)
+      else if (seg[1] !== 'H') ys.push(...n.filter((_, i) => i % 2 === 1))
+    }
+  }
+  return Math.min(...ys)
+}
+
+test('细条里的等级帽子和万圣节巫师帽：顶端不高于节日迷你帽，不被细条上沿裁掉', () => {
+  const base = clawdBody(false, 1, false, '', undefined, true)
+  const moods = [new Date(2026, 11, 25, 12), new Date(2026, 11, 31, 12), new Date(2026, 1, 16, 12), new Date(2026, 5, 1, 23)]
+  const bound = Math.min(...moods.map((d) => topY(clawdBody(false, 1, false, '', moodAt(d), true).slice(base.length))))
+  expect(bound).toBeLessThan(0.1)
+  for (const [level, halloween] of [[2, false], [5, false], [10, false], [1, true]] as const) {
+    const hat = clawdBody(false, level, halloween, '', undefined, true).slice(base.length).split('<g class="hw-pail"')[0]!
+    expect(topY(hat)).toBeGreaterThanOrEqual(bound)
+    expect(topY(hat)).toBeLessThan(1)
+  }
+})
+
+test('战报卡用的全尺寸装扮不变', () => {
+  const full = (level: number, halloween = false) => clawdBody(false, level, halloween)
+  expect(full(2)).toContain('<rect x="7.75" y="-1.7" width="0.5" height="1.7" fill="#5E9E4B"/>')
+  expect(full(5)).toContain('<rect x="3.4" y="-1.8" width="9" height="1.9" rx=".8" fill="#3E6FD8"/>')
+  expect(full(10)).toContain('<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>')
+  expect(full(1, true)).toContain('<path d="M5.4-.6 10.6-.6 9.5-3 11.3-3.8 8.7-3.4Z" fill="#3B2A55"/>')
+  expect(topY(full(10))).toBeLessThan(-2.9)
+})
+
+test('节日手持物件：在细条内（y 0..10 格），不压到活动图标框；春节帽是黑色', () => {
+  const iconBottom = 0.15 + 7 * 0.75 // ACTIVITY_ICON_Y + 7 cells * .75
+  const items = [
+    ['mood-lantern', new Date(2026, 1, 17, 12)],
+    ['mood-zongzi', new Date(2026, 5, 19, 12)],
+    ['mood-mooncake', new Date(2026, 8, 25, 12)],
+  ] as const
+  for (const [cls, at] of items) {
+    const svg = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 't', mood: moodAt(at) }).clawd
+    const group = svg.match(new RegExp(`<g class="${cls}" transform="translate\\(([\\d.]+) ([\\d.]+)\\)">(.*?)</g>`))!
+    const oy = +group[2]!
+    const ys: number[] = []
+    for (const m of group[3]!.matchAll(/<rect [^>]*?\by="(-?[\d.]+)" width="[\d.]+" height="([\d.]+)"/g)) ys.push(+m[1]!, +m[1]! + +m[2]!)
+    for (const m of group[3]!.matchAll(/<(?:circle|ellipse) [^>]*?cy="([\d.]+)" r(?:y)?="([\d.]+)"/g)) ys.push(+m[1]! - +m[2]!, +m[1]! + +m[2]!)
+    expect(oy + Math.min(...ys)).toBeGreaterThanOrEqual(iconBottom)
+    expect(oy + Math.max(...ys)).toBeLessThanOrEqual(10)
+  }
+  const cap = clawdBody(false, 1, false, '', moodAt(new Date(2026, 1, 17, 12)), true)
+  expect(cap).toContain('fill="#1E1B1A"')
 })

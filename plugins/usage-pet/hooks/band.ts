@@ -186,16 +186,28 @@ function moodForClawd(isWorking: boolean, activity: Activity | undefined, pet?: 
 
 // 手持小物件（右钳子旁，3×3 格内）：节日物件优先，其次早晨咖啡
 const HOLIDAY_ITEMS: Partial<Record<NonNullable<Mood['holiday']>, string>> = {
+  // 灯笼：横向红椭圆 + 上下金色平盖 + 竖肋 + 长流苏（约 3.5×4 格）
   'spring-festival':
-    `<g class="mood-lantern" transform="translate(14.2 4.5)"><rect x="1.05" y="0" width=".3" height=".55" class="mood-gold"/>` +
-    `<rect x=".2" y=".6" width="2" height="1.7" rx=".7" fill="#D94343"/><rect x=".7" y=".5" width="1" height=".3" class="mood-gold"/>` +
-    `<rect x=".7" y="2.2" width="1" height=".3" class="mood-gold"/><rect x="1.05" y="2.5" width=".3" height=".5" class="mood-gold"/></g>`,
+    `<g class="mood-lantern" transform="translate(14.2 5.5)"><rect x="1.55" y="0" width=".4" height=".45" class="mood-gold"/>` +
+    `<rect x=".8" y=".4" width="1.9" height=".45" class="mood-gold"/>` +
+    `<ellipse cx="1.75" cy="1.85" rx="1.75" ry="1.05" fill="#E03A3A"/>` +
+    `<path d="M1.2 .85Q.75 1.85 1.2 2.85M2.3 .85Q2.75 1.85 2.3 2.85" stroke="#A82222" stroke-width=".25" fill="none"/>` +
+    `<rect x=".8" y="2.85" width="1.9" height=".4" class="mood-gold"/>` +
+    `<rect x="1.55" y="3.25" width=".4" height=".75" class="mood-gold"/><rect x="1.15" y="3.7" width="1.2" height=".3" class="mood-gold"/></g>`,
+  // 月饼：深金棕圆饼 + 浅色像素缺口花边 + 中央小方印（约 3.6×3.6 格）
   'mid-autumn':
-    `<g class="mood-mooncake" transform="translate(14.2 4.5)"><circle cx="1.3" cy="1.8" r="1.2" fill="#C98A3E"/>` +
-    `<circle cx="1.3" cy="1.8" r=".65" fill="#A8692A"/><rect x="1" y="1.5" width=".6" height=".6" fill="#C98A3E"/></g>`,
+    `<g class="mood-mooncake" transform="translate(14.2 5.5)"><circle cx="1.8" cy="2" r="1.8" class="mood-cake-rim"/>` +
+    [[1.55, .2, .5, .4], [1.55, 3.4, .5, .4], [0, 1.75, .4, .5], [3.2, 1.75, .4, .5], [.45, .55, .4, .4], [2.75, .55, .4, .4], [.45, 3.05, .4, .4], [2.75, 3.05, .4, .4]]
+      .map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#6B3E14"/>`)
+      .join('') +
+    `<circle cx="1.8" cy="2" r="1.3" fill="#8F5518"/><rect x="1.3" y="1.5" width="1" height="1" fill="#E8C77A"/></g>`,
+  // 粽子：宽扁的三角锥（两种叶绿 + 斜纹），米色绳子交叉捆扎（约 3.5×3.5 格）
   'dragon-boat':
-    `<g class="mood-zongzi" transform="translate(14.2 4.5)"><path d="M1.3.4 2.6 2.9H0Z" fill="#5E9E4B"/>` +
-    `<path d="M1.3.4 1.9 2.9H1.2Z" fill="#477A38"/><rect x=".35" y="1.9" width="1.9" height=".3" fill="#D94343"/></g>`,
+    `<g class="mood-zongzi" transform="translate(14.2 5.5)"><path d="M1.3.5Q2.4.9 3.5 3.5H0Q.5 1.4 1.3.5Z" fill="#7BC163"/>` +
+    `<path d="M1.3.5Q2.4.9 3.5 3.5H1.9Z" fill="#4E8A3C"/>` +
+    `<path d="M.9 2.5 2.4 1.9M.5 3.1 3 2.3" stroke="#3E7030" stroke-width=".22" fill="none"/>` +
+    `<path d="M.5 3.35 2.6 1.35M2.9 3.35.9 1.3" class="mood-string" stroke-width=".3" fill="none"/>` +
+    `<rect x="1.1" y=".1" width=".4" height=".5" class="mood-string-fill"/></g>`,
 }
 
 function moodEffectsSvg(mood: Mood | undefined): string {
@@ -404,6 +416,32 @@ const WITCH_HAT =
   px(2.6, -0.8, 10.8, 0.8, '#2A1E3D') +
   `<rect x="5.7" y="-1.45" width="4.6" height=".55" class="halloween-orange"/>` +
   `<rect x="7.6" y="-1.5" width=".9" height=".65" class="halloween-gold"/>`
+const SPROUT = px(7.75, -1.7, 0.5, 1.7, '#5E9E4B') + px(6.3, -2.3, 1.4, 0.7, '#7BC163') + px(8.3, -2.8, 1.4, 0.7, '#8ED073')
+const CAP =
+  `<rect x="3.4" y="-1.8" width="9" height="1.9" rx=".8" fill="#3E6FD8"/>` +
+  px(4.2, -1.45, 2.2, 0.35, '#7FA3EC') +
+  `<rect x="10.6" y="-.45" width="4.4" height=".6" rx=".25" fill="#2B57B3"/>` +
+  `<rect x="7.6" y="-2.15" width=".8" height=".45" rx=".2" fill="#2B57B3"/>`
+const CROWN =
+  `<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>` +
+  px(4.2, -0.55, 7.6, 0.55, '#D9A23A') +
+  px(7.6, -1.5, 0.8, 0.8, '#E5484D') +
+  px(5.1, -1, 0.6, 0.6, '#5FB0F0') +
+  px(10.3, -1, 0.6, 0.6, '#5FB0F0')
+// 细条里的版本：和 MINI_* 节日帽同一高度范围（顶端不高于 y=-.3），不被细条上沿裁掉
+const MINI_SPROUT = px(7.8, 0.3, 0.4, 1.2, '#5E9E4B') + px(6.6, 0.2, 1.2, 0.6, '#7BC163') + px(8.2, 0, 1.2, 0.6, '#8ED073')
+const MINI_CAP =
+  `<rect x="3.8" y=".1" width="8.4" height="1.4" rx=".6" fill="#3E6FD8"/>` +
+  px(4.6, 0.4, 1.6, 0.3, '#7FA3EC') +
+  `<rect x="10.4" y="1.15" width="4" height=".45" rx=".2" fill="#2B57B3"/>`
+const MINI_CROWN =
+  `<path d="M4.6 1.5V.2L6.2.9 8 .05 9.8.9 11.4.2V1.5Z" fill="#F2C14E"/>` +
+  px(4.6, 1.1, 6.8, 0.4, '#D9A23A') +
+  px(7.7, 0.7, 0.6, 0.5, '#E5484D')
+const MINI_WITCH_HAT =
+  `<path d="M5.8 1.2 9 -.2 10.2 1.2Z" fill="#3B2A55"/><path d="M9 -.2 10.7.2 9.9.7Z" fill="#2A1E3D"/>` +
+  px(3.6, 1.05, 8.8, 0.45, '#2A1E3D') +
+  `<rect x="6.3" y=".8" width="3.2" height=".3" class="halloween-orange"/>`
 const SANTA_HAT =
   `<g class="mood-hat santa"><path d="M4.4-.25H12L10.5-2.1Q8.5-3.1 6.5-1.55Z" fill="#D94343"/>` +
   `<rect x="3.7" y="-.65" width="9.2" height=".75" class="mood-paper-white"/>` +
@@ -420,12 +458,12 @@ const NIGHTCAP =
   px(3.6, -0.65, 8.8, 0.6, '#293F79') +
   `<circle cx="13.2" cy="-2.65" r=".55" class="mood-paper-white"/></g>`
 const SPRING_HAT =
-  `<g class="mood-hat spring-festival"><path d="M4.4-.2Q4.6-2.4 8-2.5 11.4-2.4 11.6-.2Z" fill="#D94343"/>` +
-  px(4.2, -0.65, 7.6, 0.6, '#B22B2B') +
-  `<rect x="6.2" y="-1.25" width="3.6" height=".4" class="mood-gold"/>` +
-  `<circle cx="8" cy="-2.75" r=".5" class="mood-gold"/></g>`
+  `<g class="mood-hat spring-festival"><path d="M4.4-.2Q4.6-2.4 8-2.5 11.4-2.4 11.6-.2Z" fill="#1E1B1A" stroke="#55504C" stroke-width=".15"/>` +
+  px(4.2, -0.65, 7.6, 0.6, '#322E2C') +
+  `<path d="M8-2.5V-.65" stroke="#55504C" stroke-width=".15" fill="none"/>` +
+  `<circle cx="8" cy="-2.75" r=".5" fill="#E5484D"/></g>`
 const MINI_SPRING_HAT =
-  `<g class="mood-hat spring-festival"><path d="M5 1.25Q5.3.15 8 .15 10.7.15 11 1.25Z" fill="#D94343"/><rect x="4.5" y="1.05" width="7" height=".35" fill="#B22B2B"/><circle cx="8" cy=".1" r=".35" class="mood-gold"/></g>`
+  `<g class="mood-hat spring-festival"><path d="M5 1.25Q5.3.15 8 .15 10.7.15 11 1.25Z" fill="#1E1B1A" stroke="#55504C" stroke-width=".12"/><rect x="4.5" y="1.05" width="7" height=".35" fill="#322E2C"/><circle cx="8" cy=".1" r=".35" fill="#E5484D"/></g>`
 const MINI_SANTA_HAT =
   `<g class="mood-hat santa"><path d="M5 1.2 8 .15 11 1.2Z" fill="#D94343"/><rect x="4.4" y="1.05" width="7.2" height=".5" class="mood-paper-white"/><circle cx="8" cy=".1" r=".35" class="mood-paper-white"/></g>`
 const MINI_PARTY_HAT =
@@ -454,22 +492,10 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
         : mood?.timeOfDay === 'night'
           ? mini ? MINI_NIGHTCAP : NIGHTCAP
           : ''
-  const hat = halloween
-    ? WITCH_HAT
-    : moodHat || (head === 'sprout'
-      ? px(7.75, -1.7, 0.5, 1.7, '#5E9E4B') + px(6.3, -2.3, 1.4, 0.7, '#7BC163') + px(8.3, -2.8, 1.4, 0.7, '#8ED073')
-      : head === 'cap'
-        ? `<rect x="3.4" y="-1.8" width="9" height="1.9" rx=".8" fill="#3E6FD8"/>` +
-          px(4.2, -1.45, 2.2, 0.35, '#7FA3EC') +
-          `<rect x="10.6" y="-.45" width="4.4" height=".6" rx=".25" fill="#2B57B3"/>` +
-          `<rect x="7.6" y="-2.15" width=".8" height=".45" rx=".2" fill="#2B57B3"/>`
-        : head === 'crown'
-          ? `<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>` +
-            px(4.2, -0.55, 7.6, 0.55, '#D9A23A') +
-            px(7.6, -1.5, 0.8, 0.8, '#E5484D') +
-            px(5.1, -1, 0.6, 0.6, '#5FB0F0') +
-            px(10.3, -1, 0.6, 0.6, '#5FB0F0')
-          : '')
+  const levelHat = mini
+    ? head === 'sprout' ? MINI_SPROUT : head === 'cap' ? MINI_CAP : head === 'crown' ? MINI_CROWN : ''
+    : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : head === 'crown' ? CROWN : ''
+  const hat = halloween ? (mini ? MINI_WITCH_HAT : WITCH_HAT) : moodHat || levelHat
   const tie = bowtie
     ? `<path d="M6.4 5.3 7.8 5.85 6.4 6.4Z" fill="#E5484D"/><path d="M9.6 5.3 8.2 5.85 9.6 6.4Z" fill="#E5484D"/>` + px(7.6, 5.55, 0.8, 0.6, '#B83238')
     : ''
@@ -819,9 +845,9 @@ const REACTION_STYLE =
   `@keyframes confetti-float{from{transform:translateY(0) rotate(0)}to{transform:translateY(-1px) rotate(18deg)}}@keyframes steam-puff{from{opacity:.5;transform:translateY(0)}to{opacity:1;transform:translateY(-1px)}}`
 const MOOD_STYLE =
   `.mood-coffee{shape-rendering:crispEdges}.mood-steam{transform-origin:center;animation:mood-steam 2.6s ease-in-out infinite}` +
-  `.mood-gold{fill:#F2C14E}.mood-blue{fill:#69A9D0}` +
+  `.mood-gold{fill:#F2C14E}.mood-blue{fill:#69A9D0}.mood-cake-rim{fill:#D9A441}.mood-string{stroke:#E8DCC0}.mood-string-fill{fill:#E8DCC0}` +
   `.mood-paper-white{fill:#F4F2EC}.mood-coffee-cup{fill:#E7DDD0}.mood-coffee-handle{stroke:#E7DDD0}.mood-steam{stroke:#D4D1C9}` +
-  `@media (prefers-color-scheme:light){.mood-gold{fill:#8A5B00}.mood-blue{fill:#3C6F92}.mood-paper-white{fill:#514E47}.mood-coffee-cup{fill:#5A4638}.mood-coffee-handle{stroke:#5A4638}.mood-steam{stroke:#6B6862}}` +
+  `@media (prefers-color-scheme:light){.mood-gold{fill:#8A5B00}.mood-cake-rim{fill:#B07A1E}.mood-string{stroke:#8A7A55}.mood-string-fill{fill:#8A7A55}.mood-blue{fill:#3C6F92}.mood-paper-white{fill:#514E47}.mood-coffee-cup{fill:#5A4638}.mood-coffee-handle{stroke:#5A4638}.mood-steam{stroke:#6B6862}}` +
   `@keyframes mood-steam{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.8;transform:translateY(-.7px)}}`
 const SWEAT_STYLE =
   `.sweat{fill:#8FD0FF}.sweat{animation:drip 1.5s ease-in infinite}` +
