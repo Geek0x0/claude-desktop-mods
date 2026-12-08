@@ -415,8 +415,8 @@ test('圆环和细条：展开尺寸、描边、文字与进度条都按新比�
   expect(expanded).toContain('translate(22 21.5) scale(4.5)')
   expect(mini).toContain('.mlab{font-size:13px;')
   expect(mini).toContain('.mval{font-size:13px;')
-  expect(mini).toMatch(/<path d="M[\d. ]+A12 12 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
-  expect(mini).toMatch(/<path d="M[\d. ]+A12 12 0 1 1 [\d. ]+" pathLength="100" fill="none" stroke="url\(#grad-[^"]+\)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="[\d.]+ 100" class="mfill /)
+  expect(mini).toMatch(/<path d="M[\d. ]+A13.5 13.5 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
+  expect(mini).toMatch(/<path d="M[\d. ]+A13.5 13.5 0 1 1 [\d. ]+" pathLength="100" fill="none" stroke="url\(#grad-[^"]+\)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="[\d.]+ 100" class="mfill /)
   expect(mini).toContain('.mval.marc{font-size:11px;stroke:none}')
   expect(mini).toContain('.mval.marc.w3{font-size:10px}')
   expect(mini).not.toMatch(/class="mval marc w3">\d{1,2}</)
@@ -426,17 +426,17 @@ test('圆环和细条：展开尺寸、描边、文字与进度条都按新比�
   expect(mini).toContain('y="19" class="mlab"')
   // 数字放在弧的开口里，基线与标签相同；"100" 和 "—" 按 textWidth 量，不能比开口净宽大，
   // 字形顶部（约 0.72 × 字号）处弧内缘的宽度也要放得下
-  const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A12 12 0 1 1 ([\d.]+) /)!
+  const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A13.5 13.5 0 1 1 ([\d.]+) /)!
   const size = 11
-  const gapW = Number(ex) - Number(sx) - 2.5
+  const gapW = Number(ex) - Number(sx) - 3.5
   expect(textWidth('100', size)).toBeLessThanOrEqual(gapW)
   expect(textWidth('—', size)).toBeLessThanOrEqual(gapW)
-  const cy = Number(sy) - 12 * Math.cos((75 * Math.PI) / 180)
+  const cy = Number(sy) - 13.5 * Math.cos((75 * Math.PI) / 180)
   const baseline = Number(mini.match(/y="([\d.]+)" text-anchor="middle" class="mval marc"/)![1])
   expect(baseline).toBe(Number(mini.match(/y="([\d.]+)" class="mlab"/)![1]))
-  expect(cy - 12 - 1.25).toBeGreaterThanOrEqual(1)
+  expect(cy - 13.5 - 1.75).toBeGreaterThanOrEqual(0.5)
   const dyTop = cy - (baseline - 0.72 * size) // 字形顶部在圆心上方多少
-  expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((12 - 1.25) ** 2 - dyTop ** 2))
+  expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((13.5 - 1.75) ** 2 - dyTop ** 2))
   expect(mini).toContain('translate(14 0) scale(3)')
   expect(MIN_BAND_W_WITH_ACTIVITY).toBe(398)
   expect(MIN_BAND_W_WITH_FABLE_AND_ACTIVITY).toBe(462)
@@ -471,11 +471,11 @@ test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将�
   const mini = bandSvg(bars(100000), false, 1100, true)
   const tick = mini.match(/<line x1="([\d.]+)" y1="([\d.]+)" x2="[\d.]+" y2="([\d.]+)" class="compact-tick" transform="rotate\((-?[\d.]+) ([\d.]+) ([\d.]+)\)"\/>/)!
   const [, x1, y1, y2, deg, rcx, rcy] = tick
-  const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A12 12 0 1 1 ([\d.]+) /)!
+  const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A13.5 13.5 0 1 1 ([\d.]+) /)!
   expect(Math.abs(Number(x1) - (Number(sx) + Number(ex)) / 2)).toBeLessThan(0.1)
   expect(rcx).toBe(x1)
   expect(Number(deg)).toBe(0)
-  expect(Number(y1)).toBeGreaterThanOrEqual(1)
+  expect(Number(y1)).toBeGreaterThanOrEqual(0.75) // 含 0.75 线帽仍在带内
   expect(Number(y2)).toBeGreaterThan(Number(y1))
   expect(Number(rcy) - Number(y2)).toBeGreaterThan(9)
   expect(mini).toContain('.compact-tick{stroke:#B4B1A8')

@@ -59,19 +59,19 @@ const RING_CX_OFFSET = RING_W / 2
 const RING_CY = H / 2
 const STACKED_RING_CY = R + 5
 // 收起条的仪表弧：开口朝下，左下顺时针经顶部到右下，百分比放在开口里
-const MINI_ARC_R = 12
-const MINI_ARC_STROKE = 2.5
+const MINI_ARC_R = 13.5
+const MINI_ARC_STROKE = 3.5
 const MINI_ARC_W = 2 * MINI_ARC_R + MINI_ARC_STROKE
 const MINI_ARC_HALF_GAP = (75 * Math.PI) / 180 // 开口半角（自正下方起），弧共扫 210°
 const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆心的水平偏移
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
 const MINI_ARC_VALUE_SIZE = 11
-const MINI_ARC_VALUE_DROP = 4 // 数字基线在圆心下方
+const MINI_ARC_VALUE_DROP = 3 // 数字基线在圆心下方
 const MINI_TEXT_BASELINE = H_MINI / 2 + 4 // 标签与弧内数字共用
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
-// 压缩阈值刻度：径向短线，外端离圆心 14（顶部 y≥1，带线帽仍在 30px 内），内端 9.75（离开 "100" 的字形半宽 9）
-const MINI_TICK_OUTER = 14
-const MINI_TICK_INNER = 9.75
+// 压缩阈值刻度：径向短线，外端 = 弧外缘（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.5px，避开 "100" 的字形半宽 9
+const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2
+const MINI_TICK_INNER = 10.25
 const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
 const C = 2 * Math.PI * R
 const NUM_SIZE = 12

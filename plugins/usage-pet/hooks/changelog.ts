@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.22.1',
+    notes: {
+      zh: ['收起的细条里，仪表弧画得更大更粗，更醒目'],
+      en: ["In the collapsed strip, the gauge arcs are now larger and thicker so they stand out more"],
+    },
+  },
+  {
     version: '1.22.0',
     notes: {
       zh: ['收起的细条里，进度条换成底部开口的小仪表弧，读数放在开口里；上下文的弧上还会标出自动压缩的位置'],
