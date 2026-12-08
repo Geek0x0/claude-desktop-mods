@@ -3,7 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { Bars } from '../types'
-import { bandSvgParts } from './band'
+import { bandSvgParts, MIN_BAND_W } from './band'
 
 // 已验证的 Ultra 账号实测（2.1.317，10 月 Max 20x 改名 Ultra 后）：响应里只有 seven_day，没有 five_hour
 
@@ -172,8 +172,8 @@ test('窄窗口：没有 5 小时额度时按优先级收，保留上下文与�
       noFiveHour: true,
     },
   } as unknown as Bars
-  // 270 正好是只放得下两块的最小宽度（band.test.tsx 窄窗口用例的下限）
-  const parts = bandSvgParts(bars, false, 270, 'zh', undefined, undefined, undefined, 0)
+  // MIN_BAND_W 正好是只放得下两块的最小宽度（band.test.tsx 窄窗口用例的下限）
+  const parts = bandSvgParts(bars, false, MIN_BAND_W, 'zh', undefined, undefined, undefined, 0)
 
   expect(parts.hidden).toHaveLength(1)
   expect(parts.hidden[0]).toContain('缓存命中')

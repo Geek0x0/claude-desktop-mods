@@ -46,7 +46,7 @@ test('缓存倒计时：中文、收起的细条上也有，已过期直接显�
   expect(visibleFrom(zh, '4分')?.[1]).toBe('0.00')
   expect(zh).toContain('缓存从上次回复起保持约 5 分钟')
   const cold = bandSvg(BARS, false, 1100, 'zh', undefined, { remainMs: -1000, ttlMs: HOUR })
-  expect(cold).toContain('class="tm cold" style="font-size:9px">已过期</text>')
+  expect(cold).toContain('class="tm cold" style="font-size:11px">已过期</text>')
 })
 
 test('缓存倒计时：Claude 干活时、还没答过时不显示', () => {
@@ -56,15 +56,15 @@ test('缓存倒计时：Claude 干活时、还没答过时不显示', () => {
 
 test('缓存倒计时：这一块按「标签 + 倒计时」留宽，不压到右边缘', () => {
   const svg = bandSvg(BARS, false, 1100, 'en', undefined, { remainMs: HOUR, ttlMs: HOUR })
-  // 共享组的原点就是倒计时文字的位置；字比数字（13）小，按中线对齐：底线比数字底线（y=19）高 (13-9)×0.36 = 1.44px
-  const timerPosition = svg.match(/<g class="tm" transform="translate\(([\d.]+) ([\d.]+)\)" style="font-size:9px">/)
+  // 共享组的原点就是倒计时文字的位置；字比数字（13）小，按中线对齐：底线比数字底线（y=24.5）高 (13-11)×0.36 = 0.72px
+  const timerPosition = svg.match(/<g class="tm" transform="translate\(([\d.]+) ([\d.]+)\)" style="font-size:11px">/)
   const x = Number(timerPosition?.[1])
-  expect(timerPosition?.[2]).toBe('17.56')
+  expect(timerPosition?.[2]).toBe('23.78')
   expect(svg.match(/class="mlab"/g)?.length).toBeGreaterThan(0)
-  expect(x).toBeGreaterThan(Number(svg.match(/<text x="([\d.]+)" y="19" class="mlab">Cache hit</)?.[1]) + 40)
-  // 最宽的一档是「cold」：4 个小写字母 × 0.58 × 9px ≈ 20.9px
-  expect(x + 4 * 0.58 * 9).toBeLessThanOrEqual(1100 - 14)
-  expect(svg).toContain('style="font-size:9px"')
+  expect(x).toBeGreaterThan(Number(svg.match(/<text x="([\d.]+)" y="24.5" class="mlab">Cache hit</)?.[1]) + 40)
+  // 最宽的一档是「cold」：4 个小写字母 × 0.58 × 9px ≈ 25.5px
+  expect(x + 4 * 0.58 * 11).toBeLessThanOrEqual(1100 - 14)
+  expect(svg).toContain('style="font-size:11px"')
 })
 
 // ───────── 接进插件：答完一轮开始倒计时 ─────────

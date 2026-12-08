@@ -27,11 +27,11 @@ export function paceWarningAt(
 // 桌面端把 Clawd 和读数分成两张 SVG。AbovePrompt 重画时，source 未变的那一部分会保留 CSS 动画。
 // 「一次性」动画（圆环扫过、数字滚动、+N% 提示、Clawd 跳一下）只在 from ≠ to 时才写进去。
 
-// 细条高度：Clawd 10 格 × 3px，刚好容下本体；帽子等装扮可以稍微探出
-export const H_MINI = 30
+// 细条高度：Clawd 10 格 × 4px，刚好容下本体；帽子等装扮可以稍微探出
+export const H_MINI = 40
 
-export const MINI_U = 3
-export const MINI_X = 14
+export const MINI_U = 4
+export const MINI_X = 18
 export const MINI_WALK_X = 10
 const MINI_Y = (H_MINI - 10 * MINI_U) / 2
 const MINI_W = 16 * MINI_U
@@ -44,25 +44,29 @@ const MINI_ACTIVITY_RESERVE = Math.ceil(
   (MINI_WALK_X + ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - MINI_LAYOUT_W / MINI_U) * MINI_U,
 )
 // 收起条的仪表弧：开口朝下，左下顺时针经顶部到右下，百分比放在开口里
-const MINI_ARC_R = 13.5
-const MINI_ARC_STROKE = 3.5
+const MINI_ARC_R = 17.5
+const MINI_ARC_STROKE = 4.5
 const MINI_ARC_W = 2 * MINI_ARC_R + MINI_ARC_STROKE
 const MINI_ARC_HALF_GAP = (75 * Math.PI) / 180 // 开口半角（自正下方起），弧共扫 210°
 const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆心的水平偏移
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
-const MINI_ARC_VALUE_SIZE = 11
-const MINI_ARC_VALUE_DROP = 3 // 数字基线在圆心下方
-const MINI_TEXT_BASELINE = H_MINI / 2 + 4 // 标签与弧内数字共用
+const MINI_ARC_VALUE_SIZE = 14
+const MINI_ARC_VALUE_DROP = 4 // 数字基线在圆心下方
+const MINI_TEXT_BASELINE = H_MINI / 2 + 4.5 // 标签与弧内数字共用
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
-// 压缩阈值刻度：径向短线，外端 = 弧外缘（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.5px，避开 "100" 的字形半宽 9
+// 压缩阈值刻度：径向短线，外端 = 弧外缘（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.75px，避开 "100" 的字形半宽
 const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2
-const MINI_TICK_INNER = 10.25
+const MINI_TICK_INNER = 13.5
+// 读数之间的最小间距、标签与弧 / 数字的间距、弧旁小字（倒计时、预测耗尽）的前导间距
+const MINI_GAP = 32
+const MINI_LABEL_GAP = 10
+const MINI_NOTE_GAP = 8
 const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
 const MINI_LABEL_SIZE = 13
 const MINI_VALUE_SIZE = 13
 const OUT = 'cubic-bezier(.23,1,.32,1)'
-// 桌面端给信息栏的最小宽度。沿用旧展开版「两个圆环」的下限，收起条的宽度夹取因此不变
-export const MIN_BAND_W = 270
+// 桌面端给信息栏的最小宽度：40px 细条里「上下文 + 5 小时」两项（最坏 100%）连同工具图标空间刚好放得下
+export const MIN_BAND_W = 304
 
 const ACTIVITY_PIXELS: Record<ToolIcon, string[]> = {
   terminal: ['.TTTTT.', 'TNNNNNT', 'TNWNNNT', 'TNNWNNT', 'TNWNNNT', 'TNNWWWT', '.TTTTT.'],
@@ -324,12 +328,12 @@ export function textWidth(text: string, size: number): number {
 }
 
 // 缓存倒计时的字号：比标题（14）和副标题（12）都小，只当旁注
-const TIMER_SIZE = 9
+const TIMER_SIZE = 11
 // 标题右边的缓存倒计时留宽：最长的那一档（60m / 60分 / cold / 已过期）
 const timerWidth = (g: Gauge, size: number, lang: Lang) =>
   g.timerMs === undefined
     ? 0
-    : 6 + Math.max(textWidth(T[lang].cacheLeft(Math.max(60, Math.ceil((g.timerTtlMs ?? g.timerMs) / 60000))), size), textWidth(T[lang].cacheCold, size))
+    : MINI_NOTE_GAP + Math.max(textWidth(T[lang].cacheLeft(Math.max(60, Math.ceil((g.timerTtlMs ?? g.timerMs) / 60000))), size), textWidth(T[lang].cacheCold, size))
 
 // 缓存倒计时：插件不能每分钟重画（重画会让所有动画从头播），所以把每一分钟的数字都画好，
 // 用 SMIL 按时间轮流显示：剩 m 分钟那一个在 [剩余-m 分, 剩余-(m-1) 分) 这段时间可见，最后换成「已过期」
@@ -785,7 +789,7 @@ const MINI_CLAWD_STYLE =
   `@keyframes step{from{transform:none}to{transform:translateY(-.9px)}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:10px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:12px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
   `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}}`
 
@@ -973,13 +977,13 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
       const showProgress = showBar && g.kind !== 'cost'
 
       const pace = withPace ? g.pace : undefined
-      const paceW = pace === undefined ? 0 : 6 + textWidth(pace, TIMER_SIZE)
+      const paceW = pace === undefined ? 0 : MINI_NOTE_GAP + textWidth(pace, TIMER_SIZE)
 
-      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, pace, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) + paceW }
+      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, pace, w: (showLabel ? labelW + MINI_LABEL_GAP : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) + paceW }
     })
-  // 间距至少 24px：Clawd 干活时会往右跑 20px，不能撞上第一项。图标空间一直预留。
+  // 间距至少 32px：Clawd 干活时会往右跑 40px，不能撞上第一项。图标空间一直预留。
   const fits = (list: { w: number }[]) =>
-    2 * MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE + list.reduce((a, b) => a + b.w, 0) + list.length * 24 <= width
+    2 * MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE + list.reduce((a, b) => a + b.w, 0) + list.length * MINI_GAP <= width
   const selection = dropGauges(gauges, shown => fits(measure(shown, false, false)))
   const compact = measure(selection.shown, false, false)
   // 预测耗尽的短提示只在「标签 + 细条」和「标签 + 百分比」两档里画，而且比降档先收：
@@ -996,12 +1000,12 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   const canShowActivityIcon = items !== undefined
   const selected = items ?? compact
   const layoutWidth = MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE
-  const gap = Math.max(24, (width - 2 * MINI_X - layoutWidth - selected.reduce((a, b) => a + b.w, 0)) / selected.length)
+  const gap = Math.max(MINI_GAP, (width - 2 * MINI_X - layoutWidth - selected.reduce((a, b) => a + b.w, 0)) / selected.length)
   let x = MINI_X + layoutWidth + gap
   const parts: string[] = []
   selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, w }) => {
     const t = g.tier ?? tier(g.to ?? 0)
-    const barX = x + (showLabel ? labelW + 8 : 0)
+    const barX = x + (showLabel ? labelW + MINI_LABEL_GAP : 0)
     const fill = (Math.min(100, Math.max(0, g.to ?? 0)) / 100) * 100
     const cx = barX + MINI_ARC_W / 2
     const arcValue = value.replace(/%$/, '')
@@ -1020,8 +1024,8 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
         (showBar
           ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}">${arcValue}</text>`
           : `<text x="${barX.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
-        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
-        (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, pace)) +
+        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + MINI_NOTE_GAP, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
+        (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + MINI_NOTE_GAP, pace)) +
         `</g>`,
     )
     x += w + gap
@@ -1052,14 +1056,14 @@ function escapeXml(text: string): string {
 }
 
 function agentBadgeSvg(count: number): string {
-  // 细条里 Clawd 干活时会走到 x≈92，工具图标跟着走（占 y≈0–16），徽章放在图标下面的右下角
-  const x = 95
-  const y = 18
-  const width = 14
-  const height = 11
+  // 细条里 Clawd 干活时会走到最右，工具图标跟着走（占 y≈0–22），徽章放在图标下面的右下角，右缘对齐图标右缘
+  const width = 18
+  const height = 14
+  const x = Math.round(MINI_X + (ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL + MINI_WALK_X) * MINI_U - width)
+  const y = 24
   const label = count > 99 ? '99+' : String(count)
   // 「×99+」比胶囊宽，字号缩小才放得下
-  const fontSize = 7.5 * (label.length > 2 ? 0.75 : 1)
+  const fontSize = 10 * (label.length > 2 ? 0.75 : 1)
   const textY = (y + height / 2 + fontSize * 0.36).toFixed(2)
 
   return (

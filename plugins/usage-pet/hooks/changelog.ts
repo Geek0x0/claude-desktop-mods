@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.1.0',
+    notes: {
+      zh: ['信息栏细条从 30px 加高到 40px：仪表弧、数字和 Clawd 都更大，更贴合桌面端的信息栏容器'],
+      en: ['The strip is now 40px tall instead of 30px: the gauges, numbers and Clawd are larger and fill the desktop band container better'],
+    },
+  },
+  {
     version: '2.0.1',
     notes: {
       zh: ['细条里，等级帽子（小芽、帽子、皇冠）和万圣节巫师帽现在完整显示，不再被顶端裁掉', '春节、端午、中秋的手持小物件更大更好认（灯笼、粽子、月饼），春节帽改为传统的黑色小帽'],
