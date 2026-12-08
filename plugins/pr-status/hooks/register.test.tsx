@@ -83,7 +83,7 @@ test('a URL in a Bash result adds one PR, deduped, and the pane shows it', async
 test('malformed gh output shows an error', async ($, on) => {
   stub(on, () => 'not json')
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /Couldn't load this PR/ }))?.text).toContain('fetch failed')
@@ -99,10 +99,41 @@ test('the empty pane says there are no pull requests yet', async ($, on) => {
   await ui.unmount()
 })
 
+test('only a PR-creating call is recorded, and only from its result', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), URL)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr view 7' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr list' })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await text(ui, /No pull requests yet\./)).toBe('No pull requests yet.')
+  await ui.unmount()
+})
+
+test('a URL only in the input of gh pr create records nothing', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), 'created')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: `gh pr create --body ${URL}` })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await text(ui, /No pull requests yet\./)).toBe('No pull requests yet.')
+  await ui.unmount()
+})
+
+test('a create-PR MCP tool result records the PR', async ($, on) => {
+  stub(on, () => gh('OPEN', 'SUCCESS'), URL)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await ($ as any).tool.call({ tool: 'mcp__github__create_pull_request', title: 't' })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Link', text: /#7/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('the widget placement renders one glance line', async ($, on) => {
   stub(on, () => JSON.stringify({ state: 'OPEN', statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }), URL)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'widget' } })
   expect(await text(ui, /^PRs:/)).toBe('PRs: 1 open, 1 failing CI')
@@ -139,7 +170,7 @@ const text = async (ui: any, re: RegExp) => (await ui.find({ type: 'Text', text:
 test('the band shows #N, branch, +a, -d and CI on every surface', async ($, on) => {
   stub(on, () => gh('OPEN', 'FAILURE'), U(5))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   for (const surface of surfaces) {
     const ui = await $.ui.mount({ ...BAND, surface })
@@ -162,7 +193,7 @@ const links = async (ui: any) =>
 test('two PRs render two bars, open ones first', async ($, on) => {
   stub(on, a => (a.includes(U(1)) ? gh('MERGED', 'SUCCESS') : gh('OPEN', 'SUCCESS')), many(2))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await links(ui)).toEqual(['#2', '#1'])
@@ -173,7 +204,7 @@ test('two PRs render two bars, open ones first', async ($, on) => {
 test('6 PRs: +3 expands in place to all six, Less collapses back', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), many(6))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await links(ui)).toEqual(['#1', '#2', '#3'])
@@ -193,7 +224,7 @@ test('6 PRs: +3 expands in place to all six, Less collapses back', async ($, on)
 test('pressing x hides a PR from the band only, and the next one moves up', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), many(4))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await links(ui)).toEqual(['#1', '#2', '#3'])
@@ -211,7 +242,7 @@ test('pressing x hides a PR from the band only, and the next one moves up', asyn
 test('the pane lets a hidden PR back into the band', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), many(2))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   await ui.press({ key: 'hide:a/r#1' })
@@ -238,7 +269,7 @@ test('the band falls through when every PR is hidden', async ($, on) => {
     return <Text>engine</Text>
   })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'hide:a/r#1' })
@@ -262,7 +293,7 @@ test('the band falls through with no PRs', async ($, on) => {
 test('the band drops columns as it narrows', async ($, on) => {
   stub(on, () => gh('OPEN', 'SUCCESS'), U(5))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   // [columns, repo, branch, diff]
   const tiers = [[100, true, true, true], [85, false, true, true], [70, false, false, true], [50, false, false, false]] as const
@@ -281,7 +312,7 @@ test('the band drops columns as it narrows', async ($, on) => {
 test('each bar shows a plain CI text and no CI button', async ($, on) => {
   stub(on, () => gh('OPEN', 'FAILURE'), many(2))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   for (const surface of surfaces) {
     const ui = await $.ui.mount({ ...BAND, surface })
@@ -304,7 +335,7 @@ test('a bar shows running+pending, success and failing counts, zeros included', 
     U(1),
   )
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await nums(ui)).toEqual(['2', '2', '0'])
@@ -324,7 +355,7 @@ test('the right-side columns have equal widths across bars', async ($, on) => {
     many(2),
   )
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'x' })
+  await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
 
   for (const surface of surfaces) {
     const ui = await $.ui.mount({ ...BAND, surface })

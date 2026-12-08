@@ -7,7 +7,7 @@ const PANE = 'pr-status'
 // Change the tag when a Pr's fields change: it declines what an earlier
 // version stored.
 const prs = atom({ plugin: 'pr-status', key: 'prs' } as const, [], {
-  shape: 'prs-3',
+  shape: 'prs-4',
 })
 const at = atom({ plugin: 'pr-status', key: 'at' } as const, null, {
   shape: 'at-1',
@@ -93,6 +93,16 @@ const safeScan = (v: unknown): Pr[] => {
   }
 }
 
+const CREATE_CMD = /(?:^|[\s;&|(])gh\s+pr\s+create(?=\s|$|[;&|)])/
+const CREATE_MCP = /create_pull_request|create_pr|pull_request_create/i
+
+// Only a call that creates a PR counts; its result carries the new URL.
+const createsPr = (e: { tool?: unknown; command?: unknown }) => {
+  const tool = String(e.tool ?? '')
+
+  return tool === 'Bash' ? CREATE_CMD.test(String(e.command ?? '')) : CREATE_MCP.test(tool)
+}
+
 const fetchPr = async ($: EngineInterface, url: string) => {
   let patch: Partial<Pr>
   try {
@@ -145,16 +155,6 @@ export const register: Register = on => {
       name: 'pr-status',
       description: 'Show PR status pane',
     })
-    void (async () => {
-      try {
-        const r = await $.process.run(['gh', 'pr', 'view', '--json', 'url'], {
-          timeoutMs: 20_000,
-        })
-        if (r.exitCode === 0) await add($, safeScan(JSON.parse(r.stdout)))
-      } catch {
-        // no PR for this branch, not a repo, or gh missing
-      }
-    })()
     $.clock.every(60_000, () => {
       void refreshAll($, true).catch(() => {})
     })
@@ -169,14 +169,9 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
-    let found: Pr[] = []
-    try {
-      found = safeScan(e)
-    } catch {}
     const ran = await next(e)
     try {
-      found = [...found, ...safeScan(ran)]
-      if (found.length) await add($, found)
+      if (createsPr(e)) await add($, safeScan(ran))
     } catch {}
 
     return ran
