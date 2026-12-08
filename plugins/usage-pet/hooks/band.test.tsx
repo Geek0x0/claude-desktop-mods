@@ -20,6 +20,7 @@ import {
   MIN_BAND_W_WITH_ACTIVITY,
   MIN_BAND_W_WITH_FABLE_AND_ACTIVITY,
   minBandWidth,
+  textWidth,
   paceWarningAt,
 } from './band'
 import { T } from './i18n'
@@ -414,10 +415,28 @@ test('圆环和细条：展开尺寸、描边、文字与进度条都按新比�
   expect(expanded).toContain('translate(22 21.5) scale(4.5)')
   expect(mini).toContain('.mlab{font-size:13px;')
   expect(mini).toContain('.mval{font-size:13px;')
-  expect(mini).toContain('y="12" width="40" height="6" rx="3" class="mtrack"')
-  expect(mini).toMatch(/y="12" width="[\d.]+" height="6" rx="3" fill="url\(#grad-/)
+  expect(mini).toMatch(/<path d="M[\d. ]+A12 12 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
+  expect(mini).toMatch(/<path d="M[\d. ]+A12 12 0 1 1 [\d. ]+" pathLength="100" fill="none" stroke="url\(#grad-[^"]+\)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="[\d.]+ 100" class="mfill /)
+  expect(mini).toContain('.mval.marc{font-size:11px;stroke:none}')
+  expect(mini).toContain('.mval.marc.w3{font-size:10px}')
+  expect(mini).not.toMatch(/class="mval marc w3">\d{1,2}</)
+  const full = bandSvg({ ...bars, to: { ...bars.to, session: { percent: 100 } } } as unknown as Bars, false, 1100, true)
+  expect(full).toContain('class="mval marc w3">100</text>')
+  expect(mini).toContain('text-anchor="middle" class="mval marc">42</text>')
   expect(mini).toContain('y="19" class="mlab"')
-  expect(mini).toContain('y="19" class="mval"')
+  // 数字放在弧的开口里，基线与标签相同；"100" 和 "—" 按 textWidth 量，不能比开口净宽大，
+  // 字形顶部（约 0.72 × 字号）处弧内缘的宽度也要放得下
+  const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A12 12 0 1 1 ([\d.]+) /)!
+  const size = 11
+  const gapW = Number(ex) - Number(sx) - 2.5
+  expect(textWidth('100', size)).toBeLessThanOrEqual(gapW)
+  expect(textWidth('—', size)).toBeLessThanOrEqual(gapW)
+  const cy = Number(sy) - 12 * Math.cos((75 * Math.PI) / 180)
+  const baseline = Number(mini.match(/y="([\d.]+)" text-anchor="middle" class="mval marc"/)![1])
+  expect(baseline).toBe(Number(mini.match(/y="([\d.]+)" class="mlab"/)![1]))
+  expect(cy - 12 - 1.25).toBeGreaterThanOrEqual(1)
+  const dyTop = cy - (baseline - 0.72 * size) // 字形顶部在圆心上方多少
+  expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((12 - 1.25) ** 2 - dyTop ** 2))
   expect(mini).toContain('translate(14 0) scale(3)')
   expect(MIN_BAND_W_WITH_ACTIVITY).toBe(398)
   expect(MIN_BAND_W_WITH_FABLE_AND_ACTIVITY).toBe(462)
@@ -447,6 +466,22 @@ test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将�
   expect(withoutThreshold).not.toContain('class="compact-tick"')
   expect(outsideWindow).not.toContain('class="compact-tick"')
   expect(withoutThreshold).toContain('>10,000 tokens</text>')
+
+  // 细条：弧上的刻度，位置按 tickAt 在 210° 弧上顺时针映射（0.5 = 正上方）
+  const mini = bandSvg(bars(100000), false, 1100, true)
+  const tick = mini.match(/<line x1="([\d.]+)" y1="([\d.]+)" x2="[\d.]+" y2="([\d.]+)" class="compact-tick" transform="rotate\((-?[\d.]+) ([\d.]+) ([\d.]+)\)"\/>/)!
+  const [, x1, y1, y2, deg, rcx, rcy] = tick
+  const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A12 12 0 1 1 ([\d.]+) /)!
+  expect(Math.abs(Number(x1) - (Number(sx) + Number(ex)) / 2)).toBeLessThan(0.1)
+  expect(rcx).toBe(x1)
+  expect(Number(deg)).toBe(0)
+  expect(Number(y1)).toBeGreaterThanOrEqual(1)
+  expect(Number(y2)).toBeGreaterThan(Number(y1))
+  expect(Number(rcy) - Number(y2)).toBeGreaterThan(9)
+  expect(mini).toContain('.compact-tick{stroke:#B4B1A8')
+  const quarter = bandSvg(bars(150000), false, 1100, true).match(/class="compact-tick" transform="rotate\((-?[\d.]+) /)!
+  expect(Number(quarter[1])).toBe(52.5)
+  expect(bandSvg(bars(), false, 1100, true)).not.toContain('compact-tick')
 })
 
 test('模型窗口变化：summary 只为新窗口重读一次', ZH, async ($, on) => {
@@ -1097,7 +1132,7 @@ test('折叠：数据刷新保持细条；▲ 和 /clawd 展开，▼ 和 /clawd
   expect(String(mini.props?.source)).toContain('class="mlab">缓存命中')
   // 细条也跟着 App 外观走
   expect(String(mini.props?.source)).toContain('style="color-scheme:light dark;background:transparent"')
-  expect(String(mini.props?.source)).toContain('.mtrack{fill:#E8E5DC}')
+  expect(String(mini.props?.source)).toContain('.mtrack{stroke:#E8E5DC}')
   expect((await ui.find({ key: 'toggle' }))?.props?.label).toBe('▲')
 
   // 按「展开」→ 一直展开

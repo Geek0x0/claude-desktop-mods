@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.22.0',
+    notes: {
+      zh: ['收起的细条里，进度条换成底部开口的小仪表弧，读数放在开口里；上下文的弧上还会标出自动压缩的位置'],
+      en: ["In the collapsed strip, progress bars are now small gauge arcs open at the bottom with the reading in the opening; Context's arc also marks the auto-compact threshold"],
+    },
+  },
+  {
     version: '1.21.0',
     notes: {
       zh: ['终端不再在提示词上方画信息栏，上下文、5 小时、每周（和 Fable）读数与本会话费用改成显示在页脚状态行；桌面端不变'],

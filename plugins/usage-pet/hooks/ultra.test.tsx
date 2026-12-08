@@ -93,7 +93,7 @@ test('收起成细条：同样只有三项', ZH, async ($, on) => {
   const { source } = await svgOf($)
   expect(source).toContain('class="mlab"')
   expect(source).not.toContain('5小时')
-  expect(source.match(/class="mval"/g)).toHaveLength(3)
+  expect(source.match(/class="mval marc"/g)).toHaveLength(3)
 })
 
 test('终端：状态行只有上下文和每周两个读数', ZH, async ($, on) => {

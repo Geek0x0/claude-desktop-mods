@@ -50,7 +50,6 @@ export const ACTIVITY_LAYOUT_RESERVE = Math.ceil((ACTIVITY_ICON_X + ACTIVITY_ICO
 const MINI_ACTIVITY_RESERVE = Math.ceil(
   (MINI_WALK_X + ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - MINI_LAYOUT_W / MINI_U) * MINI_U,
 )
-const MINI_BAR = 40
 const CLAWD_Y = (H - 10 * U) / 2 + 4 // 身子仍比圆环中心低 4px
 const R = 26
 const RING_STROKE = 5
@@ -59,9 +58,21 @@ const RING_LABEL_GAP = 7
 const RING_CX_OFFSET = RING_W / 2
 const RING_CY = H / 2
 const STACKED_RING_CY = R + 5
-const MINI_BAR_H = 6
-const MINI_BAR_Y = (H_MINI - MINI_BAR_H) / 2
-const MINI_TEXT_BASELINE = H_MINI / 2 + 4
+// 收起条的仪表弧：开口朝下，左下顺时针经顶部到右下，百分比放在开口里
+const MINI_ARC_R = 12
+const MINI_ARC_STROKE = 2.5
+const MINI_ARC_W = 2 * MINI_ARC_R + MINI_ARC_STROKE
+const MINI_ARC_HALF_GAP = (75 * Math.PI) / 180 // 开口半角（自正下方起），弧共扫 210°
+const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆心的水平偏移
+const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
+const MINI_ARC_VALUE_SIZE = 11
+const MINI_ARC_VALUE_DROP = 4 // 数字基线在圆心下方
+const MINI_TEXT_BASELINE = H_MINI / 2 + 4 // 标签与弧内数字共用
+const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
+// 压缩阈值刻度：径向短线，外端离圆心 14（顶部 y≥1，带线帽仍在 30px 内），内端 9.75（离开 "100" 的字形半宽 9）
+const MINI_TICK_OUTER = 14
+const MINI_TICK_INNER = 9.75
+const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
 const C = 2 * Math.PI * R
 const NUM_SIZE = 12
 const NUM_SMALL_SIZE = 10.4
@@ -331,7 +342,7 @@ function leftText(resetsAt: string | undefined, lang: Lang, now: number): string
 
 // SVG 里量不到文字宽度，按字体规律估（系数按 Chrome 实测 getComputedTextLength 校准，误差 ≤1.5px）：
 // 中文 = 字号，数字 0.6，% 接近一个字宽，空格和标点更窄
-function textWidth(text: string, size: number): number {
+export function textWidth(text: string, size: number): number {
   let w = 0
   for (const ch of text) {
     if (/[\u3000-\u9fff\uff00-\uffef]/.test(ch)) w += size
@@ -1039,9 +1050,9 @@ const MINI_CLAWD_STYLE =
   `@keyframes step{from{transform:none}to{transform:translateY(-.9px)}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:#2C2B29}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:10px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
-  `@media (prefers-color-scheme:light){.mtrack{fill:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}}`
+  `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}}`
 
 const TIMER_STYLE =
   `.tm{font-weight:600;fill:#F3B18F;font-variant-numeric:tabular-nums}.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}` +
@@ -1220,7 +1231,7 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
       const valueW = textWidth(value, MINI_VALUE_SIZE) * 1.05
       const showProgress = showBar && g.kind !== 'cost'
 
-      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_BAR + 8 : 0) + valueW + timerWidth(g, TIMER_SIZE, lang) }
+      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) }
     })
   // 间距至少 24px：Clawd 干活时会往右跑 20px，不能撞上第一项。图标空间一直预留。
   const fits = (list: { w: number }[]) =>
@@ -1243,17 +1254,25 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, w }) => {
     const t = g.tier ?? tier(g.to ?? 0)
     const barX = x + (showLabel ? labelW + 8 : 0)
-    const fill = ((Math.min(100, Math.max(0, g.to ?? 0)) / 100) * MINI_BAR).toFixed(1)
+    const fill = (Math.min(100, Math.max(0, g.to ?? 0)) / 100) * 100
+    const cx = barX + MINI_ARC_W / 2
+    const arcValue = value.replace(/%$/, '')
+    const arc = `M${(cx - MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}A${MINI_ARC_R} ${MINI_ARC_R} 0 1 1 ${(cx + MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}`
     parts.push(
       `<g><title>${g.title}</title>` +
         `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H_MINI}" fill="transparent"/>` +
         (showLabel ? `<text x="${x.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mlab">${label}</text>` : '') +
-        (showBar ? `<rect x="${barX.toFixed(1)}" y="${MINI_BAR_Y}" width="${MINI_BAR}" height="${MINI_BAR_H}" rx="${MINI_BAR_H / 2}" class="mtrack"/>` : '') +
+        (showBar ? `<path d="${arc}" pathLength="100" class="mtrack"/>` : '') +
         (showBar && (g.to ?? 0) > 0.4
-          ? `<rect x="${barX.toFixed(1)}" y="${MINI_BAR_Y}" width="${fill}" height="${MINI_BAR_H}" rx="${MINI_BAR_H / 2}" fill="url(#grad-${t})" class="mfill ${t}"/>`
+          ? `<path d="${arc}" pathLength="100" fill="none" stroke="url(#grad-${t})" stroke-width="${MINI_ARC_STROKE}" stroke-linecap="round" stroke-dasharray="${fill.toFixed(1)} 100" class="mfill ${t}"/>`
           : '') +
-        `<text x="${(barX + (showBar ? MINI_BAR + 8 : 0)).toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mval">${value}</text>` +
-        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_BAR + 8 : 0) + valueW + 6, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
+        (showBar && g.tickAt !== undefined
+          ? `<line x1="${cx.toFixed(2)}" y1="${(MINI_ARC_CY - MINI_TICK_OUTER).toFixed(2)}" x2="${cx.toFixed(2)}" y2="${(MINI_ARC_CY - MINI_TICK_INNER).toFixed(2)}" class="compact-tick" transform="rotate(${(MINI_ARC_START_DEG + 210 * Math.min(1, Math.max(0, g.tickAt))).toFixed(2)} ${cx.toFixed(2)} ${MINI_ARC_CY})"/>`
+          : '') +
+        (showBar
+          ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}">${arcValue}</text>`
+          : `<text x="${barX.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mval">${value}</text>`) +
+        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
         `</g>`,
     )
     x += w + gap
@@ -1450,6 +1469,7 @@ export function bandSvgParts(
     gaugesStyle =
       GAUGE_BASE_STYLE +
       MINI_GAUGE_STYLE +
+      (shownGauges.some(g => g.tickAt !== undefined) ? COMPACT_TICK_STYLE : '') +
       (shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
       (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '')
   } else {
