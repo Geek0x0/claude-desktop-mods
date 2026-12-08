@@ -10,7 +10,7 @@ const bandSvg = (...args: Parameters<typeof bandSvgParts>) => {
   return gauges + clawd
 }
 
-const gaugeCount = (svg: string) => svg.match(/height="30" fill="transparent"/g)?.length ?? 0
+const gaugeCount = (svg: string) => svg.match(/height="25" fill="transparent"/g)?.length ?? 0
 
 test('Fable 每周额度排在每周额度后作为第五个圆环，并出现在收起模式、alt 文本和 Clawd 紧张状态中', () => {
   const bars = {
@@ -191,7 +191,7 @@ test('没有第一方授权时跳过 Fable 请求，普通信息栏仍正常显�
   const svg = svgs[1]!
   expect(network.fetches).toBe(0)
   expect((svgs[0]!.props?.width as number) + (svgs[1]!.props?.width as number)).toBe(MIN_BAND_W)
-  expect(gaugeCount(String(svg.props?.source))).toBe(2)
+  expect(gaugeCount(String(svg.props?.source))).toBe(3)
   expect(String(svg.props?.alt)).not.toContain('Fable')
 })
 

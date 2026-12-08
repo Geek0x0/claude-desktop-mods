@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.3.0',
+    notes: {
+      zh: ['信息栏细条的高度从 30px 改为 25px：Clawd 相应变小，仪表弧和文字大小不变；在 Desktop 120% 缩放下，Clawd 的像素细节正好对齐屏幕像素'],
+      en: ['The strip is now 25px tall instead of 30px: Clawd is smaller to match, while the gauges and text keep their size; at 120% zoom in Desktop, Clawd\'s pixel detail lines up exactly with screen pixels'],
+    },
+  },
+  {
     version: '2.2.0',
     notes: {
       zh: ['Clawd 画得更精细：身体、钳子、腿、眼睛和领结加了像素级细节（削角、分级明暗、眼睛高光），细条里的帽子、墨镜和表情按同一网格重画；像素边缘不再做抗锯齿，呼吸和跳动时不发虚', '信息栏细条的高度从 40px 改回 30px，仪表弧、数字和 Clawd 回到 2.0 的大小'],

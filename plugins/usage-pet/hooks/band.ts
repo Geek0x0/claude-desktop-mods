@@ -27,11 +27,11 @@ export function paceWarningAt(
 // 桌面端把 Clawd 和读数分成两张 SVG。AbovePrompt 重画时，source 未变的那一部分会保留 CSS 动画。
 // 「一次性」动画（圆环扫过、数字滚动、+N% 提示、Clawd 跳一下）只在 from ≠ to 时才写进去。
 
-// 细条高度：Clawd 10 格 × 3px，刚好容下本体；帽子等装扮可以稍微探出
-export const H_MINI = 30
+// 细条高度：Clawd 10 格 × 2.5px，刚好容下本体（Desktop 120% 缩放下一格正好 3 个屏幕像素）
+export const H_MINI = 25
 
-export const MINI_U = 3
-export const MINI_X = 14
+export const MINI_U = 2.5
+export const MINI_X = 15
 export const MINI_WALK_X = 10
 const MINI_Y = (H_MINI - 10 * MINI_U) / 2
 const MINI_W = 16 * MINI_U
@@ -52,7 +52,7 @@ const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆�
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
 const MINI_ARC_VALUE_SIZE = 11
 const MINI_ARC_VALUE_DROP = 3 // 数字基线在圆心下方
-const MINI_TEXT_BASELINE = H_MINI / 2 + 4 // 标签与弧内数字共用
+const MINI_TEXT_BASELINE = 19 // 标签与弧内数字共用；固定值，仪表弧不随细条高度缩放
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
 // 压缩阈值刻度：径向短线，外端 = 弧外缘（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.5px，避开 "100" 的字形半宽 9
 const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2
@@ -406,7 +406,7 @@ function dropGauges(gauges: Gauge[], fits: (shown: Gauge[]) => boolean): { shown
 const px = (x: number, y: number, w: number, h: number, fill: string, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`
 
-// 细节画在 1/3 格上（细条里一格 3px，所以是 1px）：坐标按像素写；paint 是颜色或 class 名，不给就沿用外层的填色
+// 细节画在 1/3 格上（细条里一格 2.5px，Desktop 120% 缩放下是 3 个屏幕像素，1/3 格正好 1 个屏幕像素）：坐标按 1/3 格写；paint 是颜色或 class 名，不给就沿用外层的填色
 const c3 = (x: number, y: number, w: number, h: number, paint = '') => {
   const n = (v: number) => +(v / 3).toFixed(3)
 
@@ -529,7 +529,7 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
 
 // Clawd 的身子（不含阴影、笔记本、爱心）：信息栏和战报卡共用
 export function clawdBody(isStressed: boolean, level = 1, halloween = false, pailExtra = '', mood?: Mood, mini = false): string {
-  // 细节画在 1/3 格上（细条里是 1px）：每只眼睛一组（高光、下反光跟着一起眨）
+  // 细节画在 1/3 格上：每只眼睛一组（高光、下反光跟着一起眨）
   const eye = (x: number) =>
     `<g class="eye">${c3(x, 6, 3, 6, '#231511')}${c3(x, 6, 2, 2, '#F6E7DC')}${c3(x + 2, 11, 1, 1, '#4A2E24')}</g>`
   const eyes = `<g class="eyes"><g class="look">${eye(12)}${eye(33)}</g></g>`
@@ -1079,11 +1079,11 @@ function escapeXml(text: string): string {
 }
 
 function agentBadgeSvg(count: number): string {
-  // 细条里 Clawd 干活时会走到 x≈92，工具图标跟着走（占 y≈0–16），徽章放在图标下面的右下角
-  const x = 95
-  const y = 18
+  // 细条里 Clawd 干活时会走到 x≈80，工具图标跟着走（占 y≈0–14），徽章放在图标正下方，右缘对齐图标右缘
+  const x = 80
+  const y = 14
   const width = 14
-  const height = 11
+  const height = 10
   const label = count > 99 ? '99+' : String(count)
   // 「×99+」比胶囊宽，字号缩小才放得下
   const fontSize = 7.5 * (label.length > 2 ? 0.75 : 1)
