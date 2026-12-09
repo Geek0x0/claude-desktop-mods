@@ -925,6 +925,7 @@ const CLAWD_DEFS =
   `<defs><radialGradient id="aura"><stop offset="0" stop-color="#D97757" stop-opacity=".22"/><stop offset="1" stop-color="#D97757" stop-opacity="0"/></radialGradient></defs>`
 
 // 干活时用三张固定种子的图案轮流闪烁；单元格按密度拆成常亮底层和渐变显出的高密度层。
+// 一格 2.5px（Desktop 120% 缩放下 3 个屏幕像素），点 2 个屏幕像素；一块图案 10 格 = 25px，正好是细条的高度
 const ditherHash = (n: number) => {
   let x = n + 0x9e3779b9
   x = Math.imul(x ^ (x >>> 16), 0x21f0aaad)
@@ -935,31 +936,33 @@ const ditherHash = (n: number) => {
 const DITHER_CELLS = Array.from({ length: 100 }, (_, i) => i).sort((a, b) => ditherHash(a) - ditherHash(b))
 const DITHER_BASE = new Set(DITHER_CELLS.slice(0, 22))
 const ditherPath = (cells: number[]) =>
-  cells.map(i => `M${(i % 10) * 3} ${Math.floor(i / 10) * 3}h2v2h-2z`).join('')
+  cells.map(i => `M${(i % 10) * 2.5} ${Math.floor(i / 10) * 2.5}h1.667v1.667h-1.667z`).join('')
 
 const DITHER_STYLE =
+  // 闪烁是在两档亮度之间跳变（和 Clawd 的像素动作一致），不做渐变。读数那张 SVG 没有 Clawd 的样式，所以 --o 在这里也注册一次
+  `@property --o{syntax:"&lt;number&gt;";inherits:false;initial-value:1}` +
   `@media (prefers-color-scheme:dark){` +
   `.ultra-dither{opacity:.4}` +
-  `.ultra-dither .layer-0{opacity:.8;animation:ultra-dither-twinkle-0 1.2s ease-in-out -.4s infinite alternate}` +
-  `.ultra-dither .layer-1{opacity:.8;animation:ultra-dither-twinkle-1 2s ease-in-out -1.1s infinite alternate}` +
-  `.ultra-dither .layer-2{opacity:.8;animation:ultra-dither-twinkle-2 2.8s ease-in-out -2.2s infinite alternate}` +
-  `@keyframes ultra-dither-twinkle-0{from{opacity:.6}to{opacity:1}}` +
-  `@keyframes ultra-dither-twinkle-1{from{opacity:1}to{opacity:.6}}` +
-  `@keyframes ultra-dither-twinkle-2{from{opacity:.6}to{opacity:1}}` +
+  `.ultra-dither .layer-0{--o:.8;opacity:var(--o,.8);animation:ultra-dither-twinkle-0 2.4s steps(1,end) -.4s infinite}` +
+  `.ultra-dither .layer-1{--o:.8;opacity:var(--o,.8);animation:ultra-dither-twinkle-1 4s steps(1,end) -1.1s infinite}` +
+  `.ultra-dither .layer-2{--o:.8;opacity:var(--o,.8);animation:ultra-dither-twinkle-2 5.6s steps(1,end) -2.2s infinite}` +
+  `@keyframes ultra-dither-twinkle-0{0%{--o:.6}50%,100%{--o:1}}` +
+  `@keyframes ultra-dither-twinkle-1{0%{--o:1}50%,100%{--o:.6}}` +
+  `@keyframes ultra-dither-twinkle-2{0%{--o:.6}50%,100%{--o:1}}` +
   `}@media (prefers-color-scheme:light){.ultra-dither{display:none}}`
 
 const DITHER_GAUGE_STYLE =
-  `@media (prefers-color-scheme:dark){.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:3px;stroke-linejoin:round}.mlab{fill:#E5E5E5}.mval.mcost{fill:#E5E5E5}}`
+  `@media (prefers-color-scheme:dark){.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:2px;stroke-linejoin:round}.mlab{fill:#E5E5E5}.mval.mcost{fill:#E5E5E5}}`
 
 function ditherSvg(width: number, height: number): string {
   const patterns = Array.from({ length: 3 }, (_, layer) => {
     const base = DITHER_CELLS.filter(i => DITHER_BASE.has(i) && i % 3 === layer)
     const added = DITHER_CELLS.filter(i => !DITHER_BASE.has(i) && i % 3 === layer)
     return (
-      `<pattern id="ultra-dither-pattern-${layer}" width="30" height="30" patternUnits="userSpaceOnUse">` +
-      `<path fill="#fff" d="${ditherPath(base)}"/></pattern>` +
-      `<pattern id="ultra-dither-pattern-add-${layer}" width="30" height="30" patternUnits="userSpaceOnUse">` +
-      `<path fill="#fff" d="${ditherPath(added)}"/>` +
+      `<pattern id="ultra-dither-pattern-${layer}" width="25" height="25" patternUnits="userSpaceOnUse">` +
+      `<path fill="#fff" shape-rendering="crispEdges" d="${ditherPath(base)}"/></pattern>` +
+      `<pattern id="ultra-dither-pattern-add-${layer}" width="25" height="25" patternUnits="userSpaceOnUse">` +
+      `<path fill="#fff" shape-rendering="crispEdges" d="${ditherPath(added)}"/>` +
       `</pattern>`
     )
   }).join('')
@@ -979,7 +982,7 @@ function ditherSvg(width: number, height: number): string {
   return (
     `<defs>` +
     `<linearGradient id="ultra-dither-color" x1="0" y1="0" x2="1" y2="0">` +
-    `<stop offset="0" stop-color="#4a3f8a" stop-opacity=".6"/><stop offset="25%" stop-color="#6a5acd" stop-opacity=".7"/>` +
+    `<stop offset="0" stop-color="#5a4fb0" stop-opacity=".8"/><stop offset="25%" stop-color="#6f60d6" stop-opacity=".8"/>` +
     `<stop offset="50%" stop-color="#8a76e8" stop-opacity=".8"/><stop offset="75%" stop-color="#b9a3ff" stop-opacity=".9"/>` +
     `<stop offset="100%" stop-color="#d0b4ff"/></linearGradient>` +
     `<linearGradient id="ultra-dither-density" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0">` +

@@ -280,12 +280,12 @@ test('干活时：细条有紫色像素背景，且背景在读数和 Clawd 之�
   expect(background).toBeLessThan(source.indexOf('<g class="gauges">'))
   expect(background).toBeLessThan(source.indexOf('class="clawd working'))
   expect(source).toContain('id="ultra-dither-pattern-0"')
-  expect(source).toContain('width="30" height="30" patternUnits="userSpaceOnUse"')
-  expect(source).toContain('h2v2h-2z')
-  expect(source).toContain('stop-color="#4a3f8a"')
+  expect(source).toContain('width="25" height="25" patternUnits="userSpaceOnUse"')
+  expect(source).toContain('h1.667v1.667h-1.667z')
+  expect(source).toContain('stop-color="#5a4fb0"')
   expect(source).toContain('stop-color="#d0b4ff"')
   expect(source).toContain('@media (prefers-color-scheme:dark){.ultra-dither{opacity:.4}')
-  expect(source).toContain('.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:3px;stroke-linejoin:round}')
+  expect(source).toContain('.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:2px;stroke-linejoin:round}')
   expect(source).toContain('.mlab{fill:#E5E5E5}')
   expect(source).toContain('rx="7"')
   expect(source).toContain('<stop offset="0" stop-color="#fff" stop-opacity="1"/>')
@@ -303,6 +303,7 @@ test('干活时：细条有紫色像素背景，且背景在读数和 Clawd 之�
   expect(source).toContain('@keyframes ultra-dither-twinkle')
   expect(source).toContain('@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}')
 })
+
 
 test('关闭点阵时只隐藏点阵，不改变工作姿势；默认参数保持原 SVG 字节', () => {
   const now = new Date(2026, 9, 10, 14).getTime()
@@ -325,6 +326,33 @@ test('gaugesKey 会区分点阵开关', () => {
   const disabled = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', undefined, undefined, undefined, now, 0, false)
 
   expect(disabled.gaugesKey).not.toBe(enabled.gaugesKey)
+})
+
+test('紫色点阵对齐像素网格：一格 2.5px、图案高 25px = 细条高度、点不做抗锯齿；闪烁是跳变而不是渐变', () => {
+  const parts = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', { level: 5, title: 'Clawd' }, undefined, { kind: 'working', icon: 'terminal' }, 0, 0, true)
+  for (const src of [parts.clawd, parts.gauges]) {
+    const tiles = [...src.matchAll(/<pattern id="ultra-dither-pattern-[^"]+" width="([\d.]+)" height="([\d.]+)"/g)]
+    expect(tiles.length).toBe(6)
+    for (const m of tiles) {
+      expect(+m[1]!).toBe(H_MINI)
+      expect(+m[2]!).toBe(H_MINI)
+    }
+    const paths = [...src.matchAll(/<path fill="#fff" shape-rendering="crispEdges" d="([^"]+)"\/>/g)]
+    expect(paths.length).toBe(6)
+    // 每个点的左上角都在 2.5px 的格点上（120% 缩放下是 3 个屏幕像素），点宽 1.667px（2 个屏幕像素）
+    for (const p of paths) {
+      for (const d of p[1]!.matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)/g)) {
+        expect((+d[1]! * 1.2) % 3).toBe(0)
+        expect((+d[2]! * 1.2) % 3).toBe(0)
+        expect(d[3]).toBe('1.667')
+        expect(d[4]).toBe('1.667')
+      }
+    }
+    expect(src).toContain('@property --o{syntax:"&lt;number&gt;";inherits:false;initial-value:1}')
+    expect(src).toContain('@keyframes ultra-dither-twinkle-0{0%{--o:.6}50%,100%{--o:1}}')
+    expect(src.includes('ease-in-out -.4s infinite alternate')).toBe(false)
+  }
+  expect(parts.gauges).toContain('stroke-width:2px')
 })
 
 test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, async () => {

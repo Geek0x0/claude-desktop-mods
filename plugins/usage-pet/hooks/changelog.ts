@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.4.3',
+    notes: {
+      zh: ['紫色像素点阵对齐像素网格：每个点在 Desktop 120% 缩放下正好 2×2 个屏幕像素，不再发虚；图案高度改为 25px，最下面一行不再被裁掉', '点阵的闪烁改为在两档亮度之间跳变；左端调亮了一些，读数文字的深色描边从 3px 减到 2px'],
+      en: ['The purple pixel dither now sits on the pixel grid: each dot is exactly 2×2 screen pixels at 120% zoom in Desktop instead of a blur, and the pattern is 25px tall so the bottom row is no longer cut', 'The dither twinkle now switches between two brightness levels; its left end is a little brighter and the dark outline around the readings is 2px instead of 3px'],
+    },
+  },
+  {
     version: '2.4.2',
     notes: {
       zh: ['浅色模式：终端图标的提示符看得见了（屏幕改为浅色）；圣诞帽、睡帽、派对帽和巫师帽上的白色和金色不再变深；万圣节的幽灵床单保持白色并加了描边', '点击 Clawd 改为原地转两下身，不再是会被上下沿裁掉的 360° 空翻；万圣节连点三下改为原地蹦两下', '发脾气：蒸汽恢复成头两侧各一团（之前两团叠在左上角），跺脚改为两条腿轮流抬起；压缩时改为压低身子抖动，不再做会让像素不均的压扁', '额度告急时的皱眉画在帽子之上、紧贴眼睛上方，戴帽子时也看得见'],
