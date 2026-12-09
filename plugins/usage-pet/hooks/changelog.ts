@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.5.0',
+    notes: {
+      zh: ['新增扫光：把设置里的 `dither` 填成 `sweep`，点阵上会有一道亮带按格子从 Clawd 一侧扫到右端；有子代理在跑时两道、更快。`on` 仍是原来的点阵，默认仍是 `off`', '标签、费用金额和弧旁的小字在细条里上下居中，不再跟着弧内数字的基线偏下', '信息栏加宽 44px：去掉了为早已删除的展开 / 收起按钮预留的位置，右侧空隙变小', '紫色点阵的四边都渐隐（左右各 40px，上下各 3 行点），不再以硬边收尾'],
+      en: ['New sweep: set `dither` to `sweep` and a band of light steps across the dither from Clawd\'s side to the right end; two bands, faster, while subagents run. `on` is still the plain dither and the default is still `off`', 'Labels, the cost amount and the small notes beside the arcs are vertically centred in the strip instead of sitting low on the baseline of the number inside the arc', 'The band is 44px wider: the space reserved for the expand / collapse button removed in 2.0.0 is gone, so the gap on the right is smaller', 'The purple dither fades out on all four edges (40px at each end, three rows of dots at the top and bottom) instead of stopping at hard edges'],
+    },
+  },
+  {
     version: '2.4.3',
     notes: {
       zh: ['紫色像素点阵对齐像素网格：每个点在 Desktop 120% 缩放下正好 2×2 个屏幕像素，不再发虚；图案高度改为 25px，最下面一行不再被裁掉', '点阵的闪烁改为在两档亮度之间跳变；左端调亮了一些，读数文字的深色描边从 3px 减到 2px'],

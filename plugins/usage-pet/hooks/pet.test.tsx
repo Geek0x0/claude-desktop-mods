@@ -84,6 +84,13 @@ test('点阵设置：dither = on（不分大小写、忽略首尾空格）干活
   expect(await workingDither($)).toContain('ultra-dither')
 })
 
+test('点阵设置：dither = sweep（不分大小写、忽略首尾空格）干活时点阵上有扫光', { options: { language: 'en', dither: ' Sweep ' } }, async ($, on) => {
+  await start($, on, {})
+  const source = await workingDither($)
+  expect(source).toContain('ultra-dither')
+  expect(source).toContain('ultra-sweep')
+})
+
 test('点阵设置：dither = off 或其他值都没有点阵', { options: { language: 'en', dither: 'off' } }, async ($, on) => {
   await start($, on, {})
   expect(await workingDither($)).not.toContain('ultra-dither')

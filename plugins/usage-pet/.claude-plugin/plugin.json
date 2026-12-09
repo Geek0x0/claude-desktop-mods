@@ -1,6 +1,6 @@
 {
   "name": "usage-pet",
-  "version": "2.4.3",
+  "version": "2.5.0",
   "description": "A usage band above the prompt — context, 5-hour limit, weekly limit, optional Fable weekly limit, cache hit rate — with Clawd, an animated pixel pet. For the Code tab of Claude Desktop.",
   "types": "./types/index.d.ts",
   "author": {
@@ -42,7 +42,7 @@
     "dither": {
       "type": "string",
       "title": "Dither / 紫色像素点阵",
-      "description": "off by default; type on to draw a purple pixel dither across the band in dark mode while Claude works. Applies to new sessions · 默认关闭；填 on 开启：深色模式下 Claude 工作时，信息栏铺一层紫色像素点阵。对新会话生效",
+      "description": "off by default; type on to draw a purple pixel dither across the band in dark mode while Claude works, or sweep to add a band of light that sweeps across the dither. Applies to new sessions · 默认关闭；填 on 开启：深色模式下 Claude 工作时，信息栏铺一层紫色像素点阵；填 sweep 再加一道扫过点阵的亮带。对新会话生效",
       "default": "off"
     }
   }

@@ -54,7 +54,9 @@ const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆�
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
 const MINI_ARC_VALUE_SIZE = 13.2
 const MINI_ARC_VALUE_DROP = 3.3 // 数字基线在圆心下方
-const MINI_TEXT_BASELINE = 21.8 // 标签与弧内数字共用；固定值：弧顶离上沿 0.4px，弧脚离下沿约 0.3px
+const MINI_TEXT_BASELINE = 21.8 // 弧内数字的基线；固定值：弧顶离上沿 0.4px，弧脚离下沿约 0.3px
+// 标签、不带弧的数值和弧旁小字共用的基线：文字的中线（基线上方约 0.36em）落在细条正中，和弧的上下中点对齐
+const MINI_LABEL_BASELINE = +(H_MINI / 2 + 13 * 0.36).toFixed(1)
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
 // 压缩阈值刻度：径向短线，外端比弧外缘内收 0.35px（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.6px，避开 "100" 的字形半宽
 const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2 - 0.35
@@ -938,6 +940,8 @@ const DITHER_BASE = new Set(DITHER_CELLS.slice(0, 22))
 const ditherPath = (cells: number[]) =>
   cells.map(i => `M${(i % 10) * 2.5} ${Math.floor(i / 10) * 2.5}h1.667v1.667h-1.667z`).join('')
 
+const DITHER_FADE = 40
+
 const DITHER_STYLE =
   // 闪烁是在两档亮度之间跳变（和 Clawd 的像素动作一致），不做渐变。读数那张 SVG 没有 Clawd 的样式，所以 --o 在这里也注册一次
   `@property --o{syntax:"&lt;number&gt;";inherits:false;initial-value:1}` +
@@ -992,7 +996,62 @@ function ditherSvg(width: number, height: number): string {
     patterns + masks +
     `<mask id="ultra-dither-density-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#ultra-dither-density)"/></mask>` +
     `<clipPath id="ultra-dither-clip"><rect width="${width}" height="${height}" rx="7"/></clipPath>` +
-    `</defs><g class="ultra-dither" clip-path="url(#ultra-dither-clip)">${layers}</g>`
+    // 四边都渐隐（左右各 40px，上下各 3 行点）：点阵不再以硬边收尾（点本身还是实心的，只是越靠边越淡）
+    `<linearGradient id="ultra-dither-fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0">` +
+    `<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="${(DITHER_FADE / width).toFixed(4)}" stop-color="#fff"/>` +
+    `<stop offset="${(1 - DITHER_FADE / width).toFixed(4)}" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+    `<mask id="ultra-dither-fade-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#ultra-dither-fade)"/></mask>` +
+    `<linearGradient id="ultra-dither-fade-v" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${height}">` +
+    `<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+    `<mask id="ultra-dither-fade-v-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#ultra-dither-fade-v)"/></mask>` +
+    `</defs><g mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g class="ultra-dither" clip-path="url(#ultra-dither-clip)">${layers}</g></g></g>`
+  )
+}
+
+// 扫光（dither 设为 sweep 时叠在点阵上）：一道亮带按格子从 Clawd 一侧扫到右端，亮头在前、后面拖一段渐暗的尾巴；
+// 有子代理在跑时两道、快一半。只画在读数那张 SVG 里：Clawd 那张每次换姿势都会重载、动画从头播，两边会对不上
+const SWEEP_BAND = 150
+const SWEEP_STEP = 7.5 // 每步 3 格
+const SWEEP_SPEED = 420 // px/s
+
+function sweepTiming(width: number, cut: number, bands: number): { distance: number; duration: number } {
+  const distance = width + SWEEP_BAND - cut
+
+  return { distance, duration: distance / (SWEEP_SPEED * (bands > 1 ? 1.5 : 1)) }
+}
+
+function sweepStyle(width: number, cut: number, bands: number): string {
+  const { distance, duration } = sweepTiming(width, cut, bands)
+
+  return (
+    `@property --tx{syntax:"&lt;number&gt;";inherits:false;initial-value:0}` +
+    `@media (prefers-color-scheme:dark){` +
+    `.ultra-sweep-band{transform:translateX(calc(var(--tx,0)*1px));animation:ultra-sweep ${duration.toFixed(2)}s steps(${Math.round(distance / SWEEP_STEP)},end) infinite}` +
+    `@keyframes ultra-sweep{from{--tx:${cut}}to{--tx:${width + SWEEP_BAND}}}` +
+    `}@media (prefers-color-scheme:light){.ultra-sweep{display:none}}`
+  )
+}
+
+function sweepSvg(width: number, height: number, cut: number, bands: number): string {
+  const { duration } = sweepTiming(width, cut, bands)
+  const heads = Array.from(
+    { length: bands },
+    (_, k) =>
+      `<rect class="ultra-sweep-band" style="animation-delay:${((-duration * k) / bands).toFixed(2)}s" x="${-SWEEP_BAND}" width="${SWEEP_BAND}" height="${height}" fill="url(#ultra-sweep-head)"/>`,
+  ).join('')
+
+  return (
+    `<defs>` +
+    `<linearGradient id="ultra-sweep-head" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/>` +
+    `<stop offset=".8" stop-color="#fff" stop-opacity=".75"/><stop offset=".96" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+    `<pattern id="ultra-sweep-pattern" width="25" height="25" patternUnits="userSpaceOnUse">` +
+    `<path fill="#fff" shape-rendering="crispEdges" d="${ditherPath(Array.from({ length: 100 }, (_, i) => i))}"/></pattern>` +
+    `<mask id="ultra-sweep-dots" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#ultra-sweep-pattern)"/></mask>` +
+    `<mask id="ultra-sweep-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">${heads}</mask>` +
+    `</defs>` +
+    // 亮带只点亮它经过的那些点；外面两层沿用点阵的四边渐隐
+    `<g class="ultra-sweep" mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g mask="url(#ultra-sweep-mask)">` +
+    `<rect width="${width}" height="${height}" fill="#E6D9FF" opacity=".8" mask="url(#ultra-sweep-dots)"/></g></g></g>`
   )
 }
 
@@ -1000,7 +1059,7 @@ function ditherSvg(width: number, height: number): string {
 
 // 预测耗尽提示：和缓存倒计时同一个槽位、同一条基线（按中线对齐），用 .tm 里的告警色
 function paceSvg(x: number, text: string): string {
-  const y = (MINI_TEXT_BASELINE - (MINI_VALUE_SIZE - TIMER_SIZE) * 0.36).toFixed(2)
+  const y = (MINI_LABEL_BASELINE - (MINI_VALUE_SIZE - TIMER_SIZE) * 0.36).toFixed(2)
 
   return `<g class="tm" transform="translate(${x.toFixed(1)} ${y})" style="font-size:${TIMER_SIZE}px"><text class="warn">${text}</text></g>`
 }
@@ -1059,7 +1118,7 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
     parts.push(
       `<g><title>${g.title}</title>` +
         `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H_MINI}" fill="transparent"/>` +
-        (showLabel ? `<text x="${x.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mlab">${label}</text>` : '') +
+        (showLabel ? `<text x="${x.toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mlab">${label}</text>` : '') +
         (showBar ? `<path d="${arc}" pathLength="100" class="mtrack"/>` : '') +
         (showBar && (g.to ?? 0) > 0.4
           ? `<path d="${arc}" pathLength="100" fill="none" stroke="url(#grad-${t})" stroke-width="${MINI_ARC_STROKE}" stroke-linecap="round" stroke-dasharray="${fill.toFixed(1)} 100" class="mfill ${t}"/>`
@@ -1069,8 +1128,8 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
           : '') +
         (showBar
           ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}">${arcValue}</text>`
-          : `<text x="${barX.toFixed(1)}" y="${MINI_TEXT_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
-        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_TEXT_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
+          : `<text x="${barX.toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
+        (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_LABEL_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
         (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, pace)) +
         `</g>`,
     )
@@ -1135,9 +1194,11 @@ export function bandSvgParts(
   activity?: Activity,
   now = Date.now(),
   agents = 0,
-  dither = true,
+  dither: boolean | 'sweep' = true,
 ): BandSvgParts {
-  const showDither = isWorking && dither
+  const showDither = isWorking && dither !== false
+  // 扫光的亮带数：没开是 0，平时 1 道，有子代理在跑时 2 道
+  const sweepBands = showDither && dither === 'sweep' ? (agents > 0 ? 2 : 1) : 0
   // The host's live working flag outranks a lingering done/sleep pose.
   const displayActivity: Activity | undefined =
     isWorking && (activity?.kind === 'done' || activity?.kind === 'sleep') ? { kind: 'working' } : activity
@@ -1264,7 +1325,8 @@ export function bandSvgParts(
     MINI_GAUGE_STYLE +
     (shownGauges.some(g => g.tickAt !== undefined) ? COMPACT_TICK_STYLE : '') +
     (hasPace || shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
-    (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '')
+    (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '') +
+    (sweepBands ? sweepStyle(width, cut, sweepBands) : '')
 
   const clawdStyle =
     STYLE +
@@ -1284,6 +1346,7 @@ export function bandSvgParts(
   const gaugesContentInFullCoordinates =
     `<g transform="translate(-${cut} 0)">` +
     (showDither ? ditherSvg(width, height) : '') +
+    (sweepBands ? sweepSvg(width, height, cut, sweepBands) : '') +
     gaugesContent +
     `</g>`
   // 被省略的圆环数据变化不该让显示出来的圆环重画
@@ -1321,6 +1384,7 @@ export function bandSvgParts(
     },
     isWorking,
     dither,
+    sweepBands,
     width,
     lang,
   })

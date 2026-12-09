@@ -55,7 +55,7 @@ test('没有费用：信息栏输出保持旧样式和旧 alt 文本', () => {
   expect(parts.clawd.length).toBe(13586)
   expect(parts.gauges.length).toBe(3730)
   expect(fingerprint(parts.clawd)).toBe(1804102966)
-  expect(fingerprint(parts.gauges)).toBe(1621582685)
+  expect(fingerprint(parts.gauges)).toBe(4226227969)
   expect(parts.gauges).not.toContain('cost-badge')
   expect(bandAlt(noCost.to, false, 'en')).toBe('Context 20%, 5-hour 30%, Weekly 40%, Cache hit 92%; Claude is resting')
 })

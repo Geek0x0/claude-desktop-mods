@@ -22,10 +22,9 @@ const ZH = { options: { language: 'zh' } }
 const DEFAULT_BODY_COLUMNS = 140
 const BODY_COLUMN_WIDTH = 8
 const BODY_RIGHT_INSET = 8
-const BAND_RESERVED_WIDTH = 44
 const BAND_SAFETY_PX = 40
 const desktopBandWidthForColumns = (bodyColumns: number) =>
-  bodyColumns * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET - BAND_RESERVED_WIDTH - BAND_SAFETY_PX
+  bodyColumns * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET - BAND_SAFETY_PX
 const DEFAULT_DESKTOP_BAND_WIDTH = desktopBandWidthForColumns(DEFAULT_BODY_COLUMNS)
 
 const BAND = (isWorking: boolean) => ({
@@ -348,11 +347,38 @@ test('紫色点阵对齐像素网格：一格 2.5px、图案高 25px = 细条高
         expect(d[4]).toBe('1.667')
       }
     }
+    // 四边渐隐：横向、纵向各一层遮罩套在点阵外面
+    expect(src).toContain('<g mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g class="ultra-dither" clip-path="url(#ultra-dither-clip)">')
+    expect(src).toContain('<linearGradient id="ultra-dither-fade-v" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="25">')
     expect(src).toContain('@property --o{syntax:"&lt;number&gt;";inherits:false;initial-value:1}')
     expect(src).toContain('@keyframes ultra-dither-twinkle-0{0%{--o:.6}50%,100%{--o:1}}')
     expect(src.includes('ease-in-out -.4s infinite alternate')).toBe(false)
   }
   expect(parts.gauges).toContain('stroke-width:2px')
+})
+
+
+test('dither 设为 sweep：读数那张 SVG 叠一道扫光，有子代理时两道；on 和关闭时没有；Clawd 那张不变', () => {
+  const pet = { level: 5, title: 'Clawd' }
+  const act = { kind: 'working', icon: 'terminal' } as const
+  const draw = (dither: boolean | 'sweep', agents = 0, working = true) => bandSvgParts(EMPTY_BARS, working, 1100, 'zh', pet, undefined, act, 0, agents, dither)
+  const dots = draw(true)
+  const sweep = draw('sweep')
+  const busy = draw('sweep', 2)
+  expect(dots.gauges.includes('ultra-sweep')).toBe(false)
+  expect(draw(false).gauges.includes('ultra-sweep')).toBe(false)
+  expect(draw('sweep', 0, false).gauges.includes('ultra-sweep')).toBe(false)
+  expect(sweep.gauges).toContain('class="ultra-dither"')
+  expect([...sweep.gauges.matchAll(/<rect class="ultra-sweep-band"/g)].length).toBe(1)
+  expect([...busy.gauges.matchAll(/<rect class="ultra-sweep-band"/g)].length).toBe(2)
+  // 亮带从两张 SVG 的分界走到右端之外，每步 7.5px（3 格）
+  expect(sweep.gauges).toContain(`@keyframes ultra-sweep{from{--tx:${sweep.cut}}to{--tx:${1100 + 150}}}`)
+  expect(sweep.gauges).toContain(`steps(${Math.round((1100 + 150 - sweep.cut) / 7.5)},end) infinite`)
+  expect(sweep.gauges).toContain('@media (prefers-color-scheme:light){.ultra-sweep{display:none}}')
+  // 扫光只在读数那张里；Clawd 那张和只开点阵时一样
+  expect(sweep.clawd).toBe(dots.clawd)
+  expect(sweep.gaugesKey === dots.gaugesKey).toBe(false)
+  expect(sweep.gaugesKey === busy.gaugesKey).toBe(false)
 })
 
 test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, async () => {
@@ -380,8 +406,8 @@ test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, a
   const full = bandSvg({ ...bars, to: { ...bars.to, session: { percent: 100 } } } as unknown as Bars, false, 1100)
   expect(full).toContain('class="mval marc w3">100</text>')
   expect(mini).toContain('text-anchor="middle" class="mval marc">42</text>')
-  expect(mini).toContain('y="21.8" class="mlab"')
-  // 数字放在弧的开口里，基线与标签相同；"100" 和 "—" 按 textWidth 量，不能比开口净宽大，
+  expect(mini).toContain('y="17.2" class="mlab"')
+  // 数字放在弧的开口里，基线在标签下方（标签居中，数字沿弧）；"100" 和 "—" 按 textWidth 量，不能比开口净宽大，
   // 字形顶部（约 0.72 × 字号）处弧内缘的宽度也要放得下
   const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A16 16 0 1 1 ([\d.]+) /)!
   const size = 13.2
@@ -390,7 +416,7 @@ test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, a
   expect(textWidth('—', size)).toBeLessThanOrEqual(gapW)
   const cy = Number(sy) - 16 * Math.cos((75 * Math.PI) / 180)
   const baseline = Number(mini.match(/y="([\d.]+)" text-anchor="middle" class="mval marc"/)![1])
-  expect(baseline).toBe(Number(mini.match(/y="([\d.]+)" class="mlab"/)![1]))
+  expect(baseline).toBe(21.8)
   expect(cy - 16 - 2.1).toBeGreaterThanOrEqual(0.39)
   const dyTop = cy - (baseline - 0.72 * size) // 字形顶部在圆心上方多少
   expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((16 - 2.1) ** 2 - dyTop ** 2))
@@ -1466,8 +1492,8 @@ test('窗口变窄：信息栏宽度跟着收，加上右侧预留也不超过�
     const svg = (await svgOf(await $.ui.mount(band)))!
     const width = Number(svg.props?.width)
     // 可用宽度 = 每列 8px − 右侧 8px；SVG、右侧预留和安全余量不超过它。
-    if (cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET >= MIN_BAND_W + BAND_RESERVED_WIDTH + BAND_SAFETY_PX) {
-      expect(width + BAND_RESERVED_WIDTH + BAND_SAFETY_PX).toBeLessThanOrEqual(cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET)
+    if (cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET >= MIN_BAND_W + BAND_SAFETY_PX) {
+      expect(width + BAND_SAFETY_PX).toBeLessThanOrEqual(cols * BODY_COLUMN_WIDTH - BODY_RIGHT_INSET)
     }
     const src = String(svg.props?.source)
     const items = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H_MINI}" fill="transparent"\\/>`, 'g'))].map(m => Number(m[1]) + Number(m[2]))
@@ -1807,6 +1833,27 @@ test('浅色终端屏幕、点击原地转身、蒸汽左右各一团、压缩�
     expect(+m[1]! + +m[2]!).toBeLessThanOrEqual(2.001)
     expect(+m[1]!).toBeGreaterThanOrEqual(1.3)
   }
+})
+
+
+test('标签、不带弧的数值和弧旁小字在细条里上下居中；弧内数字仍在弧的开口里', () => {
+  const now = Date.UTC(2026, 0, 5, 12)
+  const bars: Bars = { from: null, to: { contextPercent: 27, contextTokens: 54000, contextWindow: 200000, session: { percent: 92, resetsAt: new Date(now + 2 * 3600000).toISOString() }, weekly: { percent: 41 }, cache: { rate: 72, read: 1000, write: 100, fresh: 10 }, cost: { usd: 5.68 } } }
+  const { gauges } = bandSvgParts(bars, false, 1100, 'en', undefined, { remainMs: 41 * 60000, ttlMs: 3600000 }, undefined, now)
+  // 13px 字的中线在基线上方约 0.36em：基线 17.2 时中线在 12.52，细条正中是 12.5
+  const labelYs = [...gauges.matchAll(/ y="([\d.]+)" class="mlab"/g)].map(m => +m[1]!)
+  expect(labelYs.length).toBeGreaterThanOrEqual(4)
+  for (const y of labelYs) {
+    expect(y).toBe(17.2)
+    expect(Math.abs(y - 13 * 0.36 - H_MINI / 2) < 0.1).toBe(true)
+  }
+  expect(gauges).toMatch(/ y="17\.2" class="mval mcost">\$5\.68</)
+  // 弧内数字不动
+  expect(gauges).toMatch(/ y="21\.8" text-anchor="middle" class="mval marc/)
+  // 倒计时和预测耗尽小字（9px）按中线对齐标签：17.2 - (13 - 9) × 0.36 = 15.76
+  const notes = [...gauges.matchAll(/<g class="tm"[^>]* transform="translate\([\d.]+ ([\d.]+)\)"/g)].map(m => m[1])
+  expect(notes.length).toBeGreaterThanOrEqual(1)
+  for (const y of notes) expect(y).toBe('15.76')
 })
 
 test('战报卡用的全尺寸装扮不变', () => {

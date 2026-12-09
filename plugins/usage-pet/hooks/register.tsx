@@ -531,8 +531,6 @@ const CARD_PANE = 'clawd-card'
 // 改文件的工具：战报里「改动文件」按它们的路径去重计数
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const MAX_FILES = 500
-// 信息栏右侧留出的宽度（像素）。展开 / 收起按钮已移除，这一截留着不动，免得信息栏的宽度变化
-const BAND_RESERVED_W = 44
 // 每列宽度和外边距都有误差，多留一点余量，宁可信息栏窄一点也不能让它换行
 const BAND_SAFETY_PX = 40
 
@@ -1322,8 +1320,9 @@ export const register: Register = (on, options) => {
   statusChoice = choice
   // 节日装扮：/config 里 seasonal 填 off 就不换（不分大小写、去掉首尾空格；以前是下拉，现在是文本框）
   const seasonal = String(options?.seasonal ?? 'auto').trim().toLowerCase() !== 'off'
-  // 紫色像素点阵：默认关，/config 里 dither 填 on 才开（不分大小写、去掉首尾空格）
-  const dither = String(options?.dither ?? 'off').trim().toLowerCase() === 'on'
+  // 紫色像素点阵：默认关；/config 里 dither 填 on 开启点阵，填 sweep 再叠一道扫光（不分大小写、去掉首尾空格）
+  const ditherOption = String(options?.dither ?? 'off').trim().toLowerCase()
+  const dither = ditherOption === 'sweep' ? ('sweep' as const) : ditherOption === 'on'
   const tantrumsEnabled = String(options?.tantrums ?? 'on').trim().toLowerCase() !== 'off'
 
   on('session.start', async ($, e, next) => {
@@ -1639,7 +1638,7 @@ export const register: Register = (on, options) => {
         // 至少留上下文和 5 小时额度；其余读数由 bandSvgParts 按优先级隐藏。
         // Clawd 工具图标的空间始终保留，避免姿势变化挪动圆环
         const minimumWidth = MIN_BAND_W
-        const width = Math.max(minimumWidth, e.props.bodyColumns * PX_PER_COLUMN - 8 - BAND_RESERVED_W - BAND_SAFETY_PX)
+        const width = Math.max(minimumWidth, e.props.bodyColumns * PX_PER_COLUMN - 8 - BAND_SAFETY_PX)
         const titleLines = [pet.title]
         if (agents.count > 0) {
           titleLines.push(T[lang].agentsRunning(agents.count))
