@@ -859,7 +859,7 @@ test('上下文压缩：期间显示压扁姿势，结束后恢复并透传压�
   const during = await $.ui.mount(BAND)
   const duringSvg = String((await during.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(duringSvg).toContain('class="clawd mini compacting')
-  expect(duringSvg).toContain('.compacting .hop{--sx:1.18')
+  expect(duringSvg).toContain('.compacting .hop{--dip:.67')
 
   release()
   expect(await compact).toEqual(compactResult)

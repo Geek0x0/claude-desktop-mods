@@ -170,11 +170,11 @@ function reactionEffectsSvg(reaction: ReactionKind | undefined): string {
       .join('')}</g>`
   }
   if (reaction === 'tantrum') {
-    const puff =
-      `<rect x="1" y="1" width="2" height="1" class="steam-pixel-mid"/><rect x=".5" y="2" width="3" height="1" class="steam-pixel-dark"/>` +
-      `<rect x="1.5" y="0" width="1" height="1" class="steam-pixel-light"/>`
+    // 两团蒸汽在头的两侧，按 1/3 格画；x 是这一团左缘（1/3 格）
+    const puff = (x: number, delay: string) =>
+      `<g class="puff" style="animation-delay:${delay}">${c3(x + 2, 3, 1, 1, 'steam-pixel-light')}${c3(x + 1, 4, 3, 1, 'steam-pixel-mid')}${c3(x, 5, 5, 2, 'steam-pixel-dark')}</g>`
 
-    return `<g class="tantrum-steam"><g transform="translate(.1 .1) scale(.65)">${puff}</g><g transform="translate(13.9 .1) scale(.65)">${puff}</g></g>`
+    return `<g class="tantrum-steam">${puff(-7, '0s')}${puff(50, '.5s')}</g>`
   }
 
   return ''
@@ -458,8 +458,8 @@ const MINI_WITCH_HAT =
   c3(20, 0, 7, 1, '#3B2A55') +
   c3(27, 0, 3, 1, '#2A1E3D') +
   c3(18, 1, 12, 1, '#3B2A55') +
-  c3(16, 2, 16, 1, 'halloween-orange') +
-  c3(23, 2, 2, 1, 'halloween-gold') +
+  c3(16, 2, 16, 1, '#F28C28') +
+  c3(23, 2, 2, 1, '#F2C14E') +
   c3(10, 3, 28, 2, '#2A1E3D')
 const SANTA_HAT =
   `<g class="mood-hat santa"><path d="M4.4-.25H12L10.5-2.1Q8.5-3.1 6.5-1.55Z" fill="#D94343"/>` +
@@ -485,14 +485,14 @@ const MINI_SPRING_HAT =
   `<g class="mood-hat spring-festival">${c3(17, 0, 14, 1, '#1E1B1A')}${c3(14, 1, 20, 2, '#1E1B1A')}${c3(14, 3, 20, 2, '#322E2C')}${c3(22, 0, 4, 1, '#E5484D')}</g>`
 const MINI_SANTA_HAT =
   `<g class="mood-hat santa">${c3(17, 0, 14, 1, '#D94343')}${c3(14, 1, 19, 2, '#D94343')}${c3(18, 0, 5, 1, '#E86A6A')}` +
-  `${c3(12, 3, 24, 2, 'mood-paper-white')}${c3(31, 0, 3, 3, 'mood-paper-white')}</g>`
+  `${c3(12, 3, 24, 2, '#F4F2EC')}${c3(31, 0, 3, 3, '#F4F2EC')}</g>`
 const MINI_PARTY_HAT =
   `<g class="mood-hat party">${c3(21, 1, 6, 1, '#8F63CE')}${c3(19, 2, 10, 1, '#8F63CE')}${c3(17, 3, 14, 1, '#8F63CE')}${c3(15, 4, 18, 1, '#7A4FBA')}` +
-  `${c3(23, 0, 2, 1, 'mood-gold')}${c3(20, 2, 2, 1, 'mood-blue')}${c3(26, 3, 2, 1, '#E5484D')}` +
-  `${c3(17, 4, 2, 1, 'mood-gold')}${c3(23, 4, 2, 1, 'mood-gold')}${c3(29, 4, 2, 1, 'mood-gold')}</g>`
+  `${c3(23, 0, 2, 1, '#F2C14E')}${c3(20, 2, 2, 1, '#69A9D0')}${c3(26, 3, 2, 1, '#E5484D')}` +
+  `${c3(17, 4, 2, 1, '#F2C14E')}${c3(23, 4, 2, 1, '#F2C14E')}${c3(29, 4, 2, 1, '#F2C14E')}</g>`
 const MINI_NIGHTCAP =
   `<g class="mood-hat nightcap">${c3(17, 0, 14, 1, '#4766B2')}${c3(18, 0, 6, 1, '#5B7BC8')}${c3(13, 1, 23, 2, '#4766B2')}${c3(12, 3, 24, 2, '#293F79')}${c3(36, 1, 2, 2, '#354F91')}` +
-  `${c3(38, 2, 3, 3, 'mood-paper-white')}</g>`
+  `${c3(38, 2, 3, 3, '#F4F2EC')}</g>`
 
 // 讨糖南瓜桶（以桶左上角为原点，3×2.4 格）
 const PAIL =
@@ -540,7 +540,7 @@ export function clawdBody(isStressed: boolean, level = 1, halloween = false, pai
   const happy = `<g class="happy">${caret(10)}${caret(31)}</g>`
   const cheeks = `<g class="cheek">${c3(8, 12, 4, 2, '#F7909F')}${c3(36, 12, 4, 2, '#F7909F')}</g>`
   const brows = isStressed
-    ? c3(10, 3, 3, 2, '#231511') + c3(13, 2, 3, 2, '#231511') + c3(35, 3, 3, 2, '#231511') + c3(32, 2, 3, 2, '#231511')
+    ? c3(10, 5, 3, 1, '#231511') + c3(13, 4, 3, 1, '#231511') + c3(35, 5, 3, 1, '#231511') + c3(32, 4, 3, 1, '#231511')
     : ''
   // 先铺一块底色：钳子旋转（测试通过时举起）时各色条之间不露缝
   const arm = (x: number, tip: number) =>
@@ -567,8 +567,9 @@ export function clawdBody(isStressed: boolean, level = 1, halloween = false, pai
     c3(10, 6, 3, 1, '#F6E7DC') + c3(29, 6, 3, 1, '#F6E7DC') + `</g>` +
     happy +
     cheeks +
-    brows +
-    gearSvg(level, halloween, pailExtra, mood, mini)
+    // 皱眉画在帽子之后：帽子占着额头，画在前面会被挡住
+    gearSvg(level, halloween, pailExtra, mood, mini) +
+    brows
 
   return body
 }
@@ -585,7 +586,7 @@ const CANDIES = [
 
 // Claude 干活时披上白床单当幽灵（帽子照戴）
 const GHOST =
-  `<path d="M2.6-.9Q8-2.4 13.4-.9L14.6 6.6 15.6 8.6 13.6 8 12.2 8.9 10.6 8 9 8.9 7.4 8 5.8 8.9 4.2 8 2.6 8.9 1.4 8 .4 8.6 1.4 6.6Z" class="halloween-paper"/>` +
+  `<path d="M2.6-.9Q8-2.4 13.4-.9L14.6 6.6 15.6 8.6 13.6 8 12.2 8.9 10.6 8 9 8.9 7.4 8 5.8 8.9 4.2 8 2.6 8.9 1.4 8 .4 8.6 1.4 6.6Z" class="halloween-paper hw-ghost"/>` +
   `<ellipse cx="4.6" cy="3" rx=".75" ry="1.05" fill="#231511"/><ellipse cx="11.4" cy="3" rx=".75" ry="1.05" fill="#231511"/>` +
   `<rect x="2.8" y="4.4" width="1.4" height=".5" class="halloween-pink" opacity=".55"/>` +
   `<rect x="11.8" y="4.4" width="1.4" height=".5" class="halloween-pink" opacity=".55"/>`
@@ -635,8 +636,8 @@ function candyTimeline(askAgo: number) {
       `</g>`,
     // 生气时原地跺脚
     stomp: `<animateTransform attributeName="transform" type="translate" values="0 0;.35 0;0 0;-.35 0;0 0" dur=".3s" repeatCount="indefinite" begin="${angry}" end="hit.click"/>`,
-    // 连点三下：跳起来
-    jump: `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0;0 -1.6;0 0" keyTimes="0;.3;.55;.78;1" dur="1.1s" begin="hit3.click"/>`,
+    // 连点三下：原地蹦两下（细条里往上跳会被上沿裁掉）
+    jump: `<animateTransform attributeName="transform" type="translate" values="0 0;0 .67;0 0;0 .67;0 0" keyTimes="0;.2;.45;.65;.85" calcMode="discrete" dur="1.1s" begin="hit3.click"/>`,
     overlay:
       `<rect width="0" height="0"><animate id="hwtimer" attributeName="x" values="0;0" begin="${start}" dur="${wait}s" repeatCount="2" end="hit.click"/></rect>` +
       // 举起南瓜桶摇 + 头顶问号；生气时问号换成青筋、冒烟
@@ -702,11 +703,11 @@ function clawd(
     )
     .join('')
 
-  // 点一下：原地 360° 空翻 + 一圈火花（SMIL 事件，不需要脚本）
+  // 点一下：原地转两下身 + 一圈火花（SMIL 事件，不需要脚本）。细条只有 10 格高，16 格宽的身子转不了圈
   const burst = Array.from({ length: 8 }, (_, k) => {
     const a = (k / 8) * Math.PI * 2
     const dx = (Math.cos(a) * 8).toFixed(2)
-    const dy = (Math.sin(a) * 6).toFixed(2)
+    const dy = (Math.sin(a) * 4).toFixed(2)
 
     return (
       `<rect x="7.6" y="4.6" width=".8" height=".8" fill="${k % 2 ? '#F3B18F' : '#E98D6E'}" opacity="0">` +
@@ -725,7 +726,9 @@ function clawd(
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
     `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>` +
-    `<g class="spin"><animateTransform attributeName="transform" type="rotate" from="0 8 4.5" to="360 8 4.5" dur=".7s" begin="${flipOn}" calcMode="spline" keyTimes="0;1" keySplines=".3 .1 .2 1"/>` +
+    // 绕 x=8 镜像 = 平移 16 再水平翻转；两个动画叠加，discrete 让朝向瞬间切换
+    `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
+    `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
     `<g class="${hopClass}"><g class="tremble"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g></g>` +
     `</g></g>` +
@@ -839,7 +842,7 @@ const TIMER_STYLE =
 export const HALLOWEEN_COLOR_STYLE =
   `.halloween-paper{fill:#F4F2EC}.halloween-neutral{fill:#C9C6BE}.halloween-pink{fill:#F7909F}.halloween-gold{fill:#F2C14E}.halloween-orange{fill:#F28C28}.halloween-blue{fill:#5FB0F0}`
 const HALLOWEEN_LIGHT_STYLE =
-  `@media (prefers-color-scheme:light){.hw-q{fill:#C2603F}.halloween-paper{fill:#514E47}.halloween-neutral{fill:#77746C}.halloween-pink{fill:#A74254}.halloween-pink[opacity=".55"]{opacity:1}.halloween-gold{fill:#8A5B00}.halloween-orange{fill:#B65B00}.halloween-blue{fill:#276F9F}}`
+  `@media (prefers-color-scheme:light){.hw-q{fill:#C2603F}.halloween-paper{fill:#514E47}.halloween-neutral{fill:#77746C}.halloween-pink{fill:#A74254}.halloween-pink[opacity=".55"]{opacity:1}.halloween-gold{fill:#8A5B00}.halloween-orange{fill:#B65B00}.halloween-blue{fill:#276F9F}.hw-ghost{fill:#fff;stroke:#A8A59C;stroke-width:.3}}`
 const HALLOWEEN_STYLE =
   // 万圣节：干活时南瓜桶收起来（手要敲电脑）；讨糖时桶摇、问号上下跳、青筋一跳一跳、头顶冒烟（细条太矮，问号和青筋会出上沿，不画）
   `.working .hw-pail{opacity:0}.mini .hw-q,.mini .hw-vein{display:none}` +
@@ -857,7 +860,7 @@ const HALLOWEEN_STYLE =
 const ACTIVITY_STYLE =
   `.activity-icon{shape-rendering:crispEdges}` +
   Object.entries(ACTIVITY_COLORS).map(([code, color]) => `.activity-pixel.pixel-${code.toLowerCase()}{fill:${color}}`).join('') +
-  `@media (prefers-color-scheme:light){.activity-pixel.pixel-w,.activity-pixel.pixel-s{fill:#4D4A43}.activity-pixel.pixel-t{fill:#377C60}.activity-pixel.pixel-p{fill:#A84F35}.activity-pixel.pixel-y,.activity-pixel.pixel-a{fill:#8A5B00}.activity-pixel.pixel-g{fill:#4B765D}.activity-pixel.pixel-b{fill:#3C6F92}}` +
+  `@media (prefers-color-scheme:light){.activity-pixel.pixel-w,.activity-pixel.pixel-s{fill:#4D4A43}.activity-pixel.pixel-n{fill:#E8E5DC}.activity-pixel.pixel-t{fill:#377C60}.activity-pixel.pixel-p{fill:#A84F35}.activity-pixel.pixel-y,.activity-pixel.pixel-a{fill:#8A5B00}.activity-pixel.pixel-g{fill:#4B765D}.activity-pixel.pixel-b{fill:#3C6F92}}` +
   `.activity-spinner{transform-box:fill-box;transform-origin:center;transform:rotate(calc(var(--r,0)*1deg));animation:activity-spin .9s steps(8) infinite}@keyframes activity-spin{to{--r:360}}`
 const NEEDS_STYLE =
   `.needs-you .eyes{opacity:1;animation:none;transform:scale(1.25);transform-origin:center}.needs-you .shades{opacity:0;animation:none}.needs-you .hop{animation:needs-hop .85s steps(1,end) infinite}.needs-you .activity-icon{opacity:var(--o,1);animation:needs-blink .7s steps(2,end) infinite}` +
@@ -866,27 +869,27 @@ const DONE_STYLE =
   `.done .eyes{opacity:0;animation:none}.done .happy{opacity:1}.done .shades{opacity:0;animation:none}.done-sparkle{--o:.75;opacity:var(--o,.75);transform:scale(var(--sx,1),var(--sy,1));animation:done-sparkle 1.1s ease-in-out infinite}.done-sparkle-pixel{fill:#F2C14E}@media (prefers-color-scheme:light){.done-sparkle-pixel{fill:#8A5B00}}` +
   `@keyframes done-sparkle{0%,100%{--o:.4}50%{--o:1;--sx:1.15;--sy:1.15}}`
 const COMPACTING_STYLE =
-  `.compacting .hop{--sx:1.18;--sy:.76;transform-origin:50% 100%;animation:compacting-squish .36s ease-in-out infinite alternate}` +
-  `@keyframes compacting-squish{from{--sx:1.12;--sy:.82}to{--sx:1.24;--sy:.7}}`
+  `.compacting .hop{--dip:.67;animation:compacting-squish .72s steps(1,end) infinite}` +
+  `@keyframes compacting-squish{0%{--dip:.67}50%,100%{--dip:1}}`
 const SLEEP_STYLE =
   `.clawd.sleep{opacity:.5}.sleep .eyes{opacity:0;animation:none}.sleep .shades{opacity:0;animation:none}.sleep-eyes{display:block}.sleep .hop,.sleep .pace{animation:none!important;transform:none}.sleep-z{--o:.8;opacity:var(--o,.8);transform:translateY(calc(var(--ty,0)*1px));animation:sleep-z 1.8s ease-out infinite}` +
   `.sleep-z-pixel{fill:#F0EEE6}@media (prefers-color-scheme:light){.sleep-z-pixel{fill:#4D4A43}}` +
   `@keyframes sleep-z{0%{--o:0;--ty:1}20%{--o:.8}100%{--o:0;--ty:-2.5}}`
 const REACTION_STYLE =
   `.reaction .eyes,.reaction .shades{opacity:0;animation:none}.reaction .happy{opacity:0}` +
-  `.reaction.test-pass .armL rect,.reaction.test-pass .armR rect,.reaction.tantrum .legA rect,.reaction.tantrum .legB rect{shape-rendering:auto}` +
+  `.reaction.test-pass .armL rect,.reaction.test-pass .armR rect{shape-rendering:auto}` +
   `.reaction.test-pass .happy{opacity:1}.reaction.test-pass .armL{transform-origin:100% 100%;transform:rotate(42deg) translateY(-.45px)}.reaction.test-pass .armR{transform-origin:0 100%;transform:rotate(-42deg) translateY(-.45px)}` +
   `.reaction.test-pass .hop{animation:reaction-hop .78s steps(1,end) infinite}.reaction.test-fail .reaction-x-eyes,.reaction.oops .reaction-x-eyes,.reaction.tantrum .angry-eyes{display:block}` +
   `.clawd.reaction.test-fail .happy,.clawd.reaction.oops .happy,.clawd.reaction.tantrum .happy{opacity:0}` +
-  `.reaction.oops .hop{animation:oops-shake .32s ease-in-out infinite}.reaction.tantrum .hop{animation:tantrum-stomp .42s steps(2,end) infinite}` +
-  `.reaction.tantrum .legA,.reaction.tantrum .legB{transform-origin:50% 0;animation:stomp-leg .42s steps(2,end) infinite}.reaction.tantrum .legB{animation-delay:.21s}` +
-  `.reaction-confetti{shape-rendering:crispEdges}.confetti-piece{transform-origin:center;animation:confetti-float 1.2s ease-in-out infinite alternate}.tantrum-steam{opacity:.95}.tantrum-steam g{transform-origin:center;animation:steam-puff 1s ease-out infinite alternate}` +
+  `.reaction.oops .hop{animation:oops-shake .32s ease-in-out infinite}.reaction.tantrum .hop{animation:tantrum-stomp .42s steps(1,end) infinite}` +
+  `.reaction.tantrum .legA,.reaction.tantrum .legB{animation:stomp-leg .42s steps(1,end) infinite}.reaction.tantrum .legB{animation-delay:.21s}` +
+  `.reaction-confetti{shape-rendering:crispEdges}.confetti-piece{transform-origin:center;animation:confetti-float 1.2s ease-in-out infinite alternate}.tantrum-steam{opacity:.95;shape-rendering:crispEdges}.tantrum-steam .puff{--o:.5;opacity:var(--o,.5);transform:translateY(calc(var(--ty,0)*1px));animation:steam-puff 1s steps(2,end) infinite alternate}` +
   `.tantrum-steam .steam-pixel-mid{fill:#B4B1A8}.tantrum-steam .steam-pixel-dark{fill:#8C8A84}.tantrum-steam .steam-pixel-light{fill:#D4D1C9}` +
   `.reaction-pixel-blue{fill:#69A9D0}.reaction-pixel-gold{fill:#F2C14E}.reaction-pixel-green{fill:#91BDA2}` +
   `@media (prefers-color-scheme:light){.tantrum-steam .steam-pixel-mid{fill:#6C6962}.tantrum-steam .steam-pixel-dark{fill:#77746C}.tantrum-steam .steam-pixel-light{fill:#5E5B54}.reaction-pixel-blue{fill:#3C6F92}.reaction-pixel-gold{fill:#8A5B00}.reaction-pixel-green{fill:#4B765D}}` +
   `@keyframes reaction-hop{0%{--dip:0;--lift:.67}50%,100%{--dip:.34;--lift:0}}@keyframes oops-shake{0%,100%{--tx:0}25%{--tx:-.55}75%{--tx:.55}}` +
-  `@keyframes tantrum-stomp{0%,100%{--ty:0}50%{--ty:-.45}}@keyframes stomp-leg{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}` +
-  `@keyframes confetti-float{from{transform:translateY(0) rotate(0)}to{transform:translateY(-1px) rotate(18deg)}}@keyframes steam-puff{from{opacity:.5;transform:translateY(0)}to{opacity:1;transform:translateY(-1px)}}`
+  `@keyframes tantrum-stomp{0%{--dip:0}50%,100%{--dip:.34}}@keyframes stomp-leg{0%{--ty:0}50%,100%{--ty:-.67}}` +
+  `@keyframes confetti-float{from{transform:translateY(0) rotate(0)}to{transform:translateY(-1px) rotate(18deg)}}@keyframes steam-puff{from{--o:.5;--ty:0}to{--o:1;--ty:-.67}}`
 const MOOD_STYLE =
   `.mood-coffee{shape-rendering:crispEdges}.mood-steam{transform-origin:center;animation:mood-steam 2.6s ease-in-out infinite}` +
   `.mood-gold{fill:#F2C14E}.mood-blue{fill:#69A9D0}.mood-cake-rim{fill:#D9A441}.mood-string{stroke:#E8DCC0}.mood-string-fill{fill:#E8DCC0}` +

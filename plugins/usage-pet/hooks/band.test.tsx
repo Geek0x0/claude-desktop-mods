@@ -546,7 +546,7 @@ test('需要你、完成、压缩和睡眠：细条画对应姿势并遵守减�
   const states: { activity: Activity; marker?: string; pose: string }[] = [
     { activity: { kind: 'needs-you', icon: 'question' }, marker: 'class="activity-icon question"', pose: '.needs-you .hop{animation:' },
     { activity: { kind: 'done' }, marker: 'class="done-sparkle"', pose: '.done .happy{opacity:1}' },
-    { activity: { kind: 'compacting' }, marker: '.compacting .hop{--sx:1.18', pose: '@keyframes compacting-squish' },
+    { activity: { kind: 'compacting' }, marker: '.compacting .hop{--dip:.67', pose: '@keyframes compacting-squish' },
     { activity: { kind: 'sleep' }, marker: 'class="sleep-z"', pose: '.clawd.sleep{opacity:.5}' },
   ]
 
@@ -681,14 +681,13 @@ test('浅色像素装饰：近白图块保留深色填色并提供浅色对比�
   expect(winter).not.toContain('fill="#E7DDD0"')
 
   const newYear = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 11, 31, 12))! })
-  expect(newYear).toContain('class="mood-gold"')
   expect(newYear).toContain('.mood-blue{fill:#3C6F92}')
+  const springFestival = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 1, 17, 12))! })
+  expect(springFestival).toContain('class="mood-gold"')
 
   const christmas = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 11, 25, 12))! })
-  expect(christmas).toContain('class="mood-paper-white"')
   expect(christmas).toContain('.mood-paper-white{fill:#F4F2EC}')
   expect(christmas).toContain('.mood-paper-white{fill:#514E47}')
-  expect(christmas).not.toContain('fill="#F4F2EC"')
 
   const halloween = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 'Clawd Lv.1', halloween: true, askAgo: 0 } as never)
   expect(halloween).toContain('class="halloween-paper"')
@@ -1690,7 +1689,7 @@ test('Clawd 的循环动画只改已注册的自定义属性，不直接做 tran
     ...(['test-pass', 'test-fail', 'oops', 'tantrum'] as const).map(reaction => bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'reaction', reaction }).clawd),
   ]
   // 这几个还是直接做 transform / opacity 动画：只在短暂的反应或悬停里出现
-  const direct = new Set(['stomp-leg', 'confetti-float', 'steam-puff', 'mood-steam'])
+  const direct = new Set(['confetti-float', 'mood-steam'])
   const seen = new Set<string>()
   for (const src of sources) {
     expect(src).toContain('@property --tx{syntax:"&lt;number&gt;";inherits:false;initial-value:0}')
@@ -1749,6 +1748,37 @@ test('跳不出细条：各种跳只用下蹲（--dip）和抬脚（--lift），
   expect(working).toContain('.unflip{transform-origin:center;transform:scaleX(var(--face,1))}')
   expect(working).toContain('.pace{transform-origin:8px 50%;transform:translateX(calc(var(--tx,0)*1px)) scaleX(var(--face,1))}')
   expect(working.includes('--sx:-1')).toBe(false)
+})
+
+
+test('浅色终端屏幕、点击原地转身、蒸汽左右各一团、压缩不缩放、皱眉画在帽子之上', () => {
+  const pet = { level: 5, title: 'Clawd' }
+  const working = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, undefined, { kind: 'working', icon: 'terminal' }, 0, 0, false).clawd
+  expect(working).toContain('.activity-pixel.pixel-n{fill:#E8E5DC}')
+  const idle = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'idle' }).clawd
+  // 点击：平移 + 翻转两个离散动画，没有旋转
+  expect(idle).toContain('type="scale" values="1 1;-1 1;1 1;-1 1;1 1"')
+  expect(idle.includes('type="rotate"')).toBe(false)
+  const tantrum = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'reaction', reaction: 'tantrum' }).clawd
+  const puffs = [...tantrum.matchAll(/<g class="puff" style="animation-delay:[^"]+">(.*?)<\/g>/g)]
+  expect(puffs.length).toBe(2)
+  // 两团蒸汽一左一右，都在身体（x 0..16 格）之外
+  const xs = puffs.map(m => [...m[1]!.matchAll(/<rect x="(-?[\d.]+)"/g)].map(r => +r[1]!))
+  expect(Math.max(...xs[0]!)).toBeLessThan(0)
+  expect(Math.min(...xs[1]!)).toBeGreaterThanOrEqual(16)
+  expect(tantrum).toContain('@keyframes stomp-leg{0%{--ty:0}50%,100%{--ty:-.67}}')
+  const compacting = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'compacting' }).clawd
+  expect(compacting).toContain('@keyframes compacting-squish{0%{--dip:.67}50%,100%{--dip:1}}')
+  // 皱眉在帽子之后画，紧贴眼睛上方（眼睛顶在 y=2 格）
+  const stressed = clawdBody(true, 5, false, '', undefined, true)
+  const calm = clawdBody(false, 5, false, '', undefined, true)
+  expect(stressed.startsWith(calm)).toBe(true)
+  const brows = [...stressed.slice(calm.length).matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/g)]
+  expect(brows.length).toBe(4)
+  for (const m of brows) {
+    expect(+m[1]! + +m[2]!).toBeLessThanOrEqual(2.001)
+    expect(+m[1]!).toBeGreaterThanOrEqual(1.3)
+  }
 })
 
 test('战报卡用的全尺寸装扮不变', () => {

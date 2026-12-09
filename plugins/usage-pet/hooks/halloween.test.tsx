@@ -62,8 +62,8 @@ test('讨糖：三层点击区——第一下给糖（开心 3 秒），第二�
   expect(svg).toContain('<set attributeName="visibility" to="hidden" begin="hit.click" dur="1.6s"/>')
   expect(svg).toContain('<set attributeName="visibility" to="hidden" begin="hit2.click" dur="1.6s"/>')
   expect(svg).toContain('<set attributeName="opacity" to="1" begin="hit.click" dur="3s"/>')
-  expect(svg).toMatch(/type="rotate"[^>]*begin="hit2\.click"/)
-  expect(svg).toMatch(/values="0 0;0 -3;0 0;0 -1\.6;0 0"[^>]*begin="hit3\.click"/)
+  expect(svg).toMatch(/type="scale"[^>]*begin="hit2\.click"/)
+  expect(svg).toMatch(/values="0 0;0 \.67;0 0;0 \.67;0 0"[^>]*begin="hit3\.click"/)
   expect(svg.match(/begin="hit3\.click" dur="\.9s"/g)).toHaveLength(6)
 })
 
@@ -75,7 +75,7 @@ test('不讨糖的时候：只有一层点击区，点一下还是空翻；干�
   ]) {
     expect(svg).not.toContain('hwtimer')
     expect(svg).not.toContain('id="hit2"')
-    expect(svg).toMatch(/type="rotate"[^>]*begin="hit\.click"/)
+    expect(svg).toMatch(/type="scale"[^>]*begin="hit\.click"/)
   }
 })
 

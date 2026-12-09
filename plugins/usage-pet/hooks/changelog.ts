@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.4.2',
+    notes: {
+      zh: ['浅色模式：终端图标的提示符看得见了（屏幕改为浅色）；圣诞帽、睡帽、派对帽和巫师帽上的白色和金色不再变深；万圣节的幽灵床单保持白色并加了描边', '点击 Clawd 改为原地转两下身，不再是会被上下沿裁掉的 360° 空翻；万圣节连点三下改为原地蹦两下', '发脾气：蒸汽恢复成头两侧各一团（之前两团叠在左上角），跺脚改为两条腿轮流抬起；压缩时改为压低身子抖动，不再做会让像素不均的压扁', '额度告急时的皱眉画在帽子之上、紧贴眼睛上方，戴帽子时也看得见'],
+      en: ['Light mode: the terminal icon\'s prompt is visible again (the screen is now light); the white and gold parts of the Santa hat, nightcap, party hat and witch hat no longer darken; the Halloween ghost sheet stays white, with an outline', 'Clicking Clawd now makes him turn around twice in place instead of a 360° flip that was clipped at the top and bottom of the strip; the Halloween triple click is two small bounces in place', 'Tantrum: the steam is back to one puff on each side of the head (both used to collapse into the top-left corner) and the stomp lifts the legs in turn; while compacting Clawd is pressed down and shudders instead of a squash that left uneven pixels', 'The worried brows near a limit are drawn over the hat, right above the eyes, so they show with a hat on'],
+    },
+  },
+  {
     version: '2.4.1',
     notes: {
       zh: ['放松模式下墨镜不再往上推（细条里会和帽子叠在一起、被上沿裁掉），改为摘下几秒露出眼睛再戴回；Claude 干活时摘下', '呼吸改为身体下沉 1 个像素再回来，不再整体缩放，腿和领结的像素不再被挤得粗细不均', '各种跳（空闲小跳、数据变化、完成、等你回应、测试通过、悬停）不再往上跳出细条被裁掉，改为原地「下蹲 → 脚离地 → 落地」；悬停的爱心挪到身体两侧，现在看得见了', '工具图标每个像素对齐屏幕像素，不再有缝；Clawd 往回走时图标不再镜像，转身也不再横跳、不会压到子代理徽章'],
