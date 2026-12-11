@@ -27,17 +27,18 @@ export function paceWarningAt(
 // 桌面端把 Clawd 和读数分成两张 SVG。AbovePrompt 重画时，source 未变的那一部分会保留 CSS 动画。
 // 「一次性」动画（圆环扫过、数字滚动、+N% 提示、Clawd 跳一下）只在 from ≠ to 时才写进去。
 
-// 细条高度：Clawd 10 格 × 2.5px，刚好容下本体（Desktop 120% 缩放下一格正好 3 个屏幕像素）
-export const H_MINI = 25
+// 细条高度：Clawd 10 格 × 3px，按 100% 缩放对齐像素。120% 缩放时由 ZOOM_STYLE 把 Clawd 和点阵缩到 5/6，
+// 一格仍是 3 个屏幕像素（此时 Clawd 高 25px，在细条里上下居中）
+export const H_MINI = 30
 
-export const MINI_U = 2.5
+export const MINI_U = 3
 export const MINI_X = 15
 export const MINI_WALK_X = 10
 const MINI_Y = (H_MINI - 10 * MINI_U) / 2
 const MINI_W = 16 * MINI_U
 const MINI_LAYOUT_W = MINI_W + MINI_WALK_X * MINI_U // 细条里 Clawd 最多向右跑 10 格
-// 工具图标：每个像素 2/3 格（Desktop 120% 缩放下正好 2 个屏幕像素），像素之间不留缝；离上沿 1/3 格。
-// X 取 17：离钳子一格，而且两张 SVG 的分界（cut）保持 95
+// 工具图标：每个像素 2/3 格（2 个屏幕像素），像素之间不留缝；离上沿 1/3 格。
+// X 取 17：离钳子一格
 const ACTIVITY_ICON_X = 17
 const ACTIVITY_ICON_Y = 1 / 3
 const ACTIVITY_ICON_SIZE = 7
@@ -54,7 +55,7 @@ const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆�
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
 const MINI_ARC_VALUE_SIZE = 13.2
 const MINI_ARC_VALUE_DROP = 3.3 // 数字基线在圆心下方
-const MINI_TEXT_BASELINE = 21.8 // 弧内数字的基线；固定值：弧顶离上沿 0.4px，弧脚离下沿约 0.3px
+const MINI_TEXT_BASELINE = 24.3 // 弧内数字的基线；固定值：弧在 30px 的细条里上下居中（弧顶 y=2.9，弧脚 y≈27.2）
 // 标签、不带弧的数值和弧旁小字共用的基线：文字的中线（基线上方约 0.36em）落在细条正中，和弧的上下中点对齐
 const MINI_LABEL_BASELINE = +(H_MINI / 2 + 13 * 0.36).toFixed(1)
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
@@ -329,7 +330,7 @@ export function textWidth(text: string, size: number): number {
 }
 
 // 缓存倒计时的字号：比标题（14）和副标题（12）都小，只当旁注
-const TIMER_SIZE = 9
+const TIMER_SIZE = 10.5
 // 标题右边的缓存倒计时留宽：最长的那一档（60m / 60分 / cold / 已过期）
 const timerWidth = (g: Gauge, size: number, lang: Lang) =>
   g.timerMs === undefined
@@ -411,7 +412,7 @@ function dropGauges(gauges: Gauge[], fits: (shown: Gauge[]) => boolean): { shown
 const px = (x: number, y: number, w: number, h: number, fill: string, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`
 
-// 细节画在 1/3 格上（细条里一格 2.5px，Desktop 120% 缩放下是 3 个屏幕像素，1/3 格正好 1 个屏幕像素）：坐标按 1/3 格写；paint 是颜色或 class 名，不给就沿用外层的填色
+// 细节画在 1/3 格上（细条里一格 3px，所以是 1 个屏幕像素；120% 缩放时整体缩到 5/6，仍是 1 个屏幕像素）：坐标按 1/3 格写；paint 是颜色或 class 名，不给就沿用外层的填色
 const c3 = (x: number, y: number, w: number, h: number, paint = '') => {
   const n = (v: number) => +(v / 3).toFixed(3)
 
@@ -751,7 +752,16 @@ function clawd(
 
 // ───────────────────────── 样式 ─────────────────────────
 
+// 缩放自适应：SVG 自己用媒体查询读像素密度。120% 缩放（以及 2x、3x 屏上的 120%）时一格 3px 是 3.6 个屏幕像素，对不上像素网格，
+// 所以把 Clawd（.zoomfit）和点阵（.zoomgrid）缩到 5/6：一格仍是 3 个屏幕像素。Clawd 绕细条左缘的上下中点缩，点阵绕左上角缩
+const ZOOM_STYLE =
+  `.zoomfit{transform-box:view-box;transform-origin:0 50%}.zoomgrid{transform-origin:0 0}` +
+  `@media ${[1.2, 2.4, 3.6].map(d => `(min-resolution:${(d - 0.05).toFixed(2)}dppx) and (max-resolution:${(d + 0.05).toFixed(2)}dppx)`).join(',')}{.zoomfit,.zoomgrid{transform:scale(.83333)}}`
+// 点阵画得比细条大这么多倍，缩到 5/6 之后仍然铺满
+const ZOOM_OVERDRAW = 1.2
+
 const BASE_STYLE =
+  ZOOM_STYLE +
   `:root{color-scheme:light dark;background:transparent}text{font-family:-apple-system,"SF Pro Text","PingFang SC","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif}`
 
 const STYLE =
@@ -765,7 +775,7 @@ const STYLE =
   // SVG 是 XML，syntax 里的尖括号要转义
   ['tx', 'ty', 'r'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:false;initial-value:0}`).join('') +
   ['sx', 'sy', 'o'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:false;initial-value:1}`).join('') +
-  // 呼吸：身体下沉 1/3 格（120% 缩放下 1 个屏幕像素）再回来，腿反向抵消所以留在原地、被身体盖住一行。
+  // 呼吸：身体下沉 1/3 格（1 个屏幕像素）再回来，腿反向抵消所以留在原地、被身体盖住一行。
   // 不做缩放：缩放后每个像素各自取整，腿和领结会粗细不均。
   // 跳：细条没有头顶余量，所以不往上跳，而是「下蹲（--dip，身体压到腿上）→ 脚离地（--lift，腿缩进身体、阴影变窄）→ 落地（小幅下蹲）」。
   // --bob / --dip / --lift 要让腿继承，--face（朝向，1 或 -1）要让工具图标继承，所以注册成可继承
@@ -833,7 +843,7 @@ const MINI_CLAWD_STYLE =
   `@keyframes step{from{--ty:0}to{--ty:-.9}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#3D3B37;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:12px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#4A4843;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:12px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
   `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}}`
 
@@ -927,7 +937,7 @@ const CLAWD_DEFS =
   `<defs><radialGradient id="aura"><stop offset="0" stop-color="#D97757" stop-opacity=".22"/><stop offset="1" stop-color="#D97757" stop-opacity="0"/></radialGradient></defs>`
 
 // 干活时用三张固定种子的图案轮流闪烁；单元格按密度拆成常亮底层和渐变显出的高密度层。
-// 一格 2.5px（Desktop 120% 缩放下 3 个屏幕像素），点 2 个屏幕像素；一块图案 10 格 = 25px，正好是细条的高度
+// 一格 3px、点 2px，一块图案 10 格 = 30px = 细条高度；120% 缩放时跟着 .zoomgrid 缩到 5/6
 const ditherHash = (n: number) => {
   let x = n + 0x9e3779b9
   x = Math.imul(x ^ (x >>> 16), 0x21f0aaad)
@@ -938,7 +948,7 @@ const ditherHash = (n: number) => {
 const DITHER_CELLS = Array.from({ length: 100 }, (_, i) => i).sort((a, b) => ditherHash(a) - ditherHash(b))
 const DITHER_BASE = new Set(DITHER_CELLS.slice(0, 22))
 const ditherPath = (cells: number[]) =>
-  cells.map(i => `M${(i % 10) * 2.5} ${Math.floor(i / 10) * 2.5}h1.667v1.667h-1.667z`).join('')
+  cells.map(i => `M${(i % 10) * 3} ${Math.floor(i / 10) * 3}h2v2h-2z`).join('')
 
 const DITHER_FADE = 40
 
@@ -959,13 +969,16 @@ const DITHER_GAUGE_STYLE =
   `@media (prefers-color-scheme:dark){.gauges text{paint-order:stroke;stroke:#1C1B1A;stroke-width:2px;stroke-linejoin:round}.mlab{fill:#E5E5E5}.mval.mcost{fill:#E5E5E5}}`
 
 function ditherSvg(width: number, height: number): string {
+  // 点阵本身（图案、遮罩、色带）按放大后的尺寸画，放在 .zoomgrid 里；裁切和四边渐隐留在外面，按细条的真实尺寸
+  const w = width * ZOOM_OVERDRAW
+  const h = height * ZOOM_OVERDRAW
   const patterns = Array.from({ length: 3 }, (_, layer) => {
     const base = DITHER_CELLS.filter(i => DITHER_BASE.has(i) && i % 3 === layer)
     const added = DITHER_CELLS.filter(i => !DITHER_BASE.has(i) && i % 3 === layer)
     return (
-      `<pattern id="ultra-dither-pattern-${layer}" width="25" height="25" patternUnits="userSpaceOnUse">` +
+      `<pattern id="ultra-dither-pattern-${layer}" width="30" height="30" patternUnits="userSpaceOnUse">` +
       `<path fill="#fff" shape-rendering="crispEdges" d="${ditherPath(base)}"/></pattern>` +
-      `<pattern id="ultra-dither-pattern-add-${layer}" width="25" height="25" patternUnits="userSpaceOnUse">` +
+      `<pattern id="ultra-dither-pattern-add-${layer}" width="30" height="30" patternUnits="userSpaceOnUse">` +
       `<path fill="#fff" shape-rendering="crispEdges" d="${ditherPath(added)}"/>` +
       `</pattern>`
     )
@@ -973,13 +986,13 @@ function ditherSvg(width: number, height: number): string {
   const masks = Array.from(
     { length: 3 },
     (_, layer) =>
-      `<mask id="ultra-dither-mask-${layer}"><rect width="${width}" height="${height}" fill="url(#ultra-dither-pattern-${layer})"/></mask>` +
-      `<mask id="ultra-dither-mask-add-${layer}"><rect width="${width}" height="${height}" fill="url(#ultra-dither-pattern-add-${layer})"/></mask>`,
+      `<mask id="ultra-dither-mask-${layer}"><rect width="${w}" height="${h}" fill="url(#ultra-dither-pattern-${layer})"/></mask>` +
+      `<mask id="ultra-dither-mask-add-${layer}"><rect width="${w}" height="${h}" fill="url(#ultra-dither-pattern-add-${layer})"/></mask>`,
   ).join('')
   const layers = Array.from({ length: 3 }, (_, layer) =>
     `<g class="layer-${layer}">` +
-    `<rect width="${width}" height="${height}" fill="url(#ultra-dither-color)" mask="url(#ultra-dither-mask-${layer})"/>` +
-    `<g mask="url(#ultra-dither-density-mask)"><rect width="${width}" height="${height}" fill="url(#ultra-dither-color)" mask="url(#ultra-dither-mask-add-${layer})"/></g>` +
+    `<rect width="${w}" height="${h}" fill="url(#ultra-dither-color)" mask="url(#ultra-dither-mask-${layer})"/>` +
+    `<g mask="url(#ultra-dither-density-mask)"><rect width="${w}" height="${h}" fill="url(#ultra-dither-color)" mask="url(#ultra-dither-mask-add-${layer})"/></g>` +
     `</g>`,
   ).join('')
 
@@ -989,12 +1002,12 @@ function ditherSvg(width: number, height: number): string {
     `<stop offset="0" stop-color="#5a4fb0" stop-opacity=".8"/><stop offset="25%" stop-color="#6f60d6" stop-opacity=".8"/>` +
     `<stop offset="50%" stop-color="#8a76e8" stop-opacity=".8"/><stop offset="75%" stop-color="#b9a3ff" stop-opacity=".9"/>` +
     `<stop offset="100%" stop-color="#d0b4ff"/></linearGradient>` +
-    `<linearGradient id="ultra-dither-density" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0">` +
+    `<linearGradient id="ultra-dither-density" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${w}" y2="0">` +
     `<stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="25%" stop-color="#fff" stop-opacity=".33"/>` +
     `<stop offset="50%" stop-color="#fff" stop-opacity=".57"/><stop offset="75%" stop-color="#fff" stop-opacity=".79"/>` +
     `<stop offset="100%" stop-color="#fff"/></linearGradient>` +
     patterns + masks +
-    `<mask id="ultra-dither-density-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#ultra-dither-density)"/></mask>` +
+    `<mask id="ultra-dither-density-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="url(#ultra-dither-density)"/></mask>` +
     `<clipPath id="ultra-dither-clip"><rect width="${width}" height="${height}" rx="7"/></clipPath>` +
     // 四边都渐隐（左右各 40px，上下各 3 行点）：点阵不再以硬边收尾（点本身还是实心的，只是越靠边越淡）
     `<linearGradient id="ultra-dither-fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0">` +
@@ -1004,14 +1017,14 @@ function ditherSvg(width: number, height: number): string {
     `<linearGradient id="ultra-dither-fade-v" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${height}">` +
     `<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
     `<mask id="ultra-dither-fade-v-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#ultra-dither-fade-v)"/></mask>` +
-    `</defs><g mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g class="ultra-dither" clip-path="url(#ultra-dither-clip)">${layers}</g></g></g>`
+    `</defs><g mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g class="ultra-dither" clip-path="url(#ultra-dither-clip)"><g class="zoomgrid">${layers}</g></g></g></g>`
   )
 }
 
 // 扫光（dither 设为 sweep 时叠在点阵上）：一道亮带按格子从 Clawd 一侧扫到右端，亮头在前、后面拖一段渐暗的尾巴；
 // 有子代理在跑时两道、快一半。只画在读数那张 SVG 里：Clawd 那张每次换姿势都会重载、动画从头播，两边会对不上
 const SWEEP_BAND = 150
-const SWEEP_STEP = 7.5 // 每步 3 格
+const SWEEP_STEP = 9 // 每步 3 格
 const SWEEP_SPEED = 420 // px/s
 
 function sweepTiming(width: number, cut: number, bands: number): { distance: number; duration: number } {
@@ -1044,14 +1057,14 @@ function sweepSvg(width: number, height: number, cut: number, bands: number): st
     `<defs>` +
     `<linearGradient id="ultra-sweep-head" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/>` +
     `<stop offset=".8" stop-color="#fff" stop-opacity=".75"/><stop offset=".96" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
-    `<pattern id="ultra-sweep-pattern" width="25" height="25" patternUnits="userSpaceOnUse">` +
+    `<pattern id="ultra-sweep-pattern" width="30" height="30" patternUnits="userSpaceOnUse">` +
     `<path fill="#fff" shape-rendering="crispEdges" d="${ditherPath(Array.from({ length: 100 }, (_, i) => i))}"/></pattern>` +
-    `<mask id="ultra-sweep-dots" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="url(#ultra-sweep-pattern)"/></mask>` +
+    `<mask id="ultra-sweep-dots" maskUnits="userSpaceOnUse" x="0" y="0" width="${width * ZOOM_OVERDRAW}" height="${height * ZOOM_OVERDRAW}"><rect width="${width * ZOOM_OVERDRAW}" height="${height * ZOOM_OVERDRAW}" fill="url(#ultra-sweep-pattern)"/></mask>` +
     `<mask id="ultra-sweep-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">${heads}</mask>` +
     `</defs>` +
     // 亮带只点亮它经过的那些点；外面两层沿用点阵的四边渐隐
     `<g class="ultra-sweep" mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g mask="url(#ultra-sweep-mask)">` +
-    `<rect width="${width}" height="${height}" fill="#E6D9FF" opacity=".8" mask="url(#ultra-sweep-dots)"/></g></g></g>`
+    `<g class="zoomgrid"><rect width="${width * ZOOM_OVERDRAW}" height="${height * ZOOM_OVERDRAW}" fill="#E6D9FF" opacity=".8" mask="url(#ultra-sweep-dots)"/></g></g></g></g>`
   )
 }
 
@@ -1089,19 +1102,20 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   // 间距至少 24px：Clawd 干活时会往右跑 20px，不能撞上第一项。图标空间一直预留。
   const fits = (list: { w: number }[]) =>
     2 * MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE + list.reduce((a, b) => a + b.w, 0) + list.length * 24 <= width
-  const selection = dropGauges(gauges, shown => fits(measure(shown, false, false)))
+  // 放不下时先收起次要的读数（费用、Fable、缓存命中、每周额度），保住剩下读数的标签和弧：
+  // 少而清楚，好过全都在但只剩一排分不清的数字。只剩两项还放不下，才去掉弧、缩短标签
+  const rich = (shown: Gauge[]) => [measure(shown, true, true, false, true), measure(shown, true, true)].find(list => fits(list))
+  const selection = dropGauges(gauges, shown => rich(shown) !== undefined)
   const compact = measure(selection.shown, false, false)
   // 预测耗尽的短提示只在「标签 + 细条」和「标签 + 百分比」两档里画，而且比降档先收：
   // 每一档先试带提示的，放不下就去掉提示再试同一档，之后才降到下一档；它不会把任何读数挤出去
   const layouts = [
-    measure(selection.shown, true, true, false, true),
-    measure(selection.shown, true, true),
     measure(selection.shown, false, true, false, true),
     measure(selection.shown, false, true),
     measure(selection.shown, false, true, true),
     compact,
   ]
-  const items = layouts.find(list => fits(list))
+  const items = rich(selection.shown) ?? layouts.find(list => fits(list))
   const canShowActivityIcon = items !== undefined
   const selected = items ?? compact
   const layoutWidth = MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE
@@ -1161,11 +1175,11 @@ function escapeXml(text: string): string {
 }
 
 function agentBadgeSvg(count: number): string {
-  // 细条里 Clawd 干活时会走到 x≈80，工具图标跟着走（占 y≈0–14），徽章放在图标正下方，右缘对齐图标右缘
-  const x = 80
-  const y = 14
+  // 细条里 Clawd 干活时会走到 x≈96，工具图标跟着走（占 y≈1–15），徽章放在图标正下方，右缘对齐图标右缘
+  const x = 96
+  const y = 16
   const width = 14
-  const height = 10
+  const height = 11
   const label = count > 99 ? '99+' : String(count)
   // 「×99+」比胶囊宽，字号缩小才放得下
   const fontSize = 7.5 * (label.length > 2 ? 0.75 : 1)
@@ -1341,8 +1355,10 @@ export function bandSvgParts(
   const clawdContent =
     CLAWD_DEFS +
     (showDither ? ditherSvg(width, height) : '') +
+    `<g class="zoomfit">` +
     clawd(isWorking, isStressed, clawdChanged, isChill, pet, displayActivity, showActivityIcon, agents) +
-    (agents > 0 ? agentBadgeSvg(agents) : '')
+    (agents > 0 ? agentBadgeSvg(agents) : '') +
+    `</g>`
   const gaugesContentInFullCoordinates =
     `<g transform="translate(-${cut} 0)">` +
     (showDither ? ditherSvg(width, height) : '') +

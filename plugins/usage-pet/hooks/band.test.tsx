@@ -150,8 +150,8 @@ test('运行中子代理徽标只画在 Clawd 上，并在零个时保持 SVG �
   const active = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', undefined, undefined, undefined, now, 3)
 
   expect(zero).toEqual(current)
-  expect(80 + 14).toBeLessThanOrEqual(95)
-  expect(active.clawd).toContain('<g class="agent-count"><rect x="80" y="14" width="14" height="10"')
+  expect(96 + 14).toBeLessThanOrEqual(110)
+  expect(active.clawd).toContain('<g class="agent-count"><rect x="96" y="16" width="14" height="11"')
   expect(active.clawd).toContain('×3')
   expect(active.clawd).not.toContain('×0')
   expect(active.clawd).toContain('fill:#7C6AE0;stroke:#1C1B1A;stroke-opacity:.35')
@@ -213,7 +213,7 @@ test('细条的 cut 固定保留工具图标空间', () => {
 
   expect(idle.cut).toBe(working.cut)
   expect(Number.isInteger(idle.cut)).toBe(true)
-  expect(idle.cut).toBe(95)
+  expect(idle.cut).toBe(110)
 })
 
 test('额度消耗快于剩余时间时：预测耗尽时间，过滤无效提醒', () => {
@@ -279,8 +279,8 @@ test('干活时：细条有紫色像素背景，且背景在读数和 Clawd 之�
   expect(background).toBeLessThan(source.indexOf('<g class="gauges">'))
   expect(background).toBeLessThan(source.indexOf('class="clawd working'))
   expect(source).toContain('id="ultra-dither-pattern-0"')
-  expect(source).toContain('width="25" height="25" patternUnits="userSpaceOnUse"')
-  expect(source).toContain('h1.667v1.667h-1.667z')
+  expect(source).toContain('width="30" height="30" patternUnits="userSpaceOnUse"')
+  expect(source).toContain('h2v2h-2z')
   expect(source).toContain('stop-color="#5a4fb0"')
   expect(source).toContain('stop-color="#d0b4ff"')
   expect(source).toContain('@media (prefers-color-scheme:dark){.ultra-dither{opacity:.4}')
@@ -296,7 +296,7 @@ test('干活时：细条有紫色像素背景，且背景在读数和 Clawd 之�
   expect(parts.gauges).toContain(`transform="translate(-${parts.cut} 0)"`)
   expect(parts.gauges).toContain('gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1100" y2="0"')
   expect(parts.clawd).toContain('gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1100" y2="0"')
-  expect(source).toContain(`maskContentUnits="userSpaceOnUse" x="0" y="0" width="1100" height="${height}"`)
+  expect(source).toContain(`maskContentUnits="userSpaceOnUse" x="0" y="0" width="1320" height="${height * 1.2}"`)
   const patterns = [...source.matchAll(/<pattern\b[\s\S]*?<\/pattern>/g)].map(match => match[0])
   expect(patterns.join('')).not.toContain('ultra-dither-density')
   expect(source).toContain('@keyframes ultra-dither-twinkle')
@@ -327,7 +327,7 @@ test('gaugesKey 会区分点阵开关', () => {
   expect(disabled.gaugesKey).not.toBe(enabled.gaugesKey)
 })
 
-test('紫色点阵对齐像素网格：一格 2.5px、图案高 25px = 细条高度、点不做抗锯齿；闪烁是跳变而不是渐变', () => {
+test('紫色点阵对齐像素网格：一格 3px、图案高 30px = 细条高度、点不做抗锯齿；闪烁是跳变而不是渐变', () => {
   const parts = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', { level: 5, title: 'Clawd' }, undefined, { kind: 'working', icon: 'terminal' }, 0, 0, true)
   for (const src of [parts.clawd, parts.gauges]) {
     const tiles = [...src.matchAll(/<pattern id="ultra-dither-pattern-[^"]+" width="([\d.]+)" height="([\d.]+)"/g)]
@@ -338,18 +338,19 @@ test('紫色点阵对齐像素网格：一格 2.5px、图案高 25px = 细条高
     }
     const paths = [...src.matchAll(/<path fill="#fff" shape-rendering="crispEdges" d="([^"]+)"\/>/g)]
     expect(paths.length).toBe(6)
-    // 每个点的左上角都在 2.5px 的格点上（120% 缩放下是 3 个屏幕像素），点宽 1.667px（2 个屏幕像素）
+    // 每个点的左上角都在 3px 的格点上（100% 缩放下是 3 个屏幕像素），点宽 2px
     for (const p of paths) {
       for (const d of p[1]!.matchAll(/M([\d.]+) ([\d.]+)h([\d.]+)v([\d.]+)/g)) {
-        expect((+d[1]! * 1.2) % 3).toBe(0)
-        expect((+d[2]! * 1.2) % 3).toBe(0)
-        expect(d[3]).toBe('1.667')
-        expect(d[4]).toBe('1.667')
+        expect(+d[1]! % 3).toBe(0)
+        expect(+d[2]! % 3).toBe(0)
+        expect(d[3]).toBe('2')
+        expect(d[4]).toBe('2')
       }
     }
     // 四边渐隐：横向、纵向各一层遮罩套在点阵外面
-    expect(src).toContain('<g mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g class="ultra-dither" clip-path="url(#ultra-dither-clip)">')
-    expect(src).toContain('<linearGradient id="ultra-dither-fade-v" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="25">')
+    expect(src).toContain('<g mask="url(#ultra-dither-fade-mask)"><g mask="url(#ultra-dither-fade-v-mask)"><g class="ultra-dither"')
+    expect(src).toContain('<g class="ultra-dither" clip-path="url(#ultra-dither-clip)"><g class="zoomgrid">')
+    expect(src).toContain('<linearGradient id="ultra-dither-fade-v" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="30">')
     expect(src).toContain('@property --o{syntax:"&lt;number&gt;";inherits:false;initial-value:1}')
     expect(src).toContain('@keyframes ultra-dither-twinkle-0{0%{--o:.6}50%,100%{--o:1}}')
     expect(src.includes('ease-in-out -.4s infinite alternate')).toBe(false)
@@ -371,9 +372,9 @@ test('dither 设为 sweep：读数那张 SVG 叠一道扫光，有子代理时�
   expect(sweep.gauges).toContain('class="ultra-dither"')
   expect([...sweep.gauges.matchAll(/<rect class="ultra-sweep-band"/g)].length).toBe(1)
   expect([...busy.gauges.matchAll(/<rect class="ultra-sweep-band"/g)].length).toBe(2)
-  // 亮带从两张 SVG 的分界走到右端之外，每步 7.5px（3 格）
+  // 亮带从两张 SVG 的分界走到右端之外，每步 9px（3 格）
   expect(sweep.gauges).toContain(`@keyframes ultra-sweep{from{--tx:${sweep.cut}}to{--tx:${1100 + 150}}}`)
-  expect(sweep.gauges).toContain(`steps(${Math.round((1100 + 150 - sweep.cut) / 7.5)},end) infinite`)
+  expect(sweep.gauges).toContain(`steps(${Math.round((1100 + 150 - sweep.cut) / 9)},end) infinite`)
   expect(sweep.gauges).toContain('@media (prefers-color-scheme:light){.ultra-sweep{display:none}}')
   // 扫光只在读数那张里；Clawd 那张和只开点阵时一样
   expect(sweep.clawd).toBe(dots.clawd)
@@ -395,7 +396,7 @@ test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, a
   } as unknown as Bars
   const mini = bandSvg(bars, false, 1100)
 
-  expect(H_MINI).toBe(25)
+  expect(H_MINI).toBe(30)
   expect(mini).toContain('.mlab{font-size:13px;')
   expect(mini).toContain('.mval{font-size:13px;')
   expect(mini).toMatch(/<path d="M[\d. ]+A16 16 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
@@ -406,7 +407,7 @@ test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, a
   const full = bandSvg({ ...bars, to: { ...bars.to, session: { percent: 100 } } } as unknown as Bars, false, 1100)
   expect(full).toContain('class="mval marc w3">100</text>')
   expect(mini).toContain('text-anchor="middle" class="mval marc">42</text>')
-  expect(mini).toContain('y="17.2" class="mlab"')
+  expect(mini).toContain('y="19.7" class="mlab"')
   // 数字放在弧的开口里，基线在标签下方（标签居中，数字沿弧）；"100" 和 "—" 按 textWidth 量，不能比开口净宽大，
   // 字形顶部（约 0.72 × 字号）处弧内缘的宽度也要放得下
   const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A16 16 0 1 1 ([\d.]+) /)!
@@ -416,11 +417,11 @@ test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, a
   expect(textWidth('—', size)).toBeLessThanOrEqual(gapW)
   const cy = Number(sy) - 16 * Math.cos((75 * Math.PI) / 180)
   const baseline = Number(mini.match(/y="([\d.]+)" text-anchor="middle" class="mval marc"/)![1])
-  expect(baseline).toBe(21.8)
+  expect(baseline).toBe(24.3)
   expect(cy - 16 - 2.1).toBeGreaterThanOrEqual(0.39)
   const dyTop = cy - (baseline - 0.72 * size) // 字形顶部在圆心上方多少
   expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((16 - 2.1) ** 2 - dyTop ** 2))
-  expect(mini).toContain('translate(15 0) scale(2.5)')
+  expect(mini).toContain('translate(15 0) scale(3)')
 })
 
 test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将压缩', () => {
@@ -511,8 +512,8 @@ test('休息时：不画紫色像素背景，Clawd 保持待机外观', ZH, asyn
   const parts = bandSvgParts(EMPTY_BARS, false, 1100)
   const source = parts.gauges + parts.clawd
   expect(source).not.toContain('ultra-dither')
-  expect(parts.gauges).toContain('viewBox="0 0 1005 25"')
-  expect(parts.clawd).toContain('viewBox="0 0 95 25"')
+  expect(parts.gauges).toContain('viewBox="0 0 990 30"')
+  expect(parts.clawd).toContain('viewBox="0 0 110 30"')
   expect(source).toContain('class="clawd mini"')
   expect(source).toContain('class="hop idle"')
   expect(source).toContain('class="shadow idle"')
@@ -534,9 +535,9 @@ test('缓存倒计时：共用定位样式，六十分钟精确显示，长 TTL 
   } as unknown as Bars
   const sixty = bandSvg(bars, false, 1100, 'zh', undefined, { remainMs: 60 * 60000, ttlMs: 60 * 60000 })
   const long = bandSvg(bars, false, 1100, 'zh', undefined, { remainMs: 24 * 60 * 60000, ttlMs: 24 * 60 * 60000 })
-  const sixtyGroup = sixty.match(/<g class="tm" transform="translate\([^"]+\)" style="font-size:9px">([\s\S]*?)<\/g>/)
-  const longGroup = long.match(/<g class="tm" transform="translate\([^"]+\)" style="font-size:9px">([\s\S]*?)<\/g>/)
-  const sixtyPosition = sixty.match(/<g class="tm" transform="translate\(([\d.]+) ([\d.]+)\)" style="font-size:9px">/)
+  const sixtyGroup = sixty.match(/<g class="tm" transform="translate\([^"]+\)" style="font-size:10.5px">([\s\S]*?)<\/g>/)
+  const longGroup = long.match(/<g class="tm" transform="translate\([^"]+\)" style="font-size:10.5px">([\s\S]*?)<\/g>/)
+  const sixtyPosition = sixty.match(/<g class="tm" transform="translate\(([\d.]+) ([\d.]+)\)" style="font-size:10.5px">/)
 
   expect(sixtyGroup).not.toBeNull()
   expect(sixtyPosition).not.toBeNull()
@@ -584,7 +585,7 @@ test('工具活动：细条仅在图标和首个读数之间留得下间距时�
   expect(mini).not.toContain('<g class="laptop">')
   const miniAtMinClawd = miniAtMin.match(/class="clawd working[^\"]* mini" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)"/)
   const miniAtMinIcon = miniAtMin.match(/class="activity-icon terminal" transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)"/)
-  const miniAtMinFirstGauge = miniAtMin.match(/<g class="gauges">[\s\S]*?<rect x="([\d.]+)" y="0" width="[\d.]+" height="25"/)
+  const miniAtMinFirstGauge = miniAtMin.match(/<g class="gauges">[\s\S]*?<rect x="([\d.]+)" y="0" width="[\d.]+" height="30"/)
   expect(miniAtMin).toContain('class="activity-icon terminal"')
   expect(miniAtMinClawd).not.toBeNull()
   expect(miniAtMinIcon).not.toBeNull()
@@ -592,7 +593,7 @@ test('工具活动：细条仅在图标和首个读数之间留得下间距时�
   const miniIconRight =
     Number(miniAtMinClawd?.[1]) + (MINI_WALK_X + Number(miniAtMinIcon?.[1]) + 7 * Number(miniAtMinIcon?.[3])) * Number(miniAtMinClawd?.[2])
   expect(Number(miniAtMinFirstGauge?.[1])).toBeGreaterThanOrEqual(miniIconRight)
-  expect(Number(mini.match(/<rect x="([\d.]+)" y="0" width="[\d.]+" height="25" fill="transparent"/)?.[1])).toBeGreaterThan(120)
+  expect(Number(mini.match(/<rect x="([\d.]+)" y="0" width="[\d.]+" height="30" fill="transparent"/)?.[1])).toBeGreaterThan(120)
   expect(narrowMini).not.toContain('class="activity-icon terminal"')
 })
 
@@ -853,8 +854,8 @@ test('桌面：细条是两张显式宽高、背景透明的 SVG；Clawd 变化�
   expect(await ui.findAll({ type: 'Button' })).toEqual([])
   const svgNodes = await ui.findAll({ type: 'Svg' })
   expect(svgNodes).toHaveLength(2)
-  expect(svgNodes[0]!.props?.width).toBe(95)
-  expect(svgNodes[1]!.props?.width).toBe(DEFAULT_DESKTOP_BAND_WIDTH - 95)
+  expect(svgNodes[0]!.props?.width).toBe(110)
+  expect(svgNodes[1]!.props?.width).toBe(DEFAULT_DESKTOP_BAND_WIDTH - 110)
   expect(svgNodes.every(node => node.props?.isInteractive === true)).toBe(true)
   const first = (await svgOf(ui))!
   expect(first.props?.width).toBe(DEFAULT_DESKTOP_BAND_WIDTH)
@@ -1039,7 +1040,7 @@ test('细条排布均匀：左右留白相等，从预留工具图标后的 Claw
   const items = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H_MINI}" fill="transparent"\\/>`, 'g'))].map(m => [Number(m[1]), Number(m[2])])
   expect(items).toHaveLength(4)
   const near = (a: number, b: number) => Math.abs(a - b) < 0.6
-  const miniReservedEdge = 15 + 26 * 2.5 + 15 // MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE
+  const miniReservedEdge = 15 + 26 * 3 + 17 // MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE
   const gaps = [items[0]![0]! - miniReservedEdge, ...[1, 2, 3].map(i => items[i]![0]! - (items[i - 1]![0]! + items[i - 1]![1]!))]
   for (const g of gaps) expect(near(g, gaps[0]!)).toBe(true)
   expect(src).toContain('transform="translate(15 ')
@@ -1308,7 +1309,7 @@ test('英文界面：四项仍然左右留白相等，从预留工具图标后�
   const items = [...src.matchAll(new RegExp(`<rect x="([\\d.]+)" y="0" width="([\\d.]+)" height="${H_MINI}" fill="transparent"\\/>`, 'g'))].map(m => [Number(m[1]), Number(m[2])])
   expect(items).toHaveLength(4)
   const near = (a: number, b: number) => Math.abs(a - b) < 0.6
-  const miniReservedEdge = 15 + 26 * 2.5 + 15
+  const miniReservedEdge = 15 + 26 * 3 + 17
   const gaps = [items[0]![0]! - miniReservedEdge, ...[1, 2, 3].map(i => items[i]![0]! - (items[i - 1]![0]! + items[i - 1]![1]!))]
   for (const g of gaps) expect(near(g, gaps[0]!)).toBe(true)
   expect(src).toContain('transform="translate(15 ')
@@ -1527,7 +1528,7 @@ test('细条在中英文窄窗口都按优先级隐藏读数并保持等间距',
       expect(blocks.length).toBe(6 - parts.hidden.length)
       expect(blocks.length).toBeGreaterThanOrEqual(2)
       expect(Math.max(...blocks.map(([x, w]) => x! + w!))).toBeLessThanOrEqual(width - MINI_X + 0.6)
-      expectEvenGaugeSpacing(blocks, width, MINI_X + 26 * 2.5 + 15, MINI_X)
+      expectEvenGaugeSpacing(blocks, width, MINI_X + 26 * 3 + 17, MINI_X)
     }
   }
 })
@@ -1594,7 +1595,7 @@ test('Clawd 悬停文字会列出隐藏圆环，中英文正常宽度不增加�
   const narrow = await $.ui.mount({ ...BAND(false), props: { ...BAND(false).props, bodyColumns: 30 }, surface: 'desktop' })
   const narrowClawd = String((await narrow.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(narrowClawd).toContain(`${T.zh.hiddenNarrow}\n· ${T.zh.cache}`)
-  expect(narrowClawd).not.toContain(`\n· ${T.zh.weekly}`)
+  expect(narrowClawd).toContain(`\n· ${T.zh.weekly}`)
 })
 
 test('Clawd uses translated hidden-gauge hover lines in English', EN, async ($, on) => {
@@ -1606,7 +1607,7 @@ test('Clawd uses translated hidden-gauge hover lines in English', EN, async ($, 
   const narrow = await $.ui.mount({ ...BAND(false), props: { ...BAND(false).props, bodyColumns: 30 }, surface: 'desktop' })
   const narrowClawd = String((await narrow.findAll({ type: 'Svg' }))[0]!.props?.source)
   expect(narrowClawd).toContain(`${T.en.hiddenNarrow}\n· ${T.en.cache}`)
-  expect(narrowClawd).not.toContain(`\n· ${T.en.weekly}`)
+  expect(narrowClawd).toContain(`\n· ${T.en.weekly}`)
 })
 
 // ───────── 细条上的预测耗尽提示 ─────────
@@ -1650,7 +1651,7 @@ test('细条：没有预测耗尽告警就没有提示元素，输出和宽度�
 
 test('细条：窄窗口先去掉预测耗尽提示，再降档，不会少一个读数', () => {
   const bars = paceBars()
-  const itemCount = (svg: string) => svg.match(/height="25" fill="transparent"/g)?.length ?? 0
+  const itemCount = (svg: string) => svg.match(/height="30" fill="transparent"/g)?.length ?? 0
   let sawBoth = false
   for (let width = 700; width >= 270; width -= 2) {
     const withPace = bandSvgParts(bars, false, width, 'en', undefined, undefined, undefined, PACE_NOW).gauges
@@ -1660,7 +1661,7 @@ test('细条：窄窗口先去掉预测耗尽提示，再降档，不会少一�
     expect(withPace.match(/class="mlab"/g)?.length ?? 0).toBe(calm.match(/class="mlab"/g)?.length ?? 0)
     expect(withPace.match(/class="mtrack"/g)?.length ?? 0).toBe(calm.match(/class="mtrack"/g)?.length ?? 0)
     // 所有读数不出右边界
-    const right = [...withPace.matchAll(/<rect x="([\d.]+)" y="0" width="([\d.]+)" height="25" fill="transparent"/g)].map(m => Number(m[1]) + Number(m[2]))
+    const right = [...withPace.matchAll(/<rect x="([\d.]+)" y="0" width="([\d.]+)" height="30" fill="transparent"/g)].map(m => Number(m[1]) + Number(m[2]))
     expect(Math.max(...right)).toBeLessThanOrEqual(width - 14 + 0.6)
     if (withPace.includes('class="warn"')) sawBoth = true
     else if (sawBoth) break
@@ -1719,14 +1720,18 @@ test('细条里的 Clawd 画在 1/3 格网格上：只用矩形，坐标是 1/3 
 })
 
 
-test('细条高 25px：一格 2.5px，Clawd 左缘和两张 SVG 的分界在 120% 缩放下都落在整数屏幕像素上，子代理徽章不出细条', () => {
-  expect(H_MINI).toBe(25)
-  expect(MINI_U).toBe(2.5)
-  expect((MINI_X * 1.2) % 1).toBe(0)
-  expect((MINI_U * 1.2) % 1).toBe(0)
+test('细条高 30px：一格 3px（100% 缩放下对齐像素）；120% 缩放时 Clawd 和点阵缩到 5/6，一格仍是 3 个屏幕像素；子代理徽章不出细条', () => {
+  expect(H_MINI).toBe(30)
+  expect(MINI_U).toBe(3)
+  expect(Number.isInteger(MINI_X)).toBe(true)
+  expect(Math.abs(MINI_U * (5 / 6) * 1.2 - 3) < 1e-9).toBe(true)
+  expect(Math.abs(MINI_X * (5 / 6) * 1.2 - Math.round(MINI_X * (5 / 6) * 1.2)) < 1e-9).toBe(true)
   const parts = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', { level: 5, title: 'Clawd' }, undefined, { kind: 'working', icon: 'terminal' }, 0, 2)
-  expect(parts.cut).toBe(95)
-  expect((parts.cut * 1.2) % 1).toBe(0)
+  expect(parts.cut).toBe(110)
+  expect(parts.clawd).toContain('<g class="zoomfit">')
+  expect(parts.clawd).toContain('(min-resolution:1.15dppx) and (max-resolution:1.25dppx)')
+  expect(parts.clawd).toContain('{.zoomfit,.zoomgrid{transform:scale(.83333)}}')
+  expect(parts.gauges).toContain('{.zoomfit,.zoomgrid{transform:scale(.83333)}}')
   const badge = parts.clawd.match(/<g class="agent-count"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/)!
   expect(+badge[2]! + +badge[4]!).toBeLessThanOrEqual(H_MINI)
   expect(+badge[1]! + +badge[3]!).toBeLessThanOrEqual(parts.cut)
@@ -1840,20 +1845,42 @@ test('标签、不带弧的数值和弧旁小字在细条里上下居中；弧�
   const now = Date.UTC(2026, 0, 5, 12)
   const bars: Bars = { from: null, to: { contextPercent: 27, contextTokens: 54000, contextWindow: 200000, session: { percent: 92, resetsAt: new Date(now + 2 * 3600000).toISOString() }, weekly: { percent: 41 }, cache: { rate: 72, read: 1000, write: 100, fresh: 10 }, cost: { usd: 5.68 } } }
   const { gauges } = bandSvgParts(bars, false, 1100, 'en', undefined, { remainMs: 41 * 60000, ttlMs: 3600000 }, undefined, now)
-  // 13px 字的中线在基线上方约 0.36em：基线 17.2 时中线在 12.52，细条正中是 12.5
+  // 13px 字的中线在基线上方约 0.36em：基线 19.7 时中线在 15.02，细条正中是 15
   const labelYs = [...gauges.matchAll(/ y="([\d.]+)" class="mlab"/g)].map(m => +m[1]!)
   expect(labelYs.length).toBeGreaterThanOrEqual(4)
   for (const y of labelYs) {
-    expect(y).toBe(17.2)
+    expect(y).toBe(19.7)
     expect(Math.abs(y - 13 * 0.36 - H_MINI / 2) < 0.1).toBe(true)
   }
-  expect(gauges).toMatch(/ y="17\.2" class="mval mcost">\$5\.68</)
+  expect(gauges).toMatch(/ y="19\.7" class="mval mcost">\$5\.68</)
   // 弧内数字不动
-  expect(gauges).toMatch(/ y="21\.8" text-anchor="middle" class="mval marc/)
-  // 倒计时和预测耗尽小字（9px）按中线对齐标签：17.2 - (13 - 9) × 0.36 = 15.76
+  expect(gauges).toMatch(/ y="24\.3" text-anchor="middle" class="mval marc/)
+  // 倒计时和预测耗尽小字（10.5px）按中线对齐标签：19.7 - (13 - 10.5) × 0.36 = 18.80
   const notes = [...gauges.matchAll(/<g class="tm"[^>]* transform="translate\([\d.]+ ([\d.]+)\)"/g)].map(m => m[1])
   expect(notes.length).toBeGreaterThanOrEqual(1)
-  for (const y of notes) expect(y).toBe('15.76')
+  for (const y of notes) expect(y).toBe('18.80')
+})
+
+
+test('变窄时先收起次要读数、保住标签和弧：不会退成一排没有标签的数字', () => {
+  const bars: Bars = { from: null, to: { contextPercent: 20, contextTokens: 40000, contextWindow: 200000, session: { percent: 30 }, weekly: { percent: 19 }, fable: { percent: 5 }, cache: { rate: 96, read: 1000, write: 100, fresh: 10 }, cost: { usd: 4.37 } } }
+  const at = (width: number) => bandSvgParts(bars, false, width, 'en')
+  const labels = (src: string) => [...src.matchAll(/class="mlab">([^<]+)</g)].map(m => m[1])
+  const arcs = (src: string) => [...src.matchAll(/class="mtrack"/g)].length
+  // 宽：六项都在，除费用外都有弧
+  const wide = at(1180)
+  expect(labels(wide.gauges)).toEqual(['Context', '5-hour', 'Weekly', 'Fable weekly', 'Cache hit', 'Cost'])
+  expect(wide.hidden.length).toBe(0)
+  // 中等宽度：先收起费用和 Fable，剩下的仍然带标签和弧
+  const mid = at(620)
+  expect(labels(mid.gauges)).toEqual(['Context', '5-hour', 'Weekly', 'Cache hit'])
+  expect(arcs(mid.gauges)).toBe(4)
+  expect(mid.hidden.length).toBe(2)
+  // 更窄：只剩上下文和 5 小时，仍然带标签和弧
+  const narrow = at(400)
+  expect(labels(narrow.gauges)).toEqual(['Context', '5-hour'])
+  expect(arcs(narrow.gauges)).toBe(2)
+  expect(narrow.hidden.length).toBe(4)
 })
 
 test('战报卡用的全尺寸装扮不变', () => {

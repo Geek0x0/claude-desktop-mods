@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.6.0',
+    notes: {
+      zh: ['Clawd 和点阵会自己适应缩放：细条回到 30px、按 100% 对齐像素；在 120% 缩放下自动缩到 5/6，仍然每格 3 个屏幕像素。两种缩放下都清晰，不用改设置', '弧旁的小字（缓存倒计时、预计用完时间）从 9px 放大到 10.5px；弧的底轨调亮一档', '窗口变窄时先收起次要的读数（费用、Fable 每周、缓存命中、每周额度），剩下的读数保留标签和弧，不再退成一排分不清的百分比'],
+      en: ['Clawd and the dither now adapt to zoom by themselves: the strip is 30px tall again and pixel-exact at 100%, and at 120% zoom they are drawn at 5/6 scale so a cell is still 3 screen pixels. Crisp at both zooms, with nothing to configure', 'The small notes beside the arcs (cache countdown, run-out time) are 10.5px instead of 9px, and the arc track is one step lighter', 'In narrower windows the lower-priority readings (Cost, Fable weekly, Cache hit, Weekly) are hidden first so the rest keep their labels and arcs, instead of collapsing into a row of unlabelled percentages'],
+    },
+  },
+  {
     version: '2.5.0',
     notes: {
       zh: ['新增扫光：把设置里的 `dither` 填成 `sweep`，点阵上会有一道亮带按格子从 Clawd 一侧扫到右端；有子代理在跑时两道、更快。`on` 仍是原来的点阵，默认仍是 `off`', '标签、费用金额和弧旁的小字在细条里上下居中，不再跟着弧内数字的基线偏下', '信息栏加宽 44px：去掉了为早已删除的展开 / 收起按钮预留的位置，右侧空隙变小', '紫色点阵的四边都渐隐（左右各 40px，上下各 3 行点），不再以硬边收尾'],
