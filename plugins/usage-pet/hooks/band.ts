@@ -47,21 +47,20 @@ const MINI_ACTIVITY_RESERVE = Math.ceil(
   (MINI_WALK_X + ACTIVITY_ICON_X + ACTIVITY_ICON_SIZE * ACTIVITY_ICON_CELL - MINI_LAYOUT_W / MINI_U) * MINI_U,
 )
 // 收起条的仪表弧：开口朝下，左下顺时针经顶部到右下，百分比放在开口里
-const MINI_ARC_R = 16
-const MINI_ARC_STROKE = 4.2
+const MINI_ARC_R = 18
+const MINI_ARC_STROKE = 4.7
 const MINI_ARC_W = 2 * MINI_ARC_R + MINI_ARC_STROKE
 const MINI_ARC_HALF_GAP = (75 * Math.PI) / 180 // 开口半角（自正下方起），弧共扫 210°
 const MINI_ARC_DX = MINI_ARC_R * Math.sin(MINI_ARC_HALF_GAP) // 端点相对圆心的水平偏移
 const MINI_ARC_DY = MINI_ARC_R * Math.cos(MINI_ARC_HALF_GAP)
-const MINI_ARC_VALUE_SIZE = 13.2
-const MINI_ARC_VALUE_DROP = 3.3 // 数字基线在圆心下方
-const MINI_TEXT_BASELINE = 24.3 // 弧内数字的基线；固定值：弧在 30px 的细条里上下居中（弧顶 y=2.9，弧脚 y≈27.2）
+const MINI_ARC_VALUE_SIZE = 14.5
+const MINI_ARC_VALUE_DROP = 3.7 // 数字基线在圆心下方
+const MINI_TEXT_BASELINE = 25.35 // 弧内数字的基线；固定值：弧在 30px 的细条里上下居中（弧顶 y≈1.3，圆头弧脚 y≈28.7）
 // 标签、不带弧的数值和弧旁小字共用的基线：文字的中线（基线上方约 0.36em）落在细条正中，和弧的上下中点对齐
 const MINI_LABEL_BASELINE = +(H_MINI / 2 + 13 * 0.36).toFixed(1)
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
-// 压缩阈值刻度：径向短线，外端比弧外缘内收 0.35px（顶部 y=0.75，带 0.75 线帽刚好不出带），内端离内缘约 1.6px，避开 "100" 的字形半宽
-const MINI_TICK_OUTER = MINI_ARC_R + MINI_ARC_STROKE / 2 - 0.35
-const MINI_TICK_INNER = 12.3
+// 压缩阈值缺口：径向 2px 宽，两端伸出描边之外，用 mask 真正切开轨道与填充
+const MINI_CUT_W = 2
 const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
 const MINI_LABEL_SIZE = 13
 const MINI_VALUE_SIZE = 13
@@ -230,11 +229,30 @@ function moodEffectsSvg(mood: Mood | undefined): string {
 // 两边永远一致；浅色配色在 STYLE 末尾的 prefers-color-scheme:light 里。
 // 不铺底色：此前用填色 #232323 去抵消 App 的色彩转换，但转换结果随显示器变，换屏就对不上。
 
-type Tier = 'ok' | 'warn' | 'danger'
+type Tier = 'ok' | 'warn' | 'danger' | 'calm'
 
 // 信息栏上 Clawd 的养成状态：等级决定装扮，title 是鼠标悬停的提示
 // halloween：万圣节装扮；askAgo：答完一轮后 Clawd 讨糖开始了几秒（负数 = 还没开始，undefined = 不讨糖）
 export type PetView = { level: number; title: string; halloween?: boolean; askAgo?: number; mood?: Mood }
+
+// Limit gauges (5h / weekly / Fable): colour varies continuously with the percentage.
+// Stops: [percent, hue, saturation%, dark lightness%, light lightness%]
+const RAMP: [number, number, number, number, number][] = [[0, 152, 36, 48, 38], [40, 152, 36, 48, 38], [62, 58, 52, 52, 36], [78, 36, 80, 58, 42], [90, 18, 72, 58, 46], [97, 357, 75, 60, 50], [100, 357, 75, 60, 50]]
+
+export function rampColors(percent: number): { dark: string; light: string } {
+  const p = Math.min(100, Math.max(0, percent))
+  const i = Math.max(1, RAMP.findIndex(s => s[0] >= p))
+  const a = RAMP[i - 1]!
+  const b = RAMP[i]!
+  const k = b[0] === a[0] ? 0 : (p - a[0]) / (b[0] - a[0])
+  const mix = (x: number, y: number) => +(x + (y - x) * k).toFixed(1)
+  // shortest way round the hue circle
+  const dh = ((((b[1] - a[1]) % 360) + 540) % 360) - 180
+  const h = +((((a[1] + dh * k) % 360) + 360) % 360).toFixed(1)
+  const hsl = (l: 3 | 4) => `hsl(${h} ${mix(a[2], b[2])}% ${mix(a[l], b[l])}%)`
+
+  return { dark: hsl(3), light: hsl(4) }
+}
 
 const tier = (p: number): Tier => (p >= 95 ? 'danger' : p >= 80 ? 'warn' : 'ok')
 
@@ -829,11 +847,7 @@ const STYLE =
 const GAUGE_BASE_STYLE =
   BASE_STYLE +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}` +
-  `@media (prefers-color-scheme:light){#grad-ok stop+stop{stop-color:#EC9A78}#grad-warn stop+stop{stop-color:#F2B04E}#grad-danger stop+stop{stop-color:#F2705C}}`
-
-const COMPACT_TICK_STYLE =
-  `.compact-tick{stroke:#B4B1A8;stroke-width:1.5;stroke-linecap:round}` +
-  `@media (prefers-color-scheme:light){.compact-tick{stroke:#77746C}}`
+  `@media (prefers-color-scheme:light){#grad-ok stop+stop{stop-color:#EC9A78}#grad-calm stop{stop-color:#A8A59C}#grad-calm stop+stop{stop-color:#B4B1A8}#grad-warn stop+stop{stop-color:#F2B04E}#grad-danger stop+stop{stop-color:#F2705C}}`
 
 const MINI_CLAWD_STYLE =
   // 转身绕 Clawd 自己的中心（离这一组左缘 8 格），不是连工具图标在内的整组中心：否则每次转身都会横跳一下，还会压到子代理徽章
@@ -843,9 +857,9 @@ const MINI_CLAWD_STYLE =
   `@keyframes step{from{--ty:0}to{--ty:-.9}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#4A4843;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:12px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#4A4843;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:13px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}.mval.marc.warn{fill:#FFCB7A}.mval.marc.danger{fill:#FF9A82}.mfill.ramp{stroke:var(--cd)}.mval.marc.ramp{fill:var(--cd)}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
-  `@media (prefers-color-scheme:light){.mtrack{stroke:#E8E5DC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}}`
+  `@media (prefers-color-scheme:light){.mtrack{stroke:#D9D6CC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}.mval.marc.warn{fill:#B26E12}.mval.marc.danger{fill:#C4363B}.mfill.ramp{stroke:var(--cl)}.mval.marc.ramp{fill:var(--cl)}}`
 
 const TIMER_STYLE =
   `.tm{font-weight:600;fill:#F3B18F;font-variant-numeric:tabular-nums}.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}` +
@@ -929,6 +943,7 @@ function activityStyle(activity?: Activity, showIcon = true): string {
 const GAUGE_DEFS =
   `<defs>` +
   `<linearGradient id="grad-ok" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97757"/><stop offset="1" stop-color="#F5BC98"/></linearGradient>` +
+  `<linearGradient id="grad-calm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8C8A84"/><stop offset="1" stop-color="#B4B1A8"/></linearGradient>` +
   `<linearGradient id="grad-warn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9963F"/><stop offset="1" stop-color="#FFD58A"/></linearGradient>` +
   `<linearGradient id="grad-danger" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E5484D"/><stop offset="1" stop-color="#FF9A82"/></linearGradient>` +
   `</defs>`
@@ -1122,26 +1137,32 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   const gap = Math.max(24, (width - 2 * MINI_X - layoutWidth - selected.reduce((a, b) => a + b.w, 0)) / selected.length)
   let x = MINI_X + layoutWidth + gap
   const parts: string[] = []
-  selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, w }) => {
+  selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, w }, gi) => {
+    // limit gauges (5h / weekly / Fable) use a continuous colour ramp; no reading stays ok
+    const ramp = g.tier === undefined && g.to !== undefined && ['s', 'w', 'f'].includes(g.id) ? rampColors(g.to) : undefined
+    const rampStyle = ramp ? ` style="--cd:${ramp.dark};--cl:${ramp.light}"` : ''
     const t = g.tier ?? tier(g.to ?? 0)
     const barX = x + (showLabel ? labelW + 8 : 0)
     const fill = (Math.min(100, Math.max(0, g.to ?? 0)) / 100) * 100
     const cx = barX + MINI_ARC_W / 2
     const arcValue = value.replace(/%$/, '')
     const arc = `M${(cx - MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}A${MINI_ARC_R} ${MINI_ARC_R} 0 1 1 ${(cx + MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}`
+    const cutId = showBar && g.tickAt !== undefined ? `compact-cut-${gi}` : undefined
+    const cutAttr = cutId ? ` mask="url(#${cutId})"` : ''
+    const cutDeg = (MINI_ARC_START_DEG + 210 * Math.min(1, Math.max(0, g.tickAt ?? 0))).toFixed(2)
     parts.push(
       `<g><title>${g.title}</title>` +
+        (cutId
+          ? `<mask id="${cutId}" maskUnits="userSpaceOnUse" x="${(cx - MINI_ARC_W).toFixed(2)}" y="-2" width="${(2 * MINI_ARC_W).toFixed(2)}" height="${H_MINI + 4}"><rect x="${(cx - MINI_ARC_W).toFixed(2)}" y="-2" width="${(2 * MINI_ARC_W).toFixed(2)}" height="${H_MINI + 4}" fill="#fff"/><line x1="${cx.toFixed(2)}" y1="${(MINI_ARC_CY - MINI_ARC_R - MINI_ARC_STROKE).toFixed(2)}" x2="${cx.toFixed(2)}" y2="${(MINI_ARC_CY - MINI_ARC_R + MINI_ARC_STROKE).toFixed(2)}" stroke="#000" stroke-width="${MINI_CUT_W}" transform="rotate(${cutDeg} ${cx.toFixed(2)} ${MINI_ARC_CY})"/></mask>`
+          : '') +
         `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H_MINI}" fill="transparent"/>` +
         (showLabel ? `<text x="${x.toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mlab">${label}</text>` : '') +
-        (showBar ? `<path d="${arc}" pathLength="100" class="mtrack"/>` : '') +
+        (showBar ? `<path d="${arc}" pathLength="100" class="mtrack"${cutAttr}/>` : '') +
         (showBar && (g.to ?? 0) > 0.4
-          ? `<path d="${arc}" pathLength="100" fill="none" stroke="url(#grad-${t})" stroke-width="${MINI_ARC_STROKE}" stroke-linecap="round" stroke-dasharray="${fill.toFixed(1)} 100" class="mfill ${t}"/>`
-          : '') +
-        (showBar && g.tickAt !== undefined
-          ? `<line x1="${cx.toFixed(2)}" y1="${(MINI_ARC_CY - MINI_TICK_OUTER).toFixed(2)}" x2="${cx.toFixed(2)}" y2="${(MINI_ARC_CY - MINI_TICK_INNER).toFixed(2)}" class="compact-tick" transform="rotate(${(MINI_ARC_START_DEG + 210 * Math.min(1, Math.max(0, g.tickAt))).toFixed(2)} ${cx.toFixed(2)} ${MINI_ARC_CY})"/>`
+          ? `<path d="${arc}" pathLength="100" fill="none" ${ramp ? '' : `stroke="url(#grad-${t})" `}stroke-width="${MINI_ARC_STROKE}" stroke-linecap="round" stroke-dasharray="${fill.toFixed(1)} 100" class="mfill ${ramp ? `ramp${(g.to ?? 0) >= 95 ? ' danger' : ''}` : t}"${rampStyle}${cutAttr}/>`
           : '') +
         (showBar
-          ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}">${arcValue}</text>`
+          ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}${ramp ? ((g.to ?? 0) >= 80 ? ' ramp' : '') : t === 'warn' || t === 'danger' ? ` ${t}` : ''}"${ramp && (g.to ?? 0) >= 80 ? rampStyle : ''}>${arcValue}</text>`
           : `<text x="${barX.toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
         (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_LABEL_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
         (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, pace)) +
@@ -1297,7 +1318,7 @@ export function bandSvgParts(
     {
       id: 'k',
       // 命中越高越好：低于 50% 才提醒
-      tier: (to?.cache?.rate ?? 100) < 50 ? 'warn' : 'ok',
+      tier: (to?.cache?.rate ?? 100) < 50 ? 'warn' : 'calm',
       label: t.cache,
       short: t.short.cache,
       sub: to?.cache ? t.cacheRead(tokensText(to.cache.read)) : t.waitingReply,
@@ -1337,7 +1358,6 @@ export function bandSvgParts(
   const gaugesStyle =
     GAUGE_BASE_STYLE +
     MINI_GAUGE_STYLE +
-    (shownGauges.some(g => g.tickAt !== undefined) ? COMPACT_TICK_STYLE : '') +
     (hasPace || shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
     (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '') +
     (sweepBands ? sweepStyle(width, cut, sweepBands) : '')

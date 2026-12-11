@@ -382,6 +382,23 @@ test('dither 设为 sweep：读数那张 SVG 叠一道扫光，有子代理时�
   expect(sweep.gaugesKey === busy.gaugesKey).toBe(false)
 })
 
+test('细条：弧内数字在 warn/danger 档随档位变色，ok/calm 不变', ZH, async () => {
+  const mk = (session: number, rate = 92) =>
+    bandSvg({
+      from: null,
+      to: { contextPercent: 42, contextTokens: 84000, contextWindow: 200000, session: { percent: session }, weekly: { percent: 10 }, cache: { rate, read: 9, write: 1, fresh: 0 } },
+    } as unknown as Bars, false, 1100)
+  // the 5-hour limit gauge is ramp-coloured (see the limit-gauge ramp test); warn/danger classes now only apply to Cache hit
+  expect(mk(85)).toMatch(/class="mval marc ramp" style="--cd:hsl\([^"]+\)">85<\/text>/)
+  expect(mk(100)).toMatch(/class="mval marc w3 ramp" style="--cd:hsl\([^"]+\)">100<\/text>/)
+  expect(mk(8)).toContain('class="mval marc">8</text>')
+  expect(mk(8, 30)).toContain('class="mval marc warn">30</text>')
+  const css = mk(8)
+  expect(css).toContain('.mval.marc.warn{fill:#FFCB7A}.mval.marc.danger{fill:#FF9A82}')
+  expect(css).toContain('.mval.marc.warn{fill:#B26E12}.mval.marc.danger{fill:#C4363B}')
+  expect(css).not.toMatch(/\.mval\.marc\.(warn|danger)\{[^}]*animation/)
+})
+
 test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, async () => {
   const bars = {
     from: null,
@@ -399,28 +416,28 @@ test('细条：尺寸、描边、文字与进度条都按新比例绘制', ZH, a
   expect(H_MINI).toBe(30)
   expect(mini).toContain('.mlab{font-size:13px;')
   expect(mini).toContain('.mval{font-size:13px;')
-  expect(mini).toMatch(/<path d="M[\d. ]+A16 16 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
-  expect(mini).toMatch(/<path d="M[\d. ]+A16 16 0 1 1 [\d. ]+" pathLength="100" fill="none" stroke="url\(#grad-[^"]+\)" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="[\d.]+ 100" class="mfill /)
-  expect(mini).toContain('.mval.marc{font-size:13.2px;stroke:none}')
-  expect(mini).toContain('.mval.marc.w3{font-size:12px}')
+  expect(mini).toMatch(/<path d="M[\d. ]+A18 18 0 1 1 [\d. ]+" pathLength="100" class="mtrack"\/>/)
+  expect(mini).toMatch(/<path d="M[\d. ]+A18 18 0 1 1 [\d. ]+" pathLength="100" fill="none" (?:stroke="url\(#grad-[^"]+\)" )?stroke-width="4.7" stroke-linecap="round" stroke-dasharray="[\d.]+ 100" class="mfill /)
+  expect(mini).toContain('.mval.marc{font-size:14.5px;stroke:none}')
+  expect(mini).toContain('.mval.marc.w3{font-size:13px}')
   expect(mini).not.toMatch(/class="mval marc w3">\d{1,2}</)
   const full = bandSvg({ ...bars, to: { ...bars.to, session: { percent: 100 } } } as unknown as Bars, false, 1100)
-  expect(full).toContain('class="mval marc w3">100</text>')
+  expect(full).toMatch(/class="mval marc w3 ramp" style="--cd:hsl\([^"]+\)">100<\/text>/)
   expect(mini).toContain('text-anchor="middle" class="mval marc">42</text>')
   expect(mini).toContain('y="19.7" class="mlab"')
   // 数字放在弧的开口里，基线在标签下方（标签居中，数字沿弧）；"100" 和 "—" 按 textWidth 量，不能比开口净宽大，
   // 字形顶部（约 0.72 × 字号）处弧内缘的宽度也要放得下
-  const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A16 16 0 1 1 ([\d.]+) /)!
-  const size = 13.2
-  const gapW = Number(ex) - Number(sx) - 4.2
+  const [, sx, sy, ex] = mini.match(/<path d="M([\d.]+) ([\d.]+)A18 18 0 1 1 ([\d.]+) /)!
+  const size = 14.5
+  const gapW = Number(ex) - Number(sx) - 4.7
   expect(textWidth('100', size)).toBeLessThanOrEqual(gapW)
   expect(textWidth('—', size)).toBeLessThanOrEqual(gapW)
-  const cy = Number(sy) - 16 * Math.cos((75 * Math.PI) / 180)
+  const cy = Number(sy) - 18 * Math.cos((75 * Math.PI) / 180)
   const baseline = Number(mini.match(/y="([\d.]+)" text-anchor="middle" class="mval marc"/)![1])
-  expect(baseline).toBe(24.3)
-  expect(cy - 16 - 2.1).toBeGreaterThanOrEqual(0.39)
+  expect(baseline).toBe(25.35)
+  expect(cy - 18 - 2.35).toBeGreaterThanOrEqual(0.39)
   const dyTop = cy - (baseline - 0.72 * size) // 字形顶部在圆心上方多少
-  expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((16 - 2.1) ** 2 - dyTop ** 2))
+  expect(textWidth('100', size)).toBeLessThanOrEqual(2 * Math.sqrt((18 - 2.35) ** 2 - dyTop ** 2))
   expect(mini).toContain('translate(15 0) scale(3)')
 })
 
@@ -439,29 +456,29 @@ test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将�
   const withoutThreshold = bandSvg(bars(), false, 1100)
   const outsideWindow = bandSvg(bars(200000), false, 1100)
 
-  expect(marked).toContain('class="compact-tick"')
+  expect(marked).toContain('<mask id="compact-cut-0"')
   expect(marked).toContain('transform="rotate(-52.50 ')
   expect(marked).toContain('tokens · 距压缩 40,000')
   expect(soon).toContain('tokens · compacting soon')
-  expect(withoutThreshold).not.toContain('class="compact-tick"')
-  expect(outsideWindow).not.toContain('class="compact-tick"')
+  expect(withoutThreshold).not.toContain('<mask')
+  expect(outsideWindow).not.toContain('<mask')
   expect(withoutThreshold).toContain('10,000 / 200,000 tokens</title>')
 
   // 细条：弧上的刻度，位置按 tickAt 在 210° 弧上顺时针映射（0.5 = 正上方）
   const mini = bandSvg(bars(100000), false, 1100)
-  const tick = mini.match(/<line x1="([\d.]+)" y1="([\d.]+)" x2="[\d.]+" y2="([\d.]+)" class="compact-tick" transform="rotate\((-?[\d.]+) ([\d.]+) ([\d.]+)\)"\/>/)!
-  const [, x1, y1, y2, deg, rcx, rcy] = tick
-  const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A16 16 0 1 1 ([\d.]+) /)!
+  const cut = mini.match(/<mask id="(compact-cut-\d+)"[^>]*>.*?<line x1="([\d.]+)" y1="(-?[\d.]+)" x2="[\d.]+" y2="([\d.]+)" stroke="#000" stroke-width="2" transform="rotate\((-?[\d.]+) ([\d.]+) ([\d.]+)\)"\/><\/mask>/)!
+  const [, id, x1, y1, y2, deg, rcx, rcy] = cut
+  const [, sx, ex] = mini.match(/<path d="M([\d.]+) [\d.]+A18 18 0 1 1 ([\d.]+) /)!
   expect(Math.abs(Number(x1) - (Number(sx) + Number(ex)) / 2)).toBeLessThan(0.1)
   expect(rcx).toBe(x1)
   expect(Number(deg)).toBe(0)
-  expect(Number(y1)).toBeGreaterThanOrEqual(0.75) // 含 0.75 线帽仍在带内
-  expect(Number(y2)).toBeGreaterThan(Number(y1))
-  expect(Number(rcy) - Number(y2)).toBeGreaterThan(9)
-  expect(mini).toContain('.compact-tick{stroke:#B4B1A8')
-  const quarter = bandSvg(bars(150000), false, 1100).match(/class="compact-tick" transform="rotate\((-?[\d.]+) /)!
+  expect(Number(y1)).toBeLessThan(Number(rcy) - 18 - 2.35) // 径向线两端伸出描边外缘与内缘
+  expect(Number(y2)).toBeGreaterThan(Number(rcy) - 18 + 2.35)
+  expect(mini).toContain(`class="mtrack" mask="url(#${id})"`)
+  expect(mini).toMatch(new RegExp(`class="mfill [a-z]+" mask="url\\(#${id}\\)"`))
+  const quarter = bandSvg(bars(150000), false, 1100).match(/<line [^>]*transform="rotate\((-?[\d.]+) /)!
   expect(Number(quarter[1])).toBe(52.5)
-  expect(bandSvg(bars(), false, 1100)).not.toContain('compact-tick')
+  expect(bandSvg(bars(), false, 1100)).not.toContain('<mask')
 })
 
 test('模型窗口变化：summary 只为新窗口重读一次', ZH, async ($, on) => {
@@ -871,7 +888,7 @@ test('桌面：细条是两张显式宽高、背景透明的 SVG；Clawd 变化�
   expect(String(settled.props?.source)).toContain(':root{color-scheme:light dark;background:transparent}')
   expect(String(settled.props?.source)).toContain('style="color-scheme:light dark;background:transparent"')
   // 浅色外观：轨道和文字有浅色版
-  expect(String(settled.props?.source)).toContain('.mtrack{stroke:#E8E5DC}')
+  expect(String(settled.props?.source)).toContain('.mtrack{stroke:#D9D6CC}')
   expect(String(settled.props?.source)).toContain('class="mlab">缓存命中')
   expect(String(settled.props?.source)).toContain('class="hop idle"')
 
@@ -1854,7 +1871,7 @@ test('标签、不带弧的数值和弧旁小字在细条里上下居中；弧�
   }
   expect(gauges).toMatch(/ y="19\.7" class="mval mcost">\$5\.68</)
   // 弧内数字不动
-  expect(gauges).toMatch(/ y="24\.3" text-anchor="middle" class="mval marc/)
+  expect(gauges).toMatch(/ y="25\.35" text-anchor="middle" class="mval marc/)
   // 倒计时和预测耗尽小字（10.5px）按中线对齐标签：19.7 - (13 - 10.5) × 0.36 = 18.80
   const notes = [...gauges.matchAll(/<g class="tm"[^>]* transform="translate\([\d.]+ ([\d.]+)\)"/g)].map(m => m[1])
   expect(notes.length).toBeGreaterThanOrEqual(1)
@@ -1872,7 +1889,7 @@ test('变窄时先收起次要读数、保住标签和弧：不会退成一排�
   expect(labels(wide.gauges)).toEqual(['Context', '5-hour', 'Weekly', 'Fable weekly', 'Cache hit', 'Cost'])
   expect(wide.hidden.length).toBe(0)
   // 中等宽度：先收起费用和 Fable，剩下的仍然带标签和弧
-  const mid = at(620)
+  const mid = at(640)
   expect(labels(mid.gauges)).toEqual(['Context', '5-hour', 'Weekly', 'Cache hit'])
   expect(arcs(mid.gauges)).toBe(4)
   expect(mid.hidden.length).toBe(2)
@@ -1882,6 +1899,51 @@ test('变窄时先收起次要读数、保住标签和弧：不会退成一排�
   expect(arcs(narrow.gauges)).toBe(2)
   expect(narrow.hidden.length).toBe(4)
 })
+
+test('缓存命中：>= 50% 用灰色 calm 渐变且不脉动，< 50% 仍是 warn，消耗类仍是 ok', () => {
+  const at = (rate: number) => {
+    const bars: Bars = { from: null, to: { contextPercent: 20, contextTokens: 40000, contextWindow: 200000, session: { percent: 30 }, weekly: { percent: 19 }, cache: { rate, read: 1000, write: 100, fresh: 10 } } }
+    return bandSvgParts(bars, false, 1180, 'en')
+  }
+  const fills = (src: string) => [...src.matchAll(/stroke="url\(#grad-(\w+)\)"[^>]*class="mfill (\w+)"/g)].map(m => [m[1], m[2]])
+  // the two limit gauges are ramp-coloured (no gradient), so only Context and Cache hit match
+  expect(fills(at(96).gauges)).toEqual([['ok', 'ok'], ['calm', 'calm']])
+  expect(fills(at(30).gauges)).toEqual([['ok', 'ok'], ['warn', 'warn']])
+  expect(at(96).gauges).not.toContain('class="mfill calm danger"')
+})
+
+test('限额仪表盘：颜色随百分比连续变化；上下文仍用渐变档；数字 >= 80 才染色', () => {
+  const at = (pct: number) => {
+    const p = { percent: pct }
+    const bars: Bars = { from: null, to: { contextPercent: 30, contextTokens: 60000, contextWindow: 200000, session: p, weekly: p, fable: p } }
+    return bandSvgParts(bars, false, 1180, 'en').gauges
+  }
+  const ramp = (pct: number) => at(pct).match(/class="mfill ramp[^"]*" style="--cd:([^;]+);--cl:([^"]+)"/)?.slice(1)
+  const green = ['hsl(152 36% 48%)', 'hsl(152 36% 38%)']
+  expect(ramp(20)).toEqual(green)
+  expect(ramp(40)).toEqual(green)
+  expect(ramp(62)).toEqual(['hsl(58 52% 52%)', 'hsl(58 52% 36%)'])
+  expect(ramp(78)).toEqual(['hsl(36 80% 58%)', 'hsl(36 80% 42%)'])
+  expect(ramp(90)).toEqual(['hsl(18 72% 58%)', 'hsl(18 72% 46%)'])
+  expect(ramp(97)).toEqual(['hsl(357 75% 60%)', 'hsl(357 75% 50%)'])
+  expect(ramp(100)).toEqual(['hsl(357 75% 60%)', 'hsl(357 75% 50%)'])
+  // between 62 and 78 the hue runs 58 -> 36; between 90 and 97 it wraps the short way 18 -> 357 (through 0)
+  expect(ramp(70)?.[0]).toBe('hsl(47 66% 55%)')
+  expect(ramp(93.5)?.[0]).toBe('hsl(7.5 73.5% 59%)')
+  expect(at(20)).not.toContain('url(#grad-fresh)')
+  expect(at(95)).toContain('class="mfill ramp danger"')
+  expect(at(94)).not.toContain('class="mfill ramp danger"')
+  expect(at(94)).toContain('class="mfill ramp"')
+  expect(at(79)).toContain('class="mval marc">79</text>')
+  expect(at(80)).toMatch(/class="mval marc ramp" style="--cd:hsl\([^"]+\);--cl:hsl\([^"]+\)">80<\/text>/)
+  expect(at(97)).toMatch(/class="mval marc ramp" style="--cd:hsl\(357 75% 60%\)[^"]*">97<\/text>/)
+  expect(at(97)).not.toMatch(/mval marc[^"]*(warn|danger)/)
+  expect(at(30)).toContain('stroke="url(#grad-ok)"')
+  expect(at(30)).toContain('class="mfill ok"')
+  expect(at(30)).not.toContain('grad-fresh')
+  expect(at(30)).toContain('.mfill.ramp{stroke:var(--cd)}.mval.marc.ramp{fill:var(--cd)}')
+  expect(at(30)).toContain('.mfill.ramp{stroke:var(--cl)}.mval.marc.ramp{fill:var(--cl)}}')
+  })
 
 test('战报卡用的全尺寸装扮不变', () => {
   const full = (level: number, halloween = false) => clawdBody(false, level, halloween)

@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.6.1',
+    notes: {
+      zh: ['5 小时、每周和 Fable 每周的弧随用量平滑变色：40% 以内是绿色，之后经金色、琥珀色，到约 90% 变橙，97% 变红；80% 起弧内数字跟着变色，95% 起弧仍会脉动', '缓存命中改用中性灰（越高越好），低于 50% 才变琥珀色，高命中率不再像额度在涨满；上下文和缓存命中的数字也随弧变琥珀 / 红色', '上下文弧上的自动压缩位置从一小条线改成一道切穿弧的切口，没到时在底轨上、过了之后在填充上都看得见', '仪表弧和数字更大（数字从约 13px 到 14.5px），窗口较窄时缓存命中因此会早一点收起；浅色模式下弧的底轨更深，弧的空白部分看得见了'],
+      en: ['The 5-hour, Weekly and Fable weekly arcs now change colour smoothly with use: green up to 40%, then through gold and amber to orange around 90% and red at 97%; from 80% the number inside takes the same colour, and from 95% the arc still pulses', 'Cache hit is drawn in neutral grey (higher is better) and turns amber only below 50%, so a high hit rate no longer looks like a limit filling up; the Context and Cache hit numbers also turn amber/red with their arcs', 'The auto-compaction mark on the Context arc is now a notch cut through the arc, visible on the track before it is reached and through the fill once past it, instead of a small line', 'The gauge arcs and their numbers are larger (the number goes from about 13px to 14.5px), so in narrow windows Cache hit is hidden a little earlier; in light mode the arc track is darker so the empty part of each arc is visible'],
+    },
+  },
+  {
     version: '2.6.0',
     notes: {
       zh: ['Clawd 和点阵会自己适应缩放：细条回到 30px、按 100% 对齐像素；在 120% 缩放下自动缩到 5/6，仍然每格 3 个屏幕像素。两种缩放下都清晰，不用改设置', '弧旁的小字（缓存倒计时、预计用完时间）从 9px 放大到 10.5px；弧的底轨调亮一档', '窗口变窄时先收起次要的读数（费用、Fable 每周、缓存命中、每周额度），剩下的读数保留标签和弧，不再退成一排分不清的百分比'],
