@@ -23,8 +23,13 @@ Each mod is a separate plugin; install only the ones you want. Features, setting
 | [`remote-sessions`](plugins/remote-sessions) | 1.0.0 | `/remote-sessions` 面板列出开着 Remote Control 的会话，一键关闭<br>`/remote-sessions` opens a pane of sessions with Remote Control on; close each in one click |
 | [`zh-reply`](plugins/zh-reply) | 1.1.0 | 对话回复一律用中文，代码、提交、PR、Jira、Slack 保持英文<br>Keeps conversational replies in Chinese; code, commits, PRs and tickets stay in English |
 | [`pr-status`](plugins/pr-status) | 1.8.0 | 输入框上方的栏和 `/pr-status` 面板列出会话碰过的 GitHub PR（状态、合并情况、评审结论、CI）<br>A band above the prompt and a `/pr-status` pane for the GitHub PRs the session touched (state, merge status, review decision, CI) |
-| [`commit-guard`](plugins/commit-guard) | 0.2.0 | 守住模型经 Bash 执行的 git 操作：`docs/superpowers/` 不入库，禁止 `git add -A` 这类一把梭暂存，`git push` 和 `gh pr create/merge` 先问你<br>Guards git run through Bash: keeps `docs/superpowers/` out of commits, blocks blanket staging like `git add -A`, asks before `git push` and `gh pr create/merge` |
-| [`oncall`](plugins/oncall) | 0.5.0 | 输入框上方的栏和 `/oncall` 面板显示你的 PagerDuty 值班状态和分配给你的 incident，新的 triggered 弹提示，一键让 Claude 去排查<br>A band above the prompt and an `/oncall` pane for your PagerDuty on-call shift and assigned incidents, a toast for each new triggered one, and a button that asks Claude to investigate |
+| [`commit-guard`](plugins/commit-guard) | 0.2.0 | 守住模型经 Bash 执行的 git 操作：禁止一把梭暂存，推送、建 PR 和合并 PR 前先问你<br>Guards git run through Bash: blocks blanket staging and asks before a push or a PR create/merge |
+| [`oncall`](plugins/oncall) | 0.5.0 | 输入框上方的栏和 `/oncall` 面板显示你的 PagerDuty 值班状态和分配给你的 incident<br>A band above the prompt and an `/oncall` pane for your PagerDuty on-call shift and assigned incidents |
+
+## 需要什么 / Requirements
+
+- Claude 桌面 App 的 **Code 页** · The **Code tab of Claude Desktop**
+- Claude Code **2.1.287 起**默认支持 mod · Mods are on by default from Claude Code **2.1.287**
 
 ## 安装 / Install
 
@@ -37,7 +42,6 @@ claude plugin marketplace add Geek0x0/claude-desktop-mods
 claude plugin install usage-pet@claude-desktop-mods
 claude plugin install doc-review@claude-desktop-mods
 claude plugin install remote-sessions@claude-desktop-mods
-claude plugin install jira-link@claude-desktop-mods
 claude plugin install zh-reply@claude-desktop-mods
 claude plugin install pr-status@claude-desktop-mods
 claude plugin install commit-guard@claude-desktop-mods
@@ -81,11 +85,6 @@ Plugins do not show release notes; usage-pet's history is in [`changelog.ts`](pl
 ```bash
 claude plugin uninstall <mod>@claude-desktop-mods
 ```
-
-## 需要什么 / Requirements
-
-- Claude 桌面 App 的 **Code 页** · The **Code tab of Claude Desktop**
-- Claude Code **2.1.287 起**默认支持 mod · Mods are on by default from Claude Code **2.1.287**
 
 ## 开发 / Development
 
