@@ -709,7 +709,9 @@ function clawd(
   const flipOn = candy ? 'hit2.click' : 'hit.click'
 
   const sweat = (isStressed || reaction === 'test-fail') && !isSleeping
-    ? `<path class="sweat" d="M14.9-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>`
+    ? `<path class="sweat" d="M14.9-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` +
+      // 额度告急时左边再加一滴，和右边错开半拍，交替往下滴
+      (isStressed ? `<path class="sweat" style="animation-delay:-.75s" d="M1.1-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` : '')
     : ''
   const moodEffects = moodEffectsSvg(mood)
 
@@ -751,7 +753,7 @@ function clawd(
     `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
-    `<g class="${hopClass}"><g class="tremble"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g></g>` +
+    `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>` +
     `</g></g>` +
     `</g>` +
     sweat +
@@ -800,8 +802,8 @@ const STYLE =
   ['bob', 'dip', 'lift'].map(v => `@property --${v}{syntax:"&lt;number&gt;";inherits:true;initial-value:0}`).join('') +
   `@property --face{syntax:"&lt;number&gt;";inherits:true;initial-value:1}` +
   `.breath{transform:translateY(calc((var(--bob,0) + var(--dip,0))*1px))}.legs{transform:translateY(calc((var(--bob,0) + var(--dip,0) + var(--lift,0))*-1px))}` +
-  `.hop,.tremble,.armL,.armR,.legA,.legB,.eye,.look,.shadow,.aura{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scale(var(--sx,1),var(--sy,1))}` +
-  `.hop,.breath,.tremble{transform-origin:50% 100%}` +
+  `.hop,.armL,.armR,.legA,.legB,.eye,.look,.shadow,.aura{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scale(var(--sx,1),var(--sy,1))}` +
+  `.hop,.breath{transform-origin:50% 100%}` +
   `.breath{animation:breath 3.2s steps(1,end) infinite}.working .breath{animation:breath .9s steps(1,end) infinite}` +
   `.hop.idle{animation:idlehop 9s steps(1,end) 2s infinite}.hop.once{animation:hop .8s steps(1,end) both}` +
   `.shadow{fill:#000;--o:.42;opacity:var(--o,.42);transform-origin:center}.shadow.idle{animation:idleshadow 9s steps(1,end) 2s infinite}.shadow.once{animation:shadow .8s steps(1,end) both}` +
@@ -816,7 +818,6 @@ const STYLE =
   `.working .armL{animation:tap .24s ease-in-out infinite alternate}.working .armR{animation:tap .24s ease-in-out .12s infinite alternate}` +
   `.working .legA,.working .legB{opacity:0}` +
   `.aura{--o:0;opacity:var(--o,0);transform-origin:center}.working .aura{animation:aura 2.4s ease-in-out infinite}` +
-  `.stressed .tremble{animation:tremble .16s linear infinite}` +
   `.heart{--o:0;opacity:var(--o,0);transform-origin:center;transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scale(var(--sx,1),var(--sy,1))}` +
   `@media (hover:hover){.clawd:hover .hop{animation:bounce .55s steps(1,end) infinite}` +
   `.clawd:hover .shadow{animation:bshadow .55s steps(1,end) infinite}` +
@@ -838,7 +839,6 @@ const STYLE =
   `@keyframes focus{0%,70%{--tx:0;--ty:.55}76%,92%{--tx:.5;--ty:-.1}100%{--tx:0;--ty:.55}}` +
   `@keyframes tap{from{--ty:0}to{--ty:-.8}}` +
   `@keyframes aura{0%,100%{--o:.15;--sx:.92;--sy:.92}50%{--o:.4;--sx:1.06;--sy:1.06}}` +
-  `@keyframes tremble{0%,100%{--tx:0}25%{--tx:.34}75%{--tx:-.34}}` +
   `@keyframes heart{0%{--o:0;--tx:0;--ty:0;--sx:.4;--sy:.4}20%{--o:1;--sx:1;--sy:1}100%{--o:0;--tx:var(--dx);--ty:-5;--sx:.8;--sy:.8}}` +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}` +
   `@media (prefers-color-scheme:light){` +

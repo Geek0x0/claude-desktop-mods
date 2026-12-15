@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.6.2',
+    notes: {
+      zh: ['额度告急（5 小时、每周或 Fable 每周达到 90%）时 Clawd 不再左右抖动，改为左右各一滴汗交替往下滴；皱眉不变'],
+      en: ['Near a limit (5-hour, weekly or Fable weekly at 90%) Clawd no longer trembles; a sweat drop on each side drips in turn instead. The worried brows are unchanged'],
+    },
+  },
+  {
     version: '2.6.1',
     notes: {
       zh: ['5 小时、每周和 Fable 每周的弧随用量平滑变色：40% 以内是绿色，之后经金色、琥珀色，到约 90% 变橙，97% 变红；80% 起弧内数字跟着变色，95% 起弧仍会脉动', '缓存命中改用中性灰（越高越好），低于 50% 才变琥珀色，高命中率不再像额度在涨满；上下文和缓存命中的数字也随弧变琥珀 / 红色', '上下文弧上的自动压缩位置从一小条线改成一道切穿弧的切口，没到时在底轨上、过了之后在填充上都看得见', '仪表弧和数字更大（数字从约 13px 到 14.5px），窗口较窄时缓存命中因此会早一点收起；浅色模式下弧的底轨更深，弧的空白部分看得见了'],

@@ -1776,7 +1776,7 @@ test('Clawd 的循环动画只改已注册的自定义属性，不直接做 tran
       if (!direct.has(m[1]!)) expect(/transform:|opacity:/.test(m[2]!)).toBe(false)
     }
   }
-  for (const name of ['breath', 'idlehop', 'hop', 'blink', 'look', 'pace', 'step', 'tap', 'tremble', 'idleshadow', 'aura', 'drip', 'sleep-z', 'done-sparkle', 'needs-hop', 'needs-blink', 'compacting-squish', 'reaction-hop', 'oops-shake', 'tantrum-stomp', 'activity-spin', 'heart', 'bounce']) expect(seen.has(name)).toBe(true)
+  for (const name of ['breath', 'idlehop', 'hop', 'blink', 'look', 'pace', 'step', 'tap', 'idleshadow', 'aura', 'drip', 'sleep-z', 'done-sparkle', 'needs-hop', 'needs-blink', 'compacting-squish', 'reaction-hop', 'oops-shake', 'tantrum-stomp', 'activity-spin', 'heart', 'bounce']) expect(seen.has(name)).toBe(true)
 })
 
 test('呼吸是身体下沉一个像素、腿留在原地，不做缩放；放松模式的墨镜是摘下而不是往上推', () => {
@@ -1857,6 +1857,27 @@ test('浅色终端屏幕、点击原地转身、蒸汽左右各一团、压缩�
   }
 })
 
+
+
+test('额度告急：不抖动，左右各一滴汗交替往下滴；只是测试失败时仍是右边一滴', () => {
+  const pet = { level: 5, title: 'Clawd' }
+  const hot: Bars = { from: null, to: { contextWindow: 200000, session: { percent: 95 } } }
+  const stressed = bandSvgParts(hot, false, 1100, 'zh', pet, undefined, { kind: 'idle' }).clawd
+  const failed = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'reaction', reaction: 'test-fail', icon: 'cross' }).clawd
+  const calm = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'idle' }).clawd
+  const drops = (src: string) => [...src.matchAll(/<path class="sweat"( style="animation-delay:([^"]+)")? d="M([\d.]+)-/g)]
+  expect(stressed.includes('tremble')).toBe(false)
+  expect(drops(calm).length).toBe(0)
+  expect(drops(failed).length).toBe(1)
+  const two = drops(stressed)
+  expect(two.length).toBe(2)
+  // 右边一滴在 x=14.9，左边一滴在 x=1.1（关于身体中线 x=8 对称），左边晚半拍（滴落周期 1.5s）
+  expect(two.map(m => +m[3]!)).toEqual([14.9, 1.1])
+  expect(Math.abs(+two[0]![3]! - 8 + (+two[1]![3]! - 8)) < 1e-9).toBe(true)
+  expect(two[0]![2]).toBe(undefined)
+  expect(two[1]![2]).toBe('-.75s')
+  expect(stressed).toContain('.sweat{opacity:var(--o,1);transform:translateY(calc(var(--ty,0)*1px));animation:drip 1.5s ease-in infinite}')
+})
 
 test('标签、不带弧的数值和弧旁小字在细条里上下居中；弧内数字仍在弧的开口里', () => {
   const now = Date.UTC(2026, 0, 5, 12)
