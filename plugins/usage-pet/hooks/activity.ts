@@ -64,6 +64,7 @@ function exitCodeOf(result: unknown): number | undefined {
 
 function shellSegments(command: string): string[] {
   const segments: string[] = []
+  const heredocs: string[] = []
   let quote: "'" | '"' | undefined
   let escaped = false
   let start = 0
@@ -86,12 +87,30 @@ function shellSegments(command: string): string[] {
       quote = char
       continue
     }
+    if (char === '<' && command[i + 1] === '<') {
+      // `<<<` is a here-string; `<<EOF` starts a body that is skipped at the next line break
+      const here = command[i + 2] === '<' ? undefined : /^<<-?\s*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([\w.-]+))/.exec(command.slice(i))
+      if (here) heredocs.push(here[1] ?? here[2] ?? here[3]!)
+      i += (here ? here[0].length : command[i + 2] === '<' ? 3 : 2) - 1
+      continue
+    }
     if (char !== '&' && char !== '|' && char !== ';' && char !== '(' && char !== ')' && char !== '\n' && char !== '\r') continue
 
     const separator = (char === '&' || char === '|') && command[i + 1] === char ? 2 : 1
     segments.push(command.slice(start, i))
     i += separator - 1
     start = i + 1
+    if (char === '\n') {
+      for (const delimiter of heredocs.splice(0)) {
+        while (start < command.length) {
+          const end = command.indexOf('\n', start)
+          const line = command.slice(start, end < 0 ? command.length : end).trim()
+          start = end < 0 ? command.length : end + 1
+          if (line === delimiter) break
+        }
+      }
+      i = start - 1
+    }
   }
   segments.push(command.slice(start))
 
@@ -111,7 +130,7 @@ function stripCommandPrefixes(segment: string): string {
       continue
     }
 
-    const wrapper = /^(?:env|command|exec|time)\s+|^(?:npx|bunx)\s+(?:(?:--\S+)\s+)*(?:--\s+)?|^(?:pnpm|npm|yarn|bun)\s+(?:exec|dlx)\s+(?:--\s+)?|^uv\s+run(?:\s+--\S+)*\s+(?:--\s+)?/i.exec(command)
+    const wrapper = /^(?:env|command|exec|time|rtk(?:\s+proxy)?)\s+|^(?:npx|bunx)\s+(?:(?:--\S+)\s+)*(?:--\s+)?|^(?:pnpm|npm|yarn|bun)\s+(?:exec|dlx)\s+(?:--\s+)?|^uv\s+run(?:\s+--\S+)*\s+(?:--\s+)?/i.exec(command)
     if (wrapper) {
       command = command.slice(wrapper[0].length).trimStart()
       changed = true
@@ -123,6 +142,53 @@ function stripCommandPrefixes(segment: string): string {
 
 function isTestCommand(command: string): boolean {
   return shellSegments(command).some(segment => TEST_CMD.test(stripCommandPrefixes(segment)))
+}
+
+const ARG = `(?:"[^"]*"|'[^']*'|\\S+)`
+const GIT_PUSH = new RegExp(`^git(?:\\s+(?:-[Cc]\\s+${ARG}|--(?:git-dir|work-tree|namespace)\\s+${ARG}|--[\\w-]+(?:=${ARG})?))*\\s+push(?=\\s|$)(.*)`, 'i')
+// -n and -d (also inside a cluster such as -fn), plus the long forms: nothing is sent, something is removed, or only help is printed
+const NOT_A_PUSH = /^(?:--(?:dry-run|delete|help)|-[a-z]*[ndh][a-z]*)$/
+
+// `:old` and `+:old` have an empty source and delete the remote branch; a bare `:` pushes the matching branches
+const DELETE_REFSPEC = /^\+?:\S/
+
+function isPushCommand(command: string): boolean {
+  return shellSegments(command).some(segment => {
+    const push = GIT_PUSH.exec(stripCommandPrefixes(segment))
+
+    return push !== null && !push[1]!.split(/\s+/).some(token => NOT_A_PUSH.test(token) || DELETE_REFSPEC.test(token))
+  })
+}
+
+const GH_PR_MERGE = new RegExp(`^gh(?:\\s+(?:(?:-R|--repo)(?:\\s+|=)${ARG}|--[\\w-]+=${ARG}))*\\s+pr\\s+merge(?=\\s|$)([\\s\\S]*)`, 'i')
+// `--auto` only queues the merge and `--disable-auto` cancels it; `--auto=false` is a real merge
+const NOT_A_MERGE = /^(?:--(?:auto(?:=(?:true|t|1))?|disable-auto|help)|-h)$/i
+
+// Flags are read outside quotes, so a message such as --subject "enable --auto" does not count
+function isMergeCommand(command: string): boolean {
+  return shellSegments(command).some(segment => {
+    const merge = GH_PR_MERGE.exec(stripCommandPrefixes(segment))
+
+    return merge !== null && !merge[1]!.replace(/"(?:\\.|[^"])*"|'[^']*'/g, '""').split(/\s+/).some(token => NOT_A_MERGE.test(token))
+  })
+}
+
+const GH_PR_REVIEW = new RegExp(`^gh(?:\\s+(?:(?:-R|--repo)(?:\\s+|=)${ARG}|--[\\w-]+=${ARG}))*\\s+pr\\s+(?:diff|review)(?=\\s|$)([\\s\\S]*)`, 'i')
+
+// `gh pr diff` and `gh pr review` read or judge a pull request; --help only prints usage
+export function isReviewCommand(command: string): boolean {
+  return shellSegments(command).some(segment => {
+    const review = GH_PR_REVIEW.exec(stripCommandPrefixes(segment))
+
+    return review !== null && !review[1]!.replace(/"(?:\\.|[^"])*"|'[^']*'/g, '""').split(/\s+/).some(token => /^(?:--help|-h)$/i.test(token))
+  })
+}
+
+// The part after the last `:` is the skill itself (`code-review:code-review`); asking for a review or receiving one is not reviewing
+export function isReviewSkill(name: string): boolean {
+  const skill = name.trim().replace(/^\//, '').split(':').pop()!.toLowerCase()
+
+  return /^(?:.*-)?review(?:er)?$/.test(skill) && skill !== 'reviewer' && !/^(?:request|receiv)/.test(skill)
 }
 
 function isBenignProbeCommand(command: string): boolean {
@@ -153,6 +219,16 @@ function reportsFailedTests(output: string): boolean {
   return (failed !== null && Number(failed[1]) > 0) || /Some tests failed/i.test(output)
 }
 
+// Nothing was pushed, or it failed; git writes this progress to stderr, and a line break arrives as \n inside the JSON text
+const NOT_PUSHED = /Everything up-to-date|ok \(up-to-date\)|failed to push|\[(?:remote )?rejected\]|(?:^|["\n\r]|\\[nr])\s*fatal:/i
+
+// The merge only joined a queue or was refused
+const NOT_MERGED = /merge queue|auto-merge|not mergeable|GraphQL:|failed to/i
+
+function wasBackground(result: unknown): boolean {
+  return typeof result === 'object' && result !== null && (result as { backgroundTaskId?: unknown }).backgroundTaskId !== undefined
+}
+
 export function reactionForToolResult(
   tool: string,
   command: string,
@@ -167,5 +243,12 @@ export function reactionForToolResult(
   const isError = !benignProbeExit && (outcome.isError === true || (exitCode !== undefined && exitCode !== 0))
   if (isTest) return isError || reportsFailedTests(outputOf(outcome)) ? 'test-fail' : 'test-pass'
 
-  return isError ? 'oops' : undefined
+  if (isError) return 'oops'
+  if (!(tool === 'Bash' || tool === 'PowerShell') || wasBackground(outcome.result)) return undefined
+
+  // gh prints nothing when a merge succeeds without a terminal; each kind reads only its own output rules, so one never hides the other
+  const output = outputOf(outcome)
+  if (isMergeCommand(command) && !NOT_MERGED.test(output)) return 'merged'
+
+  return isPushCommand(command) && !NOT_PUSHED.test(output) ? 'pushed' : undefined
 }

@@ -2,7 +2,7 @@ import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
 import { isAutumnDay, isSpringDay, isWinterDay, type Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
-import { BELL, COCOA, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, RAINBOW, RAINBOW_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
+import { BELL, COCOA, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, REVIEW, REVIEW_STYLE, ROCKET, ROCKET_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -253,8 +253,8 @@ function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind'], kite = 
 type Tier = 'ok' | 'warn' | 'danger' | 'calm'
 
 // 信息栏上 Clawd 的养成状态：等级决定装扮，title 是鼠标悬停的提示
-// halloween：万圣节装扮；askAgo：答完一轮后 Clawd 讨糖开始了几秒（负数 = 还没开始，undefined = 不讨糖）
-export type PetView = { level: number; title: string; halloween?: boolean; askAgo?: number; mood?: Mood }
+// halloween：万圣节装扮；askAgo：答完一轮后 Clawd 讨糖开始了几秒（负数 = 还没开始，undefined = 不讨糖）；reviewing：主对话正在审代码
+export type PetView = { level: number; title: string; halloween?: boolean; askAgo?: number; mood?: Mood; reviewing?: true }
 
 // Limit gauges (5h / weekly / Fable): colour varies continuously with the percentage.
 // Stops: [percent, hue, saturation%, dark lightness%, light lightness%]
@@ -720,22 +720,24 @@ function isClawdWorking(isWorking: boolean, activity?: Activity): boolean {
 // 画了小场景时 Clawd 不穿冰鞋
 const hasSkates = (clawdWorking: boolean, pet?: PetView, scene?: WorkingScene) => clawdWorking && !scene && isWinterDay(pet?.mood)
 
-export type WorkingScene = 'juggle' | 'sleigh' | 'snowboard'
+export type WorkingScene = 'review' | 'juggle' | 'sleigh' | 'snowboard'
 
-const SCENE_SVG: Record<WorkingScene, string> = { juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD }
-const SCENE_STYLES: Record<WorkingScene, string> = { juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE }
+const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD }
+const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE }
 
-// 干活时的半尺寸场景，身子、影子、冰鞋和样式都只看这一处：两个以上子代理时杂耍（万圣节的幽灵优先），圣诞节坐雪橇，冬天偶数日滑雪板；额度告急（出汗）时仍是普通 Clawd
+// 干活时的半尺寸场景，身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板；额度告急（出汗）时仍是普通 Clawd
 export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: PetView | undefined, agents: number): WorkingScene | undefined =>
   !clawdWorking || isStressed
     ? undefined
-    : agents >= 2 && pet?.halloween !== true
-      ? 'juggle'
-      : pet?.mood?.holiday === 'christmas'
-        ? 'sleigh'
-        : isWinterDay(pet?.mood) && pet?.mood?.snowboard
-          ? 'snowboard'
-          : undefined
+    : pet?.reviewing && pet.halloween !== true
+      ? 'review'
+      : agents >= 2 && pet?.halloween !== true
+        ? 'juggle'
+        : pet?.mood?.holiday === 'christmas'
+          ? 'sleigh'
+          : isWinterDay(pet?.mood) && pet?.mood?.snowboard
+            ? 'snowboard'
+            : undefined
 
 // freezeMs：冰块几毫秒后出现（≤ 0 = 已经在冰里）；shatterMs：碎开已经播了多久
 type IceView = { freezeMs?: number; shatterMs?: number }
@@ -749,6 +751,13 @@ function iceView(clawdWorking: boolean, pose: Activity['kind'] | undefined, pet:
   if (!timer || pet?.askAgo !== undefined || (pose !== undefined && pose !== 'idle' && pose !== 'sleep')) return undefined
 
   return { freezeMs: timer.remainMs }
+}
+
+// Reactions drawn as a half-size scene instead of the plain Clawd (no shadow, no confetti)
+const REACTION_SCENES: Partial<Record<ReactionKind, { svg: string; style: string }>> = {
+  comeback: { svg: RAINBOW, style: RAINBOW_STYLE },
+  pushed: { svg: ROCKET, style: ROCKET_STYLE },
+  merged: { svg: MERGED, style: MERGED_STYLE },
 }
 
 function clawd(
@@ -773,7 +782,7 @@ function clawd(
   const isDone = pose === 'done'
   const reactionFace = reactionFaceSvg(reaction)
   const scene = workingScene(clawdWorking, isStressed, pet, agentCount)
-  const rainbow = reaction === 'comeback'
+  const reactionScene = reaction ? REACTION_SCENES[reaction] : undefined
   const skating = hasSkates(clawdWorking, pet, scene)
   const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, true, skating)
   const sleepEyes = isSleeping ? `<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>` : ''
@@ -833,12 +842,12 @@ function clawd(
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
-    (skating ? SKATE_ICE + SKATE_CHIPS : scene || kite || rainbow ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
+    (skating ? SKATE_ICE + SKATE_CHIPS : scene || kite || reactionScene ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
     // 绕 x=8 镜像 = 平移 16 再水平翻转；两个动画叠加，discrete 让朝向瞬间切换
     `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
-    (rainbow ? RAINBOW : kite ? KITE_CLAWD : scene ? SCENE_SVG[scene] : `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>`) +
+    (reactionScene ? reactionScene.svg : kite ? KITE_CLAWD : scene ? SCENE_SVG[scene] : `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>`) +
     `</g></g>` +
     `</g>` +
     (frozen ? '' : sweat) +
@@ -1030,7 +1039,7 @@ function activityStyle(activity?: Activity, showIcon = true): string {
     (activity.kind === 'sleep' ? SLEEP_STYLE : '') +
     (activity.kind === 'reaction' ? REACTION_STYLE : '') +
     (activity.kind === 'reaction' && activity.reaction === 'test-fail' ? SWEAT_STYLE : '') +
-    (activity.kind === 'reaction' && activity.reaction === 'comeback' ? RAINBOW_STYLE : '')
+    (activity.kind === 'reaction' && activity.reaction ? REACTION_SCENES[activity.reaction]?.style ?? '' : '')
   )
 }
 
@@ -1336,10 +1345,10 @@ export function bandSvgParts(
   const hasBulb = isWorking && (!livePose || livePose.kind === 'idle' || (livePose.kind === 'working' && !livePose.icon))
   const { from, to } = bars
   const isStressed = Math.max(to?.session?.percent ?? 0, to?.weekly?.percent ?? 0, to?.fable?.percent ?? 0) >= 90
-  // At 90%+ no half-scale scene is drawn: a comeback is the plain test-pass picture
+  // At 90%+ no half-scale scene is drawn: a comeback, a push or a merge is the plain test-pass picture
   const displayActivity: Activity | undefined = hasBulb
     ? { kind: 'working', icon: 'bulb' }
-    : isStressed && livePose?.reaction === 'comeback' ? { ...livePose, reaction: 'test-pass' } : livePose
+    : isStressed && livePose?.reaction && REACTION_SCENES[livePose.reaction] ? { ...livePose, reaction: 'test-pass' } : livePose
   // $.state 存取会序列化，from/to 永远是两个对象，必须比内容
   const isChanged = JSON.stringify(from) !== JSON.stringify(to)
   const isFirst = from === null

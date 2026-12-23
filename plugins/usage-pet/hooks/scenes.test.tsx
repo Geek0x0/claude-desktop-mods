@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BELL, COCOA, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, RAINBOW, RAINBOW_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
+import { BELL, COCOA, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
 
 test('spritePath merges runs and groups by colour', () => {
   const svg = spritePath(['AA.B', 'A..B'], { A: '#111111', B: 'mood-gold' })
@@ -71,7 +71,7 @@ test('FLOWERS stay in x −15…92, at most 16px high, and rest in full bloom', 
 })
 
 // Walks the scene's tags and returns the bounding box of every painted pixel, including how far the balls and claws travel in the keyframes
-function measure(svg: string, style: string) {
+function measure(svg: string, style: string, skip: string[] = []) {
   const range = (name: string, prop: string) => {
     const body = style.match(new RegExp(`@keyframes ${name}\\{(.*?)\\}\\}`))?.[1]
     if (body === undefined) return [0, 0] as const // another scene's animation
@@ -87,6 +87,14 @@ function measure(svg: string, style: string) {
     sbs: { x: range('sbs', 'tx'), y: range('sbs', 'ty') },
     rbh: { x: [0, 0], y: range('rbh', 'ty') },
     rbc: { x: [0, 0], y: range('rbc', 'ty') },
+    rkr: { x: range('rkr', 'tx'), y: range('rkr', 'ty') },
+    rkc: { x: [0, 0], y: range('rkc', 'ty') },
+    rkd: { x: [0, 0], y: range('rkd', 'ty') },
+    rks1: { x: range('rks1', 'tx'), y: range('rks1', 'ty') },
+    rks2: { x: range('rks2', 'tx'), y: range('rks2', 'ty') },
+    mgh: { x: [0, 0], y: range('mgh', 'ty') },
+    rvp: { x: [0, 0], y: range('rvp', 'ty') },
+    mgf: { x: range('mgf', 'tx'), y: range('mgf', 'ty') },
   }
   const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
   const stack: { dx: number; dy: number; cls: string }[] = [{ dx: 0, dy: 0, cls: '' }]
@@ -96,7 +104,7 @@ function measure(svg: string, style: string) {
     else if (tag.startsWith('<g')) {
       const t = tag.match(/transform="translate\(([\d.-]+) ([\d.-]+)\)(?! scale)"/)
       stack.push({ dx: top.dx + (t ? +t[1]! : 0), dy: top.dy + (t ? +t[2]! : 0), cls: tag.match(/class="(\w+)"/)?.[1] ?? '' })
-    } else {
+    } else if (!stack.some(s => skip.includes(s.cls))) {
       // every animated ancestor adds its own range
       const lv = { x: [0, 0], y: [0, 0] }
       for (const s of stack.filter(s => s.cls in travel)) {
@@ -204,6 +212,132 @@ test('RAINBOW rests complete: Clawd on the ground with his claws up, every spark
   expect(RAINBOW).not.toContain('class="fr"')
 })
 
+test('ROCKET stays inside x 0–48 and y 0–30 at every moment; only the rocket leaves, over the top edge', () => {
+  // everything but the rocket and its flame, with claws, puffs and shake all measured from the keyframes
+  const rest = measure(ROCKET, ROCKET_STYLE, ['rkr'])
+  expect(rest.x0).toBeGreaterThanOrEqual(0)
+  expect(rest.x1).toBeLessThanOrEqual(48)
+  expect(rest.y0).toBeGreaterThanOrEqual(0)
+  expect(rest.y1).toBeLessThanOrEqual(30)
+  expect(rest.x1).toBeGreaterThanOrEqual(46)
+  expect(rest.y1).toBe(30)
+  // the rocket itself: sideways only by the shake, never below the strip, and it does leave over the top
+  const all = measure(ROCKET, ROCKET_STYLE)
+  expect(all.x0).toBeGreaterThanOrEqual(0)
+  expect(all.x1).toBeLessThanOrEqual(48)
+  expect(all.y1).toBeLessThanOrEqual(30)
+  expect(all.y0).toBeLessThan(0)
+  // the measurement can fail: a wider shake, a longer puff drift, higher claws or a rocket sinking below the pad are caught
+  expect(measure(ROCKET, ROCKET_STYLE.replace('27%{--tx:1}', '27%{--tx:9}')).x1).toBeGreaterThan(48)
+  expect(measure(ROCKET, ROCKET_STYLE.replaceAll('--tx:3;', '--tx:9;'), ['rkr']).x1).toBeGreaterThan(48)
+  expect(measure(ROCKET, ROCKET_STYLE.replace('36%,86%{--ty:-4}', '36%,86%{--ty:-40}'), ['rkr']).y0).toBeLessThan(0)
+  expect(measure(ROCKET, ROCKET_STYLE.replace('0%,18%{--tx:0;--ty:0;--o:1}', '0%,18%{--tx:0;--ty:5;--o:1}')).y1).toBeGreaterThan(30)
+  expect(measure(ROCKET, ROCKET_STYLE.replace('36%,86%{--ty:-8}', '36%,86%{--ty:-30}'), ['rkr']).y0).toBeLessThan(0)
+  // both claws end at the same height in the air: left top row 5 - 4, right top row 9 - 8
+  const lift = (name: string, rest: number) => rest + +ROCKET_STYLE.match(new RegExp(`@keyframes ${name}\\{.*?36%,86%\\{--ty:(-?\\d+)`))![1]!
+  expect([lift('rkc', 5), lift('rkd', 9)]).toEqual([1, 1])
+  expect(ROCKET).toContain('class="rkd"')
+  expect(ROCKET.startsWith('<g class="scene rocket" transform="')).toBe(true)
+  expect(ROCKET_STYLE).toContain('.clawd .rocket{transform-box:view-box;transform-origin:0 0}')
+  for (const name of ROCKET_STYLE.match(/animation:(\w+)/g) ?? []) expect(ROCKET_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
+  // only registered properties are animated
+  expect(ROCKET_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+})
+
+test('ROCKET rests on the pad with its flame lit, claws on the button, no smoke and no confetti', () => {
+  // frame 0 and reduced motion: the rocket is on the pad and fully visible, the long flame and the smoke are hidden
+  expect(ROCKET_STYLE).toContain('@keyframes rkr{0%,18%{--tx:0;--ty:0;--o:1}')
+  expect(ROCKET_STYLE).toContain('@keyframes rkc{0%,28%{--ty:0}')
+  expect(ROCKET_STYLE).toContain('@keyframes rkfa{0%{--o:1}')
+  for (const cls of ['rkfb', 'rkfl', 'rks1', 'rks2']) expect(ROCKET_STYLE).toContain(`.${cls}{--o:0;`)
+  expect(ROCKET).not.toContain('confetti')
+  expect(ROCKET).not.toContain('class="fr"')
+  // the near-white body has a light-mode colour and an outline that is darker than it
+  for (const cls of ['rk-w', 'rk-s', 'rk-l', 'rk-sm']) {
+    expect(ROCKET).toContain(`class="${cls}"`)
+    expect(ROCKET_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
+  }
+  expect(ROCKET_STYLE).toContain('@media (prefers-color-scheme:light){.rk-w{fill:#D9E2EB}')
+})
+
+test('MERGED stays inside x 0–48 and y 0–30 at every moment, the plate inside y 0–14 even when it hops', () => {
+  const all = measure(MERGED, MERGED_STYLE)
+  expect(all.x0).toBeGreaterThanOrEqual(0)
+  expect(all.x1).toBeLessThanOrEqual(48)
+  expect(all.y0).toBeGreaterThanOrEqual(0)
+  expect(all.y1).toBeLessThanOrEqual(30)
+  // the plate (y 1–13 at rest) hops one pixel up and touches the top edge, so a higher hop is caught
+  const hop = +MERGED_STYLE.match(/@keyframes mgh\{0%\{--ty:0\}50%,100%\{--ty:(-\d+)\}/)![1]!
+  expect(hop).toBe(-1)
+  expect(all.y0).toBe(0)
+  // the measurement can fail: a higher hop, a wider sway and a longer fall are caught
+  expect(measure(MERGED, MERGED_STYLE.replace('50%,100%{--ty:-1}', '50%,100%{--ty:-3}')).y0).toBeLessThan(0)
+  expect(measure(MERGED, MERGED_STYLE.replace('35%{--tx:1}', '35%{--tx:20}')).x1).toBeGreaterThan(48)
+  expect(measure(MERGED, MERGED_STYLE.replace('--ty:13;', '--ty:30;')).y1).toBeGreaterThan(30)
+  expect(MERGED.startsWith('<g class="scene merged" transform="')).toBe(true)
+  expect(MERGED_STYLE).toContain('.clawd .merged{transform-box:view-box;transform-origin:0 0}')
+  for (const name of MERGED_STYLE.match(/animation:(\w+)/g) ?? []) expect(MERGED_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
+  expect(MERGED_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+})
+
+test('MERGED rests with a symmetric plate held at its lower corners, a margin round the sign, and confetti that touches nothing', () => {
+  // paint every pixel of the resting picture (animations off): each cell lists everything painted on it
+  const grid = new Map<string, string[]>()
+  const stack: { dx: number; dy: number; confetti: boolean }[] = [{ dx: 0, dy: 0, confetti: false }]
+  for (const tag of MERGED.match(/<\/g>|<g [^>]*>|<path [^>]*>/g)!) {
+    const top = stack[stack.length - 1]!
+    if (tag === '</g>') stack.pop()
+    else if (tag.startsWith('<g')) {
+      const t = tag.match(/transform="translate\(([\d.-]+) ([\d.-]+)\)(?! scale)"/)
+      stack.push({ dx: top.dx + (t ? +t[1]! : 0), dy: top.dy + (t ? +t[2]! : 0), confetti: top.confetti || tag.includes('class="mgf"') })
+    } else {
+      const who = top.confetti ? 'confetti' : (tag.match(/class="([\w-]+)"/)?.[1] ?? 'clawd')
+      for (const [, x, y, w] of tag.match(/d="([^"]*)"/)![1]!.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) {
+        for (let i = 0; i < +w!; i++) {
+          const key = `${top.dx + +x! + i},${top.dy + +y!}`
+          grid.set(key, [...(grid.get(key) ?? []), who])
+        }
+      }
+    }
+  }
+  const cells = (kind: string) => [...grid].filter(([, v]) => v.includes(kind)).map(([k]) => k.split(',').map(Number) as [number, number])
+  const at = (x: number, y: number) => grid.get(`${x},${y}`) ?? []
+  // only the sign over its plate shares a pixel: Clawd, claws, plate and confetti never overlap
+  for (const v of grid.values()) expect(v.length === 1 || (v.length === 2 && v[0] === 'mg-p' && v[1] === 'mg-w')).toBe(true)
+  // the plate: x 12–35, y 1–13 with its four corners cut, symmetric about x=24, the last row darker
+  const plate = [...cells('mg-p'), ...cells('mg-d')]
+  const xs = plate.map(p => p[0]), ys = plate.map(p => p[1])
+  expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([12, 35, 1, 13])
+  expect(plate.length).toBe(24 * 13 - 4)
+  for (const [x, y] of plate) expect(plate.some(p => p[0] === 47 - x && p[1] === y)).toBe(true)
+  for (const [x, y] of [[12, 1], [35, 1], [12, 13], [35, 13]]) expect(plate.some(p => p[0] === x && p[1] === y)).toBe(false)
+  expect(cells('mg-d').every(p => p[1] === 13)).toBe(true)
+  // the sign is near-white, 10 wide and 10 high, centred, with at least one purple pixel all round it
+  const sign = cells('mg-w')
+  const [sx0, sx1] = [Math.min(...sign.map(p => p[0])), Math.max(...sign.map(p => p[0]))]
+  const [sy0, sy1] = [Math.min(...sign.map(p => p[1])), Math.max(...sign.map(p => p[1]))]
+  expect([sx0, sx1, sy0, sy1]).toEqual([19, 28, 2, 11])
+  expect(sx0 - 12).toBe(35 - sx1)
+  for (let x = sx0 - 1; x <= sx1 + 1; x++) for (const y of [sy0 - 1, sy1 + 1]) expect(at(x, y)).toEqual(['mg-p'])
+  for (let y = sy0 - 1; y <= sy1 + 1; y++) for (const x of [sx0 - 1, sx1 + 1]) expect(at(x, y)).toEqual(['mg-p'])
+  // both claws touch the plate's lower edge at its two corners, and stand beside the body
+  const claws = cells('clawd').filter(p => p[1] === 14)
+  expect(claws.map(p => p[0]).sort((a, b) => a - b)).toEqual([12, 13, 14, 33, 34, 35])
+  for (const x of [13, 14, 33, 34]) expect(at(x, 13)).toEqual(['mg-d'])
+  expect(Math.max(...cells('clawd').filter(p => p[0] < 15).map(p => p[1]))).toBe(17)
+  // confetti: six pieces beside the plate (with their sway still clear of it), never the plate's purple
+  const pieces = cells('confetti')
+  expect(pieces.length).toBe(6 * 4)
+  for (const [x] of pieces) expect(x <= 10 || x >= 37).toBe(true)
+  expect(MERGED.match(/<g class="mgf"/g)!.length).toBe(6)
+  for (const group of MERGED.split('<g class="mgf"').slice(1)) expect(group.slice(0, 200)).not.toMatch(/class="mg-[pdw]"/)
+  // purple with a darker light mode, near-white sign, and everything fully visible when animation is off
+  expect(MERGED_STYLE).toContain('@media (prefers-color-scheme:light){.mg-p{fill:#8250DF}')
+  for (const cls of ['mg-p', 'mg-d', 'mg-g', 'mg-y']) expect(MERGED_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
+  expect(MERGED_STYLE).toContain('@keyframes mgf{0%{--ty:0;--tx:0;--o:1}')
+  expect(MERGED).not.toContain('class="reaction-confetti"')
+})
+
 // Bounding box of the kite scene (sprite px) over its whole motion: every point of every path (control points included) is pushed through
 // the nested translates and the three rotating groups, each sampled across the range its keyframes reach
 function measureKite(svg: string, style: string) {
@@ -297,4 +431,38 @@ test('KITE: the string ends exactly at the kite tip inside the same swinging gro
   // colours that show on white as well as on dark
   expect(KITE_STYLE).toContain('@media (prefers-color-scheme:light){.kt-string,.kt-tail{stroke:')
   expect(KITE_STYLE).toContain('.kt-gold{fill:#C98A0A}')
+})
+
+test('REVIEW stays inside x 0–48 and y 0–30 at every moment, measured with the pen moving; the check can fail', () => {
+  const box = measure(REVIEW, REVIEW_STYLE)
+  expect(box.x0).toBeGreaterThanOrEqual(0)
+  expect(box.x1).toBeLessThanOrEqual(48)
+  expect(box.y0).toBeGreaterThanOrEqual(0)
+  expect(box.y1).toBeLessThanOrEqual(30)
+  // the sheet reaches the top and the feet the bottom, so a wider or taller picture would be caught
+  expect(box.x1).toBe(48)
+  expect(box.y1).toBe(30)
+  // the pen and claw really move: a bigger jiggle puts the raised claw above the strip
+  expect(measure(REVIEW, REVIEW_STYLE.replace('54%{--ty:-1}', '54%{--ty:-20}')).y0).toBeLessThan(0)
+  expect(box.y0).toBe(2)
+  // the line only ever scales down from full width
+  for (const sx of REVIEW_STYLE.matchAll(/--sx:([\d.]+)/g)) expect(+sx[1]!).toBeLessThanOrEqual(1)
+  expect(REVIEW.startsWith('<g class="scene review" transform="')).toBe(true)
+  expect(REVIEW_STYLE).toContain('.clawd .review{transform-box:view-box;transform-origin:0 0}')
+  for (const name of (REVIEW_STYLE.match(/animation:(\w+)/g) ?? []).filter(n => n !== 'animation:none')) expect(REVIEW_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
+  expect(REVIEW_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+})
+
+test('REVIEW rests with the red line and the green bar both shown, shows on white, and the sheet is drawn once', () => {
+  expect(REVIEW_STYLE).toContain('@keyframes rvl{0%,44.9%{--sx:1}')
+  expect(REVIEW_STYLE).toContain('@keyframes rvg{0%{--o:1}')
+  expect(REVIEW_STYLE).toContain('@keyframes rvp{0%,50%{--ty:0}')
+  for (const cls of ['rv-p', 'rv-e', 'rv-g', 'rv-r', 'rv-n']) {
+    expect(REVIEW).toContain(`class="${cls}"`)
+    expect(REVIEW_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
+  }
+  // the CSS transform of an animated group would replace a transform attribute on it
+  for (const tag of REVIEW.match(/<g class="(?:rvl|rvg|rvp)"[^>]*>/g)!) expect(tag).not.toContain('transform=')
+  expect(REVIEW).not.toContain('class="fr"')
+  expect(REVIEW_STYLE).toContain('.clawd.mini.working .pace{animation:none}')
 })

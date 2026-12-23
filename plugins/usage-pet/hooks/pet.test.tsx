@@ -981,6 +981,104 @@ test('彩虹：失败之后的第一次通过是 comeback，其他情况都是�
   expect(await look('Bash', 'npm test', 'pass')).toBe('pass')
 })
 
+test('火箭：git push 真的推出去才画火箭，不影响测试失败的记忆', ZH, async ($, on) => {
+  const out: Record<string, { stdout: string; stderr: string; exitCode: number }> = {
+    pushed: { stdout: '', stderr: '   20c4518..4f203c6  HEAD -> main\n', exitCode: 0 },
+    same: { stdout: '', stderr: 'Everything up-to-date\n', exitCode: 0 },
+    pass: { stdout: '4 passed', stderr: '', exitCode: 0 },
+    fail: { stdout: '2 failed', stderr: '', exitCode: 1 },
+  }
+  let next = 'pushed'
+  const { clock } = await start($, on, {}, on => {
+    on('tool.call', ($, e) => (e.tool === 'Bash' ? { result: out[next] as never } : { result: {} as never }))
+  })
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+  const look = async (command: string, outcome: string, agentId?: string) => {
+    next = outcome
+    await $.tool.call({ tool: 'Bash', command, ...(agentId ? { agentId } : {}) } as never)
+    await clock.advance(600)
+    await ui.redraw()
+    const src = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+    const during = src.includes('class="scene rocket"') && src.includes('class="activity-icon check"')
+    await clock.advance(5000)
+    await ui.redraw()
+    const later = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+    await clock.advance(1000)
+    await ui.redraw()
+    const after = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+
+    return { rocket: src.includes('class="scene rocket"'), during, stillThere: later.includes('class="scene rocket"'), gone: !after.includes('class="scene rocket"'), src }
+  }
+
+  const push = await look('git push', 'pushed')
+  expect(push.during).toBe(true)
+  // 6 seconds: still there after 5.6, gone after 6.6
+  expect(push.stillThere).toBe(true)
+  expect(push.gone).toBe(true)
+  expect(push.src).not.toContain('class="reaction-confetti"')
+  expect((await look('git push', 'same')).rocket).toBe(false)
+  expect((await look('git push --dry-run', 'pushed')).rocket).toBe(false)
+  expect((await look('git push', 'pushed', 'sub-1')).rocket).toBe(false)
+
+  // a push neither uses up nor sets the failed-test memory: fail, push, pass is still a comeback
+  await look('npm test', 'fail')
+  expect((await look('git push', 'pushed')).rocket).toBe(true)
+  expect((await look('npm test', 'pass')).src).toContain('class="scene rainbow"')
+  expect((await look('npm test', 'pass')).src).not.toContain('class="scene rainbow"')
+  // a push after a comeback-less pass is just a rocket, and the next pass is plain
+  await look('git push', 'pushed')
+  expect((await look('npm test', 'pass')).src).not.toContain('class="scene rainbow"')
+})
+
+test('合并：gh pr merge 合并成功才画合并标志，不影响测试失败的记忆', ZH, async ($, on) => {
+  const out: Record<string, { stdout: string; stderr: string; exitCode: number }> = {
+    merged: { stdout: '', stderr: '', exitCode: 0 },
+    queued: { stdout: '✓ Pull request #5 will be added to the merge queue', stderr: '', exitCode: 0 },
+    pass: { stdout: '4 passed', stderr: '', exitCode: 0 },
+    fail: { stdout: '2 failed', stderr: '', exitCode: 1 },
+  }
+  let next = 'merged'
+  const { clock } = await start($, on, {}, on => {
+    on('tool.call', ($, e) => (e.tool === 'Bash' ? { result: out[next] as never } : { result: {} as never }))
+  })
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+  const look = async (command: string, outcome: string, agentId?: string) => {
+    next = outcome
+    await $.tool.call({ tool: 'Bash', command, ...(agentId ? { agentId } : {}) } as never)
+    await clock.advance(600)
+    await ui.redraw()
+    const src = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+    await clock.advance(5000)
+    await ui.redraw()
+    const later = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+    await clock.advance(1000)
+    await ui.redraw()
+    const after = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+
+    return { merged: src.includes('class="scene merged"'), check: src.includes('class="activity-icon check"'), stillThere: later.includes('class="scene merged"'), gone: !after.includes('class="scene merged"'), src }
+  }
+
+  const merge = await look('gh pr merge 5 --squash', 'merged')
+  expect(merge.merged).toBe(true)
+  expect(merge.check).toBe(true)
+  // 6 seconds: still there after 5.6, gone after 6.6
+  expect(merge.stillThere).toBe(true)
+  expect(merge.gone).toBe(true)
+  expect((await look('gh pr merge 5 --auto', 'merged')).merged).toBe(false)
+  expect((await look('gh pr merge 5', 'queued')).merged).toBe(false)
+  expect((await look('gh pr merge 5', 'merged', 'sub-1')).merged).toBe(false)
+
+  // a merge neither uses up nor sets the failed-test memory: fail, merge, pass is still a comeback
+  await look('npm test', 'fail')
+  expect((await look('gh pr merge 5', 'merged')).merged).toBe(true)
+  expect((await look('npm test', 'pass')).src).toContain('class="scene rainbow"')
+  expect((await look('npm test', 'pass')).src).not.toContain('class="scene rainbow"')
+  await look('gh pr merge 5', 'merged')
+  expect((await look('npm test', 'pass')).src).not.toContain('class="scene rainbow"')
+})
+
 test('彩虹：失败的反应被更重要的状态盖住时仍然记得失败', ZH, async ($, on) => {
   const permissionResult = { decision: { behavior: 'allow' as const, updatedInput: { marker: 'permission result unchanged' } } }
   let release!: () => void
@@ -1308,4 +1406,97 @@ test('Linux：找不到浏览器时面板照样打开，告诉用户原因', ZH,
   })
   const res = await $.command.run({ command: 'clawd-card', args: '' } as never)
   expect(String((res as { text?: string }).text)).toContain('没能导出图片：Google Chrome, Chromium or Microsoft Edge not found')
+})
+
+test('红笔：审代码的工具调用在工具运行时就画出来，到主对话这一轮结束为止；子代理的调用和回合都不算', ZH, async ($, on) => {
+  let release!: () => void
+  let gate = new Promise<void>(resolve => (release = resolve))
+  const { clock } = await start($, on, {}, on => {
+    on('tool.call', async () => {
+      await gate
+
+      return { result: {} as never }
+    })
+  })
+  await clock.advance(600)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true } })
+  const pen = async () => {
+    await clock.advance(600)
+    await ui.redraw()
+
+    return String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source).includes('class="scene review"')
+  }
+  const run = async (input: Record<string, unknown>, during: boolean) => {
+    const call = $.tool.call(input as never)
+    expect(await pen()).toBe(during)
+    release()
+    await call
+    gate = new Promise<void>(resolve => (release = resolve))
+  }
+
+  await run({ tool: 'Bash', command: 'gh pr diff 12' }, true)
+  await $.turn.complete({ ...turn(0, 0, 1), agentId: 'sub-1' } as never)
+  const probe = $.tool.call({ tool: 'Read', file_path: '/tmp/x' } as never)
+  expect(await pen()).toBe(true)
+  release()
+  await probe
+  gate = new Promise<void>(resolve => (release = resolve))
+  await $.turn.complete(turn(0, 0, 1))
+  const idle = $.tool.call({ tool: 'Read', file_path: '/tmp/x' } as never)
+  expect(await pen()).toBe(false)
+  release()
+  await idle
+  gate = new Promise<void>(resolve => (release = resolve))
+
+  await run({ tool: 'Bash', command: 'gh pr diff 12', agentId: 'sub-1' }, false)
+  await run({ tool: 'Skill', skill: 'request-pr-review' }, false)
+  await run({ tool: 'Skill', skill: 'code-review:code-review', args: '12' }, true)
+  await $.turn.complete(turn(0, 0, 1))
+  await run({ tool: 'Bash', command: 'git push --help' }, false)
+})
+
+test('红笔：输入 /code-review 就开始；普通提示开一轮就结束，轮中排队的不结束；别的命令不动它；被丢弃就收回', ZH, async ($, on) => {
+  const { clock } = await start($, on, {}, on => on('tool.call', () => ({ result: {} as never })))
+  await clock.advance(600)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true } })
+  const pen = async () => {
+    await clock.advance(600)
+    await ui.redraw()
+
+    return String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source).includes('class="scene review"')
+  }
+  const say = (text: string) => $.prompt.submit({ text, asUser: true } as never)
+
+  await say('/clawd-card')
+  expect(await pen()).toBe(false)
+  await say('/code-review high')
+  expect(await pen()).toBe(true)
+  await say('/compact')
+  expect(await pen()).toBe(true)
+  await say('/clawd-card')
+  expect(await pen()).toBe(true)
+  await say('fix the typo')
+  expect(await pen()).toBe(false)
+  // a normal prompt starts the turn; one queued during it does not end a review started inside it
+  await $.tool.call({ tool: 'Bash', command: 'gh pr review 12 --comment' } as never)
+  expect(await pen()).toBe(true)
+  await say('one more thing')
+  expect(await pen()).toBe(true)
+  await $.turn.complete(turn(0, 0, 1))
+  expect(await pen()).toBe(false)
+  await say('/code-review:code-review 12')
+  expect(await pen()).toBe(true)
+  // a new session does not start with the red pen
+  await $.session.start(START as never)
+  expect(await pen()).toBe(false)
+})
+
+test('红笔：提示被丢弃时，它开始的审代码也收回', ZH, async ($, on) => {
+  const { clock } = await start($, on, {}, undefined, undefined, true)
+  await clock.advance(600)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true } })
+  await $.prompt.submit({ text: '/code-review', asUser: true } as never)
+  await clock.advance(600)
+  await ui.redraw()
+  expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toContain('class="scene review"')
 })

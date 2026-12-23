@@ -2499,3 +2499,109 @@ test('彩虹：comeback 反应画半尺寸彩虹和对勾，没有彩纸；test-
   expect(hot).not.toMatch(/reaction comeback/)
   expect(hot).toBe(draw('test-pass', { percent: 95 }))
 })
+
+test('火箭：pushed 反应画半尺寸火箭和对勾，没有彩纸；90%+ 画成普通的 test-pass，两种场景互不串', () => {
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const draw = (reaction: 'comeback' | 'pushed' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
+    bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
+      { level: 5, title: 'Clawd Lv.5', halloween: opts.halloween, mood: opts.mood ? moodAt(opts.mood)! : undefined },
+      undefined, { kind: 'reaction', reaction, icon: 'check' }, Date.now(), opts.agents ?? 0, false).clawd
+
+  for (const opts of [{}, { mood: new Date(2027, 6, 2, 12) }, { mood: new Date(2027, 11, 25, 12) }, { mood: new Date(2027, 9, 31, 12), halloween: true }, { agents: 2 }]) {
+    const out = draw('pushed', opts)
+    expect(out).toContain('class="scene rocket"')
+    expect(out).toContain('@keyframes rkr')
+    expect(out).not.toContain('class="scene rainbow"')
+    expect(out).not.toContain('@keyframes rbh')
+    expect(out).toContain('class="activity-icon check"')
+    expect(out).not.toContain('class="reaction-confetti"')
+    expect(out).not.toContain('class="breath"')
+    expect(out).not.toContain('class="shadow')
+    expect(out).toMatch(/class="clawd[^"]*\breaction pushed\b/)
+    expect(out.length).toBeLessThan(45000)
+  }
+  // and the rainbow stays free of the rocket
+  expect(draw('comeback')).not.toContain('@keyframes rkr')
+  expect(draw('comeback')).not.toContain('class="scene rocket"')
+
+  const hot = draw('pushed', { percent: 95 })
+  expect(hot).not.toContain('class="scene rocket"')
+  expect(hot).not.toContain('@keyframes rkr')
+  expect(hot).toContain('class="reaction-confetti"')
+  expect(hot).toContain('class="sweat"')
+  expect(hot).toMatch(/class="clawd[^"]*\breaction test-pass\b/)
+  expect(hot).toBe(draw('test-pass', { percent: 95 }))
+})
+
+test('合并：merged 反应画半尺寸合并标志和对勾，自带彩纸；90%+ 画成普通的 test-pass，不串别的场景', () => {
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const draw = (reaction: 'comeback' | 'pushed' | 'merged' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
+    bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
+      { level: 5, title: 'Clawd Lv.5', halloween: opts.halloween, mood: opts.mood ? moodAt(opts.mood)! : undefined },
+      undefined, { kind: 'reaction', reaction, icon: 'check' }, Date.now(), opts.agents ?? 0, false).clawd
+
+  for (const opts of [{}, { mood: new Date(2027, 6, 2, 12) }, { mood: new Date(2027, 11, 25, 12) }, { mood: new Date(2027, 9, 31, 12), halloween: true }, { agents: 2 }]) {
+    const out = draw('merged', opts)
+    expect(out).toContain('class="scene merged"')
+    expect(out).toContain('@keyframes mgh')
+    expect(out).not.toContain('class="scene rocket"')
+    expect(out).not.toContain('class="scene rainbow"')
+    expect(out).toContain('class="activity-icon check"')
+    expect(out).not.toContain('class="reaction-confetti"')
+    expect(out).not.toContain('class="breath"')
+    expect(out).not.toContain('class="shadow')
+    expect(out).toMatch(/class="clawd[^"]*\breaction merged\b/)
+    expect(out.length).toBeLessThan(45000)
+  }
+  for (const other of ['comeback', 'pushed', 'test-pass'] as const) {
+    expect(draw(other)).not.toContain('class="scene merged"')
+    expect(draw(other)).not.toContain('@keyframes mgh')
+  }
+
+  const hot = draw('merged', { percent: 95 })
+  expect(hot).not.toContain('class="scene merged"')
+  expect(hot).not.toContain('@keyframes mgh')
+  expect(hot).toContain('class="reaction-confetti"')
+  expect(hot).toMatch(/class="clawd[^"]*\breaction test-pass\b/)
+  expect(hot).toBe(draw('test-pass', { percent: 95 }))
+})
+
+test('红笔：只有 workingScene 决定；排在万圣节之后、杂耍之前，不穿冰鞋没有影子，.pace 只在这个场景里不走', () => {
+  const mood = (y: number, m: number, d: number) => moodAt(new Date(y, m - 1, d, 12))!
+  const pet = (m = mood(2027, 7, 2), extra: object = {}) => ({ level: 5, title: 'Clawd Lv.5', mood: m, reviewing: true as const, ...extra })
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const parts = (p?: ReturnType<typeof pet>, agents = 0, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS, activity: Activity | undefined = working) =>
+    bandSvgParts(bars, true, 1100, 'zh', p, undefined, activity, Date.now(), agents, false)
+
+  expect(workingScene(true, false, pet(), 0)).toBe('review')
+  expect(workingScene(true, false, pet(), 3)).toBe('review')
+  expect(workingScene(true, false, pet(mood(2027, 12, 25)), 0)).toBe('review')
+  expect(workingScene(true, false, pet(mood(2027, 1, 4)), 0)).toBe('review')
+  expect(workingScene(true, false, pet(mood(2027, 7, 2), { halloween: true }), 0)).toBeUndefined()
+  expect(workingScene(true, true, pet(), 0)).toBeUndefined()
+  expect(workingScene(false, false, pet(), 0)).toBeUndefined()
+  expect(workingScene(true, false, { ...pet(), reviewing: undefined }, 2)).toBe('juggle')
+
+  const p = parts(pet(), 3)
+  expect(p.clawd).toContain('class="scene review"')
+  expect(p.clawd).not.toContain('class="scene juggle"')
+  expect(p.clawd).not.toContain('class="shadow')
+  expect(p.clawd).toContain('.clawd.mini.working .pace{animation:none}')
+  expect(p.clawd).toContain('class="activity-icon terminal"')
+  expect(p.clawd.length).toBeLessThan(45000)
+  // winter: no skates under the pen, and the picture differs from the plain one (the memo key is the SVG itself)
+  const winter = parts(pet(mood(2027, 1, 5)))
+  expect(winter.clawd).not.toContain('skates')
+  expect(winter.clawd).not.toBe(parts({ ...pet(mood(2027, 1, 5)), reviewing: undefined } as never).clawd)
+  // other scenes keep their style exactly: no review rule leaks into them
+  const plain = parts({ ...pet(), reviewing: undefined } as never, 2)
+  expect(plain.clawd).toContain('class="scene juggle"')
+  expect(plain.clawd).not.toContain('animation:none}.rv-')
+  expect(plain.clawd).not.toContain('.clawd.mini.working .pace{animation:none}')
+  expect(parts({ ...pet(), reviewing: undefined } as never).clawd).not.toContain('scene review')
+  // 90%+ of a limit: the plain stressed Clawd, as for every half-size scene
+  const hot = { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00Z' }, weekly: { percent: 30, resetsAt: '2099-01-01T00:00:00Z' } } } as never
+  expect(parts(pet(), 0, hot).clawd).not.toContain('class="scene review"')
+  // idle, done and the like draw no scene even while the review state is on
+  expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet(), undefined, { kind: 'idle' }, Date.now(), 0, false).clawd).not.toContain('class="scene review"')
+})

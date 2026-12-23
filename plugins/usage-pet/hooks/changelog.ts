@@ -6,6 +6,25 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.11.0',
+    notes: {
+      zh: [
+        '新增火箭：主对话里 `git push` 真的推送了内容时，半尺寸的 Clawd 放一支火箭，持续 6 秒；没有可推的、试运行、删除分支和后台推送不算',
+        '新增「PR 已合并」：主对话里 `gh pr merge` 成功时，半尺寸的 Clawd 举起紫色合并牌子，持续 6 秒；`--auto` 和加入合并队列不算，在 GitHub 网页上合并看不到',
+        '新增红笔：主对话运行 `gh pr diff`、`gh pr review` 或用了代码审阅技能（手打 `/code-review` 也算）起，到这一轮结束，半尺寸的 Clawd 拿红笔批改代码；取代杂耍、雪橇、滑冰和滑雪，但不取代万圣节的幽灵',
+        '这三个都全年有效，不受 `seasonal` 控制；额度到 90% 以上时不出现，改画全尺寸、冒汗的 Clawd，推送和合并照常撒彩纸。点子来自风花叶的 Clawd 400（CC BY 4.0），像素为本插件重新绘制',
+        '用 `rtk` 运行的测试命令（如 `rtk npm test`）现在能被识别，heredoc 里的文字不再被当成命令',
+      ],
+      en: [
+        'New rocket: when a `git push` in the main conversation really pushed something, a half-size Clawd launches a rocket for 6 seconds; nothing to push, a dry run, deleting a branch and a push in the background do not count',
+        'New PR merged: when `gh pr merge` succeeds in the main conversation, a half-size Clawd holds up a purple merge sign for 6 seconds; `--auto` and joining a merge queue do not count, and merges made on the GitHub website are not seen',
+        'New red pen: from when the main conversation runs `gh pr diff` or `gh pr review`, or uses a code review skill (also typed, such as `/code-review`), until that turn ends, a half-size Clawd marks a sheet of code with a red pen; it takes the place of juggling, the sleigh, skating and snowboarding, but not of the Halloween ghost',
+        'All three apply all year and `seasonal` does not control them; at 90%+ of a limit none appears, the full-size sweating Clawd is drawn, and a push or a merge shows the usual confetti. The ideas come from Clawd 400 by 风花叶 (CC BY 4.0); the pixels are drawn for this plugin',
+        'Test commands run through `rtk` (for example `rtk npm test`) are now recognised, and text inside a heredoc is no longer taken for a command',
+      ],
+    },
+  },
+  {
     version: '2.10.0',
     notes: {
       zh: [

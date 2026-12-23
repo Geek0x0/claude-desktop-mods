@@ -440,6 +440,170 @@ export const RAINBOW_STYLE =
   // 起点都是静止的样子：站在地上，钳子举高，星星全亮（也是减少动态时看到的画面）
   `@keyframes rbh{0%{--ty:0}50%,100%{--ty:-1}}@keyframes rbc{from{--ty:0}to{--ty:1}}@keyframes rbs{0%{--o:1}50%,100%{--o:.25}}`
 
+// ───────── 火箭：主对话 git push 真的推出去之后，小号 Clawd 按下发射钮，火箭升空 ─────────
+// 48 宽、从 y=0 起：小号 Clawd 在左（x 0–24，脚在 y=29），右钳子按在红色发射钮上；火箭 9 × 17 站在右边的发射台上（x 32–40，台 x 30–42，台顶 y=28）。
+// 一个循环 3 秒：静止点着火 → 抖一下 → 加速冲出上沿（只有火箭可以飞出上沿）→ 台上冒烟，Clawd 举起双钳 → 火箭淡入回到台上。
+// 起点和减少动态时看到的都是火箭站在台上、火苗亮着、钳子按着钮，没有烟
+const RK_MS = 3000
+const RK_X = 32
+const RK_Y = 8
+const RK_PALETTE: Palette = { R: '#E5484D', W: 'rk-w', S: 'rk-s', L: 'rk-l', B: '#3B8EEA', b: '#9ACBFF', D: 'rk-p2', F: '#F28C28', Y: '#F2C14E', P: 'rk-p', Q: 'rk-sm', K: '#E5484D' }
+const RK_BODY = [
+  '....R....',
+  '...RRR...',
+  '...RRR...',
+  '..RRRRR..',
+  '..RRRRR..',
+  '.LWWWWSL.',
+  '.LWWWWSL.',
+  '.LWbBBSL.',
+  '.LWBBBSL.',
+  '.LWWWWSL.',
+  '.LWWWWSL.',
+  '.LWWWWSL.',
+  '.LWWWWSL.',
+  'RLWWWWSLR',
+  'RRWWWWSRR',
+  'RRLLLLLRR',
+  '...DDD...',
+]
+const RK_FLAME = [['FYF', 'FYF', '.F.'], ['FYF', '.Y.', '...']]
+// 起飞后火苗拉长
+const RK_FLAME_LONG = ['FYF', 'FYF', 'FYF', '.F.', '.F.']
+const RK_PUFF = ['.QQ.', 'QQQQ']
+// [x, y, 往哪边飘, 延迟]
+const RK_PUFFS: [number, number, 1 | 2, number][] = [[29, 26, 1, 0], [30, 24, 1, 250], [40, 26, 2, 0], [39, 24, 2, 250]]
+
+export const ROCKET =
+  `<g class="scene rocket" transform="${atPx(0, 0)}">` +
+  // 发射钮和线：钮帽 x 22–25，座和线在 y=29，一直连到台
+  `<g transform="translate(22 28)">${spritePath(['KKKK'], RK_PALETTE)}</g>` +
+  `<g transform="translate(21 29)">${spritePath(['D'.repeat(22)], RK_PALETTE)}</g>` +
+  `<g transform="translate(30 28)">${spritePath(['P'.repeat(13)], RK_PALETTE)}</g>` +
+  RK_PUFFS.map(([x, y, side, d]) => `<g class="rks${side}" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath(RK_PUFF, RK_PALETTE)}</g></g>`).join('') +
+  `<g transform="translate(0 15)">${spritePath(RB_BODY, SMALL_PALETTE)}` +
+  [['rkc', 0, 5], ['rkd', 21, 9]].map(([cls, x, y], i) =>
+    `<g class="${cls}" style="animation-delay:-${i * 80}ms"><g transform="translate(${x} ${y})">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g>`,
+  ).join('') +
+  `</g>` +
+  `<g class="rkr"><g transform="translate(${RK_X} ${RK_Y})">${spritePath(RK_BODY, RK_PALETTE)}` +
+  `<g class="rkfa" transform="translate(3 17)">${spritePath(RK_FLAME[0]!, RK_PALETTE)}</g>` +
+  `<g class="rkfb" transform="translate(3 17)">${spritePath(RK_FLAME[1]!, RK_PALETTE)}</g>` +
+  `<g class="rkfl" transform="translate(3 17)">${spritePath(RK_FLAME_LONG, RK_PALETTE)}</g></g></g>` +
+  `</g>`
+
+export const ROCKET_STYLE =
+  `.clawd .rocket{transform-box:view-box;transform-origin:0 0}.rocket,.rocket *{shape-rendering:crispEdges}` +
+  // 机身近白：深色底上用奶白，浅色底上换成淡蓝灰并加一圈深色描边
+  `.rk-w{fill:#F4F2EC}.rk-s{fill:#B9C4CF}.rk-l{fill:#8D98A4}.rk-p{fill:#A19E96}.rk-p2{fill:#77746C}.rk-sm{fill:#F4F2EC}` +
+  `@media (prefers-color-scheme:light){.rk-w{fill:#D9E2EB}.rk-s{fill:#9FB0C2}.rk-l{fill:#4E6378}.rk-p{fill:#6F6D67}.rk-p2{fill:#4A4843}.rk-sm{fill:#7F93A8}}` +
+  `.rkr,.rkc,.rkd,.rks1,.rks2{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}.rkr,.rkfa,.rkfb,.rkfl,.rks1,.rks2{opacity:var(--o,1)}` +
+  `.rkr{animation:rkr ${RK_MS}ms linear infinite}.rkc{animation:rkc ${RK_MS}ms ease-in-out infinite}.rkd{animation:rkd ${RK_MS}ms ease-in-out infinite}` +
+  `.rkfa{animation:rkfa .2s steps(1,end) infinite}.rkfb{--o:0;animation:rkfb .2s steps(1,end) infinite}.rkfl{--o:0;animation:rkfl ${RK_MS}ms steps(1,end) infinite}` +
+  `.rks1{--o:0;animation:rks1 ${RK_MS}ms ease-out infinite}.rks2{--o:0;animation:rks2 ${RK_MS}ms ease-out infinite}` +
+  // 0–0.54 秒静止，之后抖三下，0.9 秒起飞（先慢后快），1.86 秒飞出上沿，2.7 秒起淡入回到台上
+  `@keyframes rkr{0%,18%{--tx:0;--ty:0;--o:1}21%{--tx:1}24%{--tx:-1}27%{--tx:1}30%{--tx:0;--ty:0;animation-timing-function:cubic-bezier(.55,0,1,.6)}62%{--tx:0;--ty:-40;--o:1}62.1%,90%{--tx:0;--ty:0;--o:0}100%{--tx:0;--ty:0;--o:1}}` +
+  `@keyframes rkfa{0%{--o:1}50%,100%{--o:0}}@keyframes rkfb{0%{--o:0}50%,100%{--o:1}}` +
+  `@keyframes rkfl{0%,29.9%{--o:0}30%,62%{--o:1}62.1%,100%{--o:0}}` +
+  // 钳子：按着钮 → 发射时举起 → 回来按钮；右钳从按钮上起步，要多抬 4 格，两只钳子才一样高（顶都在身子的第 1 行）
+  `@keyframes rkc{0%,28%{--ty:0}36%,86%{--ty:-4}100%{--ty:0}}@keyframes rkd{0%,28%{--ty:0}36%,86%{--ty:-8}100%{--ty:0}}` +
+  `@keyframes rks1{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:-3;--ty:-3}}@keyframes rks2{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:3;--ty:-3}}`
+
+// ───────── PR 已合并：主对话 gh pr merge 成功后，小号 Clawd 举着 GitHub 紫色的「已合并」牌子 ─────────
+// 48 宽、从 y=0 起：小号 Clawd 在正中（x 12–35，身子 y 15–29）；牌子 24 × 13，x 12–35、静止时 y 1–13，跳起来是 y 0–12。
+// 牌子是实心紫板（四个角各缺一格，最下一行深一点），板上正中是近白的 git-merge 图标（10 × 10，四周至少留一格紫）。
+// 钳子是普通钳子（身子两侧 x 12–14 和 33–35，顶边 y=14），正好顶在牌子下沿的两个角上，像两条举起来的手臂。
+// 彩纸在两侧（x 0–10 和 37–47），没有紫色；从不碰牌子和 Clawd。起点和减少动态时看到的就是静止的样子
+const MG_PALETTE: Palette = { ...SMALL_PALETTE, P: 'mg-p', D: 'mg-d', X: 'mg-w', G: 'mg-g', Y: 'mg-y', B: '#3B8EEA', R: '#E5484D' }
+const MG_PLATE = ['.' + 'P'.repeat(22) + '.', ...Array<string>(11).fill('P'.repeat(24)), '.' + 'D'.repeat(22) + '.']
+// GitHub 的 git-merge 图标：左边上下两个点用一条竖线连起来，从竖线顶端分出一条斜线，接到右边稍低的第三个点上
+const MG_SIGN = [
+  '.XX.......',
+  'XXXX......',
+  'XXXX......',
+  '.XXXX.....',
+  '.XX.XXXXX.',
+  '.XX...XXXX',
+  '.XX...XXXX',
+  'XXXX...XX.',
+  'XXXX......',
+  '.XX.......',
+]
+const MG_CONFETTI: [number, number, string, number][] = [
+  [1, 6, 'G', 0], [5, 2, 'Y', 600], [8, 10, 'B', 1200],
+  [38, 4, 'R', 300], [42, 11, 'G', 900], [45, 6, 'Y', 1500],
+]
+
+export const MERGED =
+  `<g class="scene merged" transform="${atPx(0, 0)}">` +
+  MG_CONFETTI.map(([x, y, c, d]) => `<g class="mgf" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath([c + c, c + c], MG_PALETTE)}</g></g>`).join('') +
+  `<g class="mgh">` +
+  `<g transform="translate(12 15)">${spritePath(RB_BODY, SMALL_PALETTE)}</g>` +
+  [12, 33].map(x => `<g transform="translate(${x} 14)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g>`).join('') +
+  `<g transform="translate(12 1)">${spritePath(MG_PLATE, MG_PALETTE)}<g transform="translate(7 1)">${spritePath(MG_SIGN, MG_PALETTE)}</g></g>` +
+  `</g></g>`
+
+export const MERGED_STYLE =
+  `.clawd .merged{transform-box:view-box;transform-origin:0 0}.merged,.merged *{shape-rendering:crispEdges}` +
+  // GitHub 的合并紫：浅色底上 #8250DF，深色底上稍亮一点；牌子上的图标近白；绿和金在浅色底上换深一点
+  `.mg-p{fill:#8957E5}.mg-d{fill:#6E40C9}.mg-w{fill:#F4F2EC}.mg-g{fill:#3DBE7A}.mg-y{fill:#F2C14E}` +
+  `@media (prefers-color-scheme:light){.mg-p{fill:#8250DF}.mg-d{fill:#6639BA}.mg-g{fill:#2E9E62}.mg-y{fill:#C98A0A}}` +
+  `.mgh,.mgf{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}.mgf{opacity:var(--o,1)}` +
+  `.mgh{animation:mgh .6s steps(1,end) infinite}.mgf{animation:mgf 1.8s linear infinite}` +
+  `@keyframes mgh{0%{--ty:0}50%,100%{--ty:-1}}` +
+  `@keyframes mgf{0%{--ty:0;--tx:0;--o:1}35%{--tx:1}70%{--tx:-1;--ty:9;--o:1}100%{--tx:0;--ty:13;--o:0}}`
+
+// ───────── 红笔：主对话在审代码时，小号 Clawd 拿红笔批一张写满代码的纸 ─────────
+// 48 宽、从 y=0 起：小号 Clawd 在左（x 0–24，身子 y 15–29），右钳子举起（x 21–23、y 15–18）握着笔；纸在右边（外框 x 30–47、y 2–29）。
+// 笔 2 格粗：红色笔身从钳子斜着伸到 x 29，深色笔尖 x 30–31 落在纸上，顶着红线的起点（x 32）。
+// 纸上的灰条是代码，每条 2 格高、间隔 1 格：第 4 条（y 13–14）被红线划掉（红线 y 14–15，比灰条右边多出一格），红线下面隔一行（y 17–18）冒出一条绿条。
+// 一个循环 4 秒：起点（和减少动态时）红线、绿条都在；1.8 秒时两样一起消失，2 秒起笔，红线一段一段划出来，2.8 秒绿条出现，之后停着看。Clawd 站着不动（.pace 不走也不翻）
+const RV_MS = 4000
+const RV_PALETTE: Palette = { ...SMALL_PALETTE, e: 'rv-e', P: 'rv-p', G: 'rv-g', R: 'rv-r', T: '#2A211F', N: 'rv-n' }
+const RV_W = 18
+const RV_H = 28
+const RV_SHEET = Array.from({ length: RV_H }, (_, y) =>
+  Array.from({ length: RV_W }, (_, x) => {
+    const edgeX = x === 0 || x === RV_W - 1
+    const edgeY = y === 0 || y === RV_H - 1
+
+    return edgeX && edgeY ? '.' : edgeX || edgeY ? 'e' : 'P'
+  }).join(''),
+)
+// [左缘 x, 顶边 y, 长度]：灰条，第 4 条是被划掉的
+const RV_BARS: [number, number, number][] = [[32, 4, 8], [34, 7, 10], [34, 10, 7], [32, 13, 12], [34, 21, 9], [32, 24, 6]]
+const rvBar = (len: number, ch: string) => spritePath([ch.repeat(len), ch.repeat(len)], RV_PALETTE)
+// 笔：左上角在 (23, 14)；笔身 2 格粗、每 2 列升 1 行，最右两列是深色笔尖
+const RV_PEN = ['....RRRTT', '..RRRRRTT', 'RRRR.....', 'RR.......']
+
+export const REVIEW =
+  `<g class="scene review" transform="${atPx(0, 0)}">` +
+  `<g transform="translate(30 2)">${spritePath(RV_SHEET, RV_PALETTE)}</g>` +
+  RV_BARS.map(([x, y, len]) => `<g transform="translate(${x} ${y})">${rvBar(len, 'G')}</g>`).join('') +
+  // 动画用的 CSS transform 会盖掉 transform 属性，所以位置放在里面一层
+  `<g class="rvl"><g transform="translate(32 14)">${rvBar(13, 'R')}</g></g>` +
+  `<g class="rvg"><g transform="translate(34 17)">${rvBar(10, 'N')}</g></g>` +
+  `<g transform="translate(0 15)">${spritePath(smallClawd(5, 5, SMALL_CLAW, []), SMALL_PALETTE)}</g>` +
+  // 举起的右钳子和笔一起动：划线时上下抖一格
+  `<g class="rvp"><g transform="translate(21 15)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g>` +
+  `<g transform="translate(23 14)">${spritePath(RV_PEN, RV_PALETTE)}</g></g>` +
+  `</g>`
+
+export const REVIEW_STYLE =
+  `.clawd .review{transform-box:view-box;transform-origin:0 0}.review,.review *{shape-rendering:crispEdges}` +
+  // Clawd 站着看：不走、不转身（只对这个场景），工具图标和子代理徽章因此留在原处
+  `.clawd.mini.working .pace{animation:none}` +
+  // 纸近白：深色底上奶白，浅色底上换淡蓝灰并加深色外框；灰条、红、绿在两种底上都和纸拉开
+  `.rv-p{fill:#F4F2EC}.rv-e{fill:#B9C4CF}.rv-g{fill:#6B7683}.rv-r{fill:#E5484D}.rv-n{fill:#1F9D55}` +
+  `@media (prefers-color-scheme:light){.rv-p{fill:#E6ECF2}.rv-e{fill:#4E6378}.rv-g{fill:#55606C}.rv-r{fill:#D1242F}.rv-n{fill:#1A7F37}}` +
+  `.rvl,.rvp,.rvg{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) scaleX(var(--sx,1))}.rvg{opacity:var(--o,1)}` +
+  `.rvl{transform-box:fill-box;transform-origin:0 50%;animation:rvl ${RV_MS}ms linear infinite}` +
+  `.rvp{animation:rvp ${RV_MS}ms steps(1,end) infinite}.rvg{animation:rvg ${RV_MS}ms steps(1,end) infinite}` +
+  // 起点都是完成的样子：红线画满，绿条在
+  `@keyframes rvl{0%,44.9%{--sx:1}45%{--sx:0}50%{--sx:0;animation-timing-function:steps(7,end)}66%,100%{--sx:1}}` +
+  `@keyframes rvp{0%,50%{--ty:0}54%{--ty:-1}58%{--ty:0}62%{--ty:-1}66%,100%{--ty:0}}` +
+  `@keyframes rvg{0%{--o:1}45%{--o:0}70%,100%{--o:1}}`
+
 // ───────── 风筝：秋天（非节日）白天空闲时，小号 Clawd 站在地上放风筝 ─────────
 // 单位是 sprite 像素，原点是 Clawd 左缘；小号 Clawd 在 x 12–36，右钳子举在头旁（x 33–35、y 15–18），线从钳子顶端拉到右上方 x=70 的风筝尖。
 // 风筝在 x 63–77，细条左边的冰块墙在 57.25，所以冰块不会盖到风筝，只有线从墙里穿出去

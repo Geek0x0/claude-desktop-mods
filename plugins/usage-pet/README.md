@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.10.0**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.11.0**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -34,6 +34,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 - **Limits and cache**: Clawd sweats, a drop on each side, when any 5-hour, weekly or Fable limit reaches 90%. Sunglasses require cache hit ≥90% and no limit at 90%+.
 - **Dither**: a purple pixel dither across the band in dark mode while Claude works; turn it on with the `dither` setting (off by default; `sweep` adds a sweeping band of light).
 - **Subagents**: while subagents run, a purple "×N" badge beside Clawd shows the count; hover Clawd to see each subagent's type and short description, with "99+" above 99 and no badge when none are running (desktop band only). With two or more subagents running, a half-size Clawd juggles three balls while Claude works (not at 90%+ of a limit; all year, not part of `seasonal`); it takes the place of the sleigh, skating and snowboarding, but not of the Halloween ghost.
+- **Push, merge and review**: three half-size scenes that apply all year (`seasonal` does not control them) and are not drawn at 90%+ of a limit, where the full-size sweating Clawd shows and a push or a merge gets the usual confetti. When a `git push` in the main conversation really pushes something, Clawd launches a rocket for 6 seconds (nothing to push, a dry run, deleting a branch and a push in the background do not count). When `gh pr merge` succeeds in the main conversation, he holds up a purple merge sign for 6 seconds (`--auto` and joining a merge queue do not count, and merges made on the GitHub website are not seen). From when the main conversation runs `gh pr diff` or `gh pr review`, or uses a code review skill (also typed, such as `/code-review`), until that turn ends, he marks a sheet of code with a red pen; it takes the place of juggling, the sleigh, skating and snowboarding, but not of the Halloween ghost. The ideas for these three come from [Clawd 400](https://github.com/khiqwq/clawd-400) by 风花叶 (CC BY 4.0); the pixels are drawn for this plugin.
 - **Tool icons**: Bash/PowerShell → terminal; Edit/Write/MultiEdit/NotebookEdit → pencil; Read/Grep/Glob → magnifier; WebFetch/WebSearch → globe; Agent/Task → bolt; MCP tools → mini icon; other tools → spinner.
 
 ### Report card and growth
@@ -84,10 +85,10 @@ Then run `/reload-plugins` or start a new session.
 
 - Claude Code's current-session context, rate limits and token counts, plus session cost from `session.usage()` and `session.measure` when the host provides a cost ledger; cost matches the API-equivalent total shown by `/cost`, and subscription amounts are estimates, not bills.
 - It also reads Fable's weekly limit from Anthropic when an eligible first-party OAuth subscription login is available, and the `LANG`, `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `OS`, `TEMP` and `TMP` environment variables (language, platform and temp folder only).
-- Every submitted prompt is checked for a leading `/` after trimming whitespace to distinguish slash commands from turns; when `tantrums` is on, composer text is also checked locally for frustration.
+- Every submitted prompt is checked for a leading `/` after trimming whitespace to distinguish slash commands from turns, and the first word of a typed slash command is compared with code review skills; when `tantrums` is on, composer text is also checked locally for frustration.
 - Prompt text is never stored, sent or changed; `tantrums: off` disables only the frustration check.
 - `classic.PermissionRequest` is observed only to show "!" and is never answered or changed; `ExitPlanMode` also shows "!".
-- `tool.call` reads Bash/PowerShell commands to spot test runs and result/exit-code data for test and error reactions.
+- `tool.call` reads Bash/PowerShell commands and tool results of the main conversation to spot test runs, pushes, merges and reviews, and result/exit-code data for test and error reactions; nothing is stored or sent.
 - The plugin never reads or receives credentials; Claude Code supplies authorization to the usage request on the host side.
 - While a session runs it counts tool calls and keeps edited file paths in memory for the report card; paths are never written to disk or shown on the card.
 
@@ -158,6 +159,7 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 - **额度与缓存**：任何 5 小时、每周或 Fable 额度达到 90% 都会冒汗，左右各一滴；仅当缓存命中 ≥90% 且没有额度达到 90% 才戴墨镜（点子来自 [@Joshua_WD](https://x.com/Joshua_WD)）
 - **点阵**：深色模式下 Claude 工作时信息栏有紫色像素点阵；点阵默认关闭，可在设置里把 `dither` 填成 `on` 开启，填 `sweep` 再加一道扫光
 - **子代理**：子代理运行时，Clawd 旁会显示紫色「×N」徽章，悬停可查看各子代理的类型和简述；超过 99 显示「99+」，无人运行时隐藏（仅桌面信息栏）。Claude 干活且有两个或以上子代理在跑时，Clawd 缩成半尺寸抛三个球（额度到 90% 以上时不抛；全年有效，不受 `seasonal` 控制），取代雪橇、滑冰和滑雪，但不取代万圣节的幽灵
+- **推送、合并与审阅**：三个半尺寸场景，全年有效、不受 `seasonal` 控制；额度到 90% 以上时不出现，改画全尺寸、冒汗的 Clawd，推送和合并照常撒彩纸。主对话里 `git push` 真的推送了内容时，Clawd 放一支火箭，持续 6 秒（没有可推的、试运行、删除分支和后台推送不算）。主对话里 `gh pr merge` 成功时，他举起紫色的合并牌子，持续 6 秒（`--auto` 和加入合并队列不算，在 GitHub 网页上合并也看不到）。主对话运行 `gh pr diff`、`gh pr review`，或用了代码审阅技能（手打 `/code-review` 这类命令也算）起，到这一轮结束，他拿红笔批改一页代码；它取代杂耍、雪橇、滑冰和滑雪，但不取代万圣节的幽灵。这三个点子来自风花叶的 [Clawd 400](https://github.com/khiqwq/clawd-400)（CC BY 4.0），像素是为本插件重新画的
 - **工具图标**：Bash/PowerShell 是终端，Edit/Write/MultiEdit/NotebookEdit 是铅笔，Read/Grep/Glob 是放大镜，WebFetch/WebSearch 是地球，Agent/Task 是闪电，MCP 工具是小图标，其余是转圈图标
 - **鼠标**：放到 Clawd 身上会冒爱心，点它会转两下身；放到某项读数上显示详细数值
 
@@ -178,7 +180,7 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 #### 设置与隐私
 
 - **配置**：插件设置面板（`/config`）里有四项，对新会话生效：`language`（`auto` / `zh` / `en`）、`seasonal`（`auto` 添加早晨咖啡、夜帽、冬天、春天的花、秋天的风筝和节日装扮，填 `off` 全部关闭）、`tantrums`（默认 `on`，填 `off` 关闭烦躁反应）、`dither`（默认 `off`，填 `on` 在深色模式下 Claude 工作时铺紫色像素点阵，填 `sweep` 再加一道扫过点阵的亮带（有子代理在跑时两道、更快））。`seasonal`、`tantrums` 填 `off`（不分大小写、忽略首尾空格）才会关闭，其他值保持开启；`dither` 填 `on` 或 `sweep` 才开启
-- **隐私**：只读取 Claude Code 本会话的用量与费用（费用与 `/cost` 的 API 等价总额一致；订阅费用是估算，不是账单）；只观察 `classic.PermissionRequest` 来显示「!」，从不替你回答或修改请求；计划批准（`ExitPlanMode`）也显示「!」。每条提交文本只检查去掉首尾空格后是否以 `/` 开头，以区分斜杠命令和对话；`tantrums` 开启时还会在 composer 本地检查烦躁词句。提示文本不保存、不发送、不改写；`tantrums: off` 只关闭烦躁检查。读取工具结果仅用于判断测试通过/失败和工具错误
+- **隐私**：只读取 Claude Code 本会话的用量与费用（费用与 `/cost` 的 API 等价总额一致；订阅费用是估算，不是账单）；只观察 `classic.PermissionRequest` 来显示「!」，从不替你回答或修改请求；计划批准（`ExitPlanMode`）也显示「!」。每条提交文本只检查去掉首尾空格后是否以 `/` 开头，以区分斜杠命令和对话，手打的斜杠命令还会取第一个词来识别代码审阅技能；`tantrums` 开启时还会在 composer 本地检查烦躁词句。提示文本不保存、不发送、不改写；`tantrums: off` 只关闭烦躁检查。主对话的工具命令和结果也会被读取，用来识别测试通过/失败、工具错误、推送、合并和审阅；不保存、不发送
 
 ### 安装
 

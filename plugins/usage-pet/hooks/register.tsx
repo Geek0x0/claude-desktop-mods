@@ -13,7 +13,7 @@ import {
   type PetView,
   tokensText,
 } from './band'
-import { canReplaceActivity, iconForTool, isFrustratedPrompt, reactionForToolResult, updateTantrumWindow } from './activity'
+import { canReplaceActivity, iconForTool, isFrustratedPrompt, isReviewCommand, isReviewSkill, reactionForToolResult, updateTantrumWindow } from './activity'
 import { CARD_H, CARD_W, type CardData, cardAlt, cardSvg } from './card'
 import { type Lang, type LangChoice, langFromTags, parseAppleLanguages, T } from './i18n'
 import { moodAt } from './mood'
@@ -44,6 +44,7 @@ const activityRef = { plugin: 'usage-pet', key: 'activity' } as const
 const agentsRef = { plugin: 'usage-pet', key: 'agents' } as const
 const askRef = { plugin: 'usage-pet', key: 'ask' } as const
 const warmRef = { plugin: 'usage-pet', key: 'warm' } as const
+const reviewRef = { plugin: 'usage-pet', key: 'review' } as const
 const weekRef = { plugin: 'usage-pet', key: 'week' } as const
 
 const barsAtom = atom(barsRef, { from: null, to: null } as Bars) as UsagePetAtom<'bars', Bars>
@@ -81,7 +82,7 @@ let toolCallOwner = 0
 let toolBurst: ToolBurst | undefined
 const SLEEP_AFTER_MS = 10 * 60000
 const DONE_MS = 6000
-const REACTION_MS: Record<ReactionKind, number> = { 'test-pass': 6000, comeback: 6000, 'test-fail': 6000, oops: 3000, tantrum: 8000 }
+const REACTION_MS: Record<ReactionKind, number> = { 'test-pass': 6000, comeback: 6000, pushed: 6000, merged: 6000, 'test-fail': 6000, oops: 3000, tantrum: 8000 }
 const TANTRUM_WINDOW_MS = 20 * 60000
 // The last main-conversation test run failed (kept even when a more important state hid its reaction); a pass after it is a comeback
 let lastTestFailed = false
@@ -154,6 +155,7 @@ function readUsagePetAtom($: EngineInterface, key: UsagePetAtomKey) {
     case 'agents': return $.state.get(agentsRef)
     case 'ask': return $.state.get(askRef)
     case 'warm': return $.state.get(warmRef)
+    case 'review': return $.state.get(reviewRef)
     case 'week': return $.state.get(weekRef)
   }
 }
@@ -169,6 +171,7 @@ function writeUsagePetAtom($: EngineInterface, key: UsagePetAtomKey, value: unkn
     case 'agents': return $.state.set(agentsRef, value as AgentState, { ifVersion: version })
     case 'ask': return $.state.set(askRef, value as number, { ifVersion: version })
     case 'warm': return $.state.set(warmRef, value as number, { ifVersion: version })
+    case 'review': return $.state.set(reviewRef, value as boolean, { ifVersion: version })
     case 'week': return $.state.set(weekRef, value as Week, { ifVersion: version })
   }
 }
@@ -361,7 +364,7 @@ async function noteFrustration($: EngineInterface): Promise<boolean> {
 async function showReaction($: EngineInterface, reaction: ReactionKind) {
   const owner = ++activityOwner
   activeActivityOwners.add(owner)
-  const icon: Activity['icon'] = reaction === 'test-pass' || reaction === 'comeback' ? 'check' : reaction === 'tantrum' ? undefined : 'cross'
+  const icon: Activity['icon'] = reaction === 'test-pass' || reaction === 'comeback' || reaction === 'pushed' || reaction === 'merged' ? 'check' : reaction === 'tantrum' ? undefined : 'cross'
   const current = activityFrame.kind === 'needs-you' ? activityFrame : restoreActivity(activityFrame)
   if (!canReplaceActivity(current, 'reaction')) {
     activeActivityOwners.delete(owner)
@@ -516,6 +519,14 @@ const askAtom = atom(askRef, 0) as UsagePetAtom<'ask', number>
 // 有效期：订阅（有 5 小时 / 每周额度读数）约 1 小时，API 密钥 5 分钟；每次请求重新计时。
 // 从「答完」算会比真正的过期时间晚一点（有效期从最后一次请求开始算），所以界面上只到分钟
 const warmAtom = atom(warmRef, 0) as UsagePetAtom<'warm', number>
+// The main conversation is reviewing code (a review skill or command ran): from then until its turn ends the strip shows the red pen
+const reviewAtom = atom(reviewRef, false) as UsagePetAtom<'review', boolean>
+
+async function setReviewing($: EngineInterface, on: boolean) {
+  await safeBookkeeping($, 'review state update failed', async () => {
+    await updateIfChanged($, reviewAtom, () => on)
+  })
+}
 // Last-7-days usage: every session's hourly ledger merged into one; re-merged from $.store at session start
 // and at most every five minutes after a turn, with this session's own turns added from memory in between.
 // Kept as hourly detail, not a total: long after the last message the figure is still cut at the current time.
@@ -1095,7 +1106,7 @@ function requestAgentRefresh($: EngineInterface) {
 }
 
 // now 来自 $.clock.now()：测试里能把日期拨到万圣节前后
-function petView(pet: Pet, lang: Lang, halloween = false, askSince = 0, now = 0, seasonal = true): PetView {
+function petView(pet: Pet, lang: Lang, halloween = false, askSince = 0, now = 0, seasonal = true, reviewing = false): PetView {
   const level = levelOf(pet.xp)
   const since = now - askSince - ASK_DELAY_MS
   const askAgo = halloween && askSince > 0 && since < ASK_WINDOW_MS ? since / 1000 : undefined
@@ -1103,7 +1114,7 @@ function petView(pet: Pet, lang: Lang, halloween = false, askSince = 0, now = 0,
 
   const mood = moodAt(new Date(now), seasonal)
 
-  return { level, title: askAgo === undefined ? title : `${T[lang].askCandy} · ${title}`, halloween, askAgo, ...(mood ? { mood } : {}) }
+  return { level, title: askAgo === undefined ? title : `${T[lang].askCandy} · ${title}`, halloween, askAgo, ...(mood ? { mood } : {}), ...(reviewing ? { reviewing: true as const } : {}) }
 }
 
 function truncateAgentDescription(description: string): string {
@@ -1238,6 +1249,7 @@ async function loadSession($: EngineInterface, choice: LangChoice, registerComma
   await safeBookkeeping($, 'session.start 子代理状态重置失败', async () => {
     await updateIfChanged($, agentsAtom, () => EMPTY_AGENTS)
   })
+  await setReviewing($, false)
   compactThresholdSnapshot = undefined
   mainTurnActive = false
   lastTestFailed = false
@@ -1366,6 +1378,16 @@ export const register: Register = (on, options) => {
     const startsTurn = isMainPrompt && !mainTurnActive
     mainTurnActive = isMainPrompt
     pendingPermission = undefined
+    // A turn that starts ends the last review; a typed review command (it starts with `/`, so it is no main prompt) starts one
+    const startsReview = !isMainPrompt && isReviewSkill(e.text.trim().slice(1).split(/\s/)[0]!)
+    let startedReview = false
+    if (startsTurn) await setReviewing($, false)
+    if (startsReview) {
+      await safeBookkeeping($, 'prompt.submit review start failed', async () => {
+        startedReview = !(await read($, reviewAtom))
+        await setReviewing($, true)
+      })
+    }
     if (startsTurn) {
       thawedAt = undefined
       await safeBookkeeping($, 'prompt.submit cache check failed', async () => {
@@ -1392,6 +1414,7 @@ export const register: Register = (on, options) => {
           mainTurnActive = false
           thawedAt = undefined
         }
+        if (startedReview && (!resolved || isPromptDropped(result))) await setReviewing($, false)
         await armSleepTimer($, lastActivityAt)
       })
     }
@@ -1432,6 +1455,7 @@ export const register: Register = (on, options) => {
       mainTurnActive = false
       thawedAt = undefined
       pendingPermission = undefined
+      await setReviewing($, false)
     }
     let sleepTimerArmed = false
     let weekToDisplay: Week | undefined
@@ -1529,6 +1553,13 @@ export const register: Register = (on, options) => {
         burst = startedBurst
         burstCall = startedCall
       })
+    })
+    // Before the tool runs, so the red pen is there while `gh pr diff` or the skill works
+    await safeBookkeeping($, 'tool.call review start failed', async () => {
+      const input = e as unknown as { command?: unknown; skill?: unknown }
+      const reviews =
+        e.tool === 'Skill' ? typeof input.skill === 'string' && isReviewSkill(input.skill) : (e.tool === 'Bash' || e.tool === 'PowerShell') && isReviewCommand(String(input.command ?? ''))
+      if (e.agentId === undefined && reviews) await setReviewing($, true)
     })
     try {
       ran = await next(e)
@@ -1657,7 +1688,7 @@ export const register: Register = (on, options) => {
       const bars = await read($, barsAtom)
       const lang = await langOf($, choice)
       const now = await clockNow($)
-      const pet = petView(await read($, petAtom), lang, seasonal && isHalloween(new Date(now)), await read($, askAtom), now, seasonal)
+      const pet = petView(await read($, petAtom), lang, seasonal && isHalloween(new Date(now)), await read($, askAtom), now, seasonal, await read($, reviewAtom))
 
       if (e.surface === 'desktop') {
         // 桌面端的 Client 在 2.1.286 上一律 10 秒超时（缺 CSP nonce，同见 #99211），所以桌面只用 Svg
