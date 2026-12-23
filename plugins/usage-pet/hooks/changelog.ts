@@ -6,6 +6,25 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.12.0',
+    notes: {
+      zh: [
+        '新增「This is fine」：5 小时额度到 98% 以上、Clawd 空闲或睡着时，他安然坐在火焰之间，不冒汗，醒着时捧一个马克杯；缓存过期时他仍在冰块里，火焰在冰块外烧。火焰取代花朵、雪人、风筝等季节效果，帽子保留；Claude 干活时照常冒汗，90% 到 98% 之间没有变化；每周和 Fable 额度不会起火',
+        '新增充电：5 小时额度曾到 90% 以上、重置时间已过时，空闲或睡着的半尺寸 Clawd 接上一块正在充满的电池，直到下一次回复带来新读数；它取代冰块，5 小时的弧在此之前仍显示上一次的读数；每周或 Fable 额度到 90% 以上时改为冒汗',
+        '新增沙漏：主对话里的 Bash 或 PowerShell 命令运行满 1 分钟时，半尺寸的 Clawd 在沙漏旁等着，直到命令结束；后台命令、子代理的命令和其他工具不算；取代杂耍、雪橇、滑冰和滑雪，但不取代红笔和万圣节的幽灵，额度到 90% 以上时不出现；等你批准权限的命令一直显示「!」，直到结束',
+        '修复：5 小时重置时间一过，旧的 5 小时读数不再让 Clawd 冒汗，信息栏也在那一刻自动更新',
+        '这三个都全年有效，不受 `seasonal` 控制，万圣节都不出现。充电和沙漏的点子来自风花叶的 Clawd 400（CC BY 4.0），火焰参考「This is fine」梗图',
+      ],
+      en: [
+        'New This is fine: when the 5-hour limit is at 98% or more and Clawd is idle or asleep, he sits calmly between flames, without sweat, holding a mug while awake; with an expired cache he is in the ice block and the flames burn outside it. The flames take the place of seasonal effects such as flowers, the snowman and the kite, and his hat stays; while Claude works he sweats as before, between 90% and 98% nothing changes, and weekly and Fable limits never start a fire',
+        'New charging: when the 5-hour limit was at 90% or more and its reset time has passed, a small Clawd, idle or asleep, is plugged into a battery that fills up, until the next reply brings a new reading; it takes the place of the ice block, and the 5-hour gauge keeps showing the last reading until then; with the weekly or Fable limit at 90% or more he sweats instead',
+        'New hourglass: when a Bash or PowerShell command of the main conversation has run for 1 minute, a half-size Clawd waits beside an hourglass until it ends; background commands, subagents\' commands and other tools do not count; it takes the place of juggling, the sleigh, skating and snowboarding, but not of the red pen or the Halloween ghost, and does not show at 90%+ of a limit; a command that waited for your permission keeps showing "!" until it ends',
+        'Fix: once the 5-hour reset time has passed, the old 5-hour reading no longer makes Clawd sweat, and the strip updates by itself at that moment',
+        'All three apply all year, `seasonal` does not control them, and on Halloween none of them shows. The ideas for charging and the hourglass come from Clawd 400 by 风花叶 (CC BY 4.0); the fire follows the "This is fine" meme',
+      ],
+    },
+  },
+  {
     version: '2.11.0',
     notes: {
       zh: [

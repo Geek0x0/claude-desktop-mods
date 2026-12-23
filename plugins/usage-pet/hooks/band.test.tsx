@@ -6,6 +6,9 @@ import { moodAt } from './mood'
 import {
   bandSvgParts,
   clawdBody,
+  isCharging,
+  isOnFire,
+  isWindowOver,
   workingScene,
   MINI_U,
   MINI_WALK_X,
@@ -2066,7 +2069,7 @@ test('圣诞节干活坐雪橇；额度告急、其他状态和其他日子都�
 })
 
 test('冬日装扮：毛线帽和热可可只在非节日的冬天出现，夜里戴睡帽', () => {
-  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], percent = 0, noMood = false) =>
     bandSvg(percent ? bars(percent) : EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
   const beanie = 'class="mood-hat beanie"'
@@ -2168,7 +2171,7 @@ test('春日花丛：非节日春天 10:00–22:00 空闲时两边长花，其�
 test('冬天干活穿冰鞋滑冰；节日、其他状态、没有心情都不滑', () => {
   const pet = (y: number, m: number, d: number, h: number, noMood = false) => ({ level: 5, title: 'Clawd Lv.5', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! })
   const working = { kind: 'working', icon: 'terminal' } as Activity
-  const hot = { from: null, to: { session: { percent: 95, resetsAt: 0 } } } as never
+  const hot = { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00.000Z' } } } as never
 
   for (const h of [12, 23])
     for (const [isWorking, activity] of [[true, working], [false, working], [true, undefined]] as const) {
@@ -2231,7 +2234,7 @@ test('冰块：缓存过期后发呆和睡着都冻在冰里，不管有没有�
 })
 
 test('冰块：额度告急的汗珠在冰上面（排在后面）', () => {
-  const hot = { from: null, to: { session: { percent: 95, resetsAt: 0 } } } as never
+  const hot = { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00.000Z' } } } as never
   const { clawd } = bandSvgParts(hot, false, 1100, 'zh', undefined, { remainMs: -1, ttlMs: 3600000 })
   expect(clawd).toContain('<g class="ice-block"')
   expect(clawd.match(/<path class="sweat"/g)).toHaveLength(2)
@@ -2372,7 +2375,7 @@ test('winter even days: snowboarding while working; odd days skate, 90%+ skates 
   expect(odd.clawd).not.toContain('.sbj{')
 
   // 90%+: workingScene gives nothing, so he skates full-size with sweat
-  const hot = parts(at(2027, 1, 16), 0, { from: null, to: { session: { percent: 95, resetsAt: 0 } } } as never)
+  const hot = parts(at(2027, 1, 16), 0, { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00.000Z' } } } as never)
   expect(hot.clawd).toContain('class="skates"')
   expect(hot.clawd).toContain('class="sweat"')
   expect(hot.clawd).not.toContain(board)
@@ -2402,7 +2405,7 @@ test('the ice shatter plays over the snowboard scene', () => {
 })
 
 test('秋日风筝：非节日的秋天 10:00–16:00 空闲时小号 Clawd 放风筝，其余时候不出现', () => {
-  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], percent = 0, noMood = false, halloween = false) =>
     bandSvg(percent ? bars(percent) : EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', halloween, mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
   const kite = 'class="mood-kite"'
@@ -2464,7 +2467,7 @@ test('秋日风筝：非节日的秋天 10:00–16:00 空闲时小号 Clawd 放�
 })
 
 test('彩虹：comeback 反应画半尺寸彩虹和对勾，没有彩纸；test-pass 和 90%+ 仍是原来的画面', () => {
-  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const draw = (reaction: 'comeback' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
     bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
       { level: 5, title: 'Clawd Lv.5', halloween: opts.halloween, mood: opts.mood ? moodAt(opts.mood)! : undefined },
@@ -2501,7 +2504,7 @@ test('彩虹：comeback 反应画半尺寸彩虹和对勾，没有彩纸；test-
 })
 
 test('火箭：pushed 反应画半尺寸火箭和对勾，没有彩纸；90%+ 画成普通的 test-pass，两种场景互不串', () => {
-  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const draw = (reaction: 'comeback' | 'pushed' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
     bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
       { level: 5, title: 'Clawd Lv.5', halloween: opts.halloween, mood: opts.mood ? moodAt(opts.mood)! : undefined },
@@ -2534,7 +2537,7 @@ test('火箭：pushed 反应画半尺寸火箭和对勾，没有彩纸；90%+ �
 })
 
 test('合并：merged 反应画半尺寸合并标志和对勾，自带彩纸；90%+ 画成普通的 test-pass，不串别的场景', () => {
-  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const draw = (reaction: 'comeback' | 'pushed' | 'merged' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
     bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
       { level: 5, title: 'Clawd Lv.5', halloween: opts.halloween, mood: opts.mood ? moodAt(opts.mood)! : undefined },
@@ -2604,4 +2607,329 @@ test('红笔：只有 workingScene 决定；排在万圣节之后、杂耍之前
   expect(parts(pet(), 0, hot).clawd).not.toContain('class="scene review"')
   // idle, done and the like draw no scene even while the review state is on
   expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet(), undefined, { kind: 'idle' }, Date.now(), 0, false).clawd).not.toContain('class="scene review"')
+})
+
+test('沙漏：排在红笔之后、杂耍之前（万圣节的幽灵最优先），90% 以上不画，不穿冰鞋没有影子，.pace 只在这个场景里不走', () => {
+  const mood = (y: number, m: number, d: number) => moodAt(new Date(y, m - 1, d, 12))!
+  const pet = (m = mood(2027, 7, 2), extra: object = {}) => ({ level: 5, title: 'Clawd Lv.5', mood: m, waiting: true as const, ...extra })
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const parts = (p?: ReturnType<typeof pet>, agents = 0, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS, activity: Activity | undefined = working) =>
+    bandSvgParts(bars, true, 1100, 'zh', p, undefined, activity, Date.now(), agents, false)
+
+  expect(workingScene(true, false, pet(), 0)).toBe('hourglass')
+  expect(workingScene(true, false, pet(), 3)).toBe('hourglass')
+  expect(workingScene(true, false, pet(mood(2027, 12, 25)), 0)).toBe('hourglass')
+  expect(workingScene(true, false, pet(mood(2027, 1, 4)), 0)).toBe('hourglass')
+  expect(workingScene(true, false, pet(mood(2027, 7, 2), { reviewing: true }), 0)).toBe('review')
+  expect(workingScene(true, false, pet(mood(2027, 7, 2), { halloween: true }), 0)).toBeUndefined()
+  expect(workingScene(true, true, pet(), 0)).toBeUndefined()
+  expect(workingScene(false, false, pet(), 0)).toBeUndefined()
+  expect(workingScene(true, false, { ...pet(), waiting: undefined }, 2)).toBe('juggle')
+
+  const p = parts(pet(), 3)
+  expect(p.clawd).toContain('class="scene hourglass"')
+  expect(p.clawd).not.toContain('class="scene juggle"')
+  expect(p.clawd).not.toContain('class="shadow')
+  expect(p.clawd).toContain('.clawd.mini.working .pace{animation:none}')
+  expect(p.clawd).toContain('class="activity-icon terminal"')
+  expect(p.clawd.length).toBeLessThan(45000)
+  const winter = parts(pet(mood(2027, 1, 5)))
+  expect(winter.clawd).not.toContain('skates')
+  expect(parts(pet(mood(2027, 1, 6))).clawd).not.toContain('class="scene snowboard"')
+  expect(parts(pet(mood(2027, 12, 25))).clawd).not.toContain('class="scene sleigh"')
+  const plain = parts({ ...pet(), waiting: undefined } as never, 2)
+  expect(plain.clawd).toContain('class="scene juggle"')
+  expect(plain.clawd).not.toContain('.clawd.mini.working .pace{animation:none}')
+  expect(plain.clawd).not.toContain('hg-s')
+  const hot = { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00Z' }, weekly: { percent: 30, resetsAt: '2099-01-01T00:00:00Z' } } } as never
+  expect(parts(pet(), 0, hot).clawd).not.toContain('class="scene hourglass"')
+  expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet(), undefined, { kind: 'idle' }, Date.now(), 0, false).clawd).not.toContain('class="scene hourglass"')
+  // without the waiting flag the picture is the one every other test draws
+  expect(parts({ ...pet(), waiting: undefined } as never).clawd).toBe(parts({ level: 5, title: 'Clawd Lv.5', mood: mood(2027, 7, 2) } as never).clawd)
+})
+
+// ───────── This is fine: flames at 98%+ of the 5-hour limit ─────────
+
+test('isWindowOver: true only when resetsAt parses and is at or before now', () => {
+  const now = Date.parse('2027-03-01T12:00:00Z')
+  expect(isWindowOver({ percent: 99, resetsAt: '2027-03-01T11:59:59Z' }, now)).toBe(true)
+  expect(isWindowOver({ percent: 99, resetsAt: '2027-03-01T12:00:00Z' }, now)).toBe(true)
+  expect(isWindowOver({ percent: 99, resetsAt: '2027-03-01T12:00:01Z' }, now)).toBe(false)
+  expect(isWindowOver({ percent: 99 }, now)).toBe(false)
+  expect(isWindowOver({ percent: 99, resetsAt: 'soon' }, now)).toBe(false)
+  expect(isWindowOver(undefined, now)).toBe(false)
+  expect(isOnFire({ percent: 99 }, now, false, undefined, false)).toBe(true)
+  expect(isOnFire({ percent: 99 }, now, false, 'done', false)).toBe(false)
+})
+
+test('This is fine: fire from 98%, calm face, no sweat and no sunglasses; the reset time putting it out', () => {
+  const now = Date.parse('2027-03-01T12:00:00Z')
+  const future = new Date(now + 3600000).toISOString()
+  const past = new Date(now - 1000).toISOString()
+  const pet = { level: 5, title: 'Clawd Lv.5' }
+  const draw = (session: { percent: number; resetsAt?: string } | undefined, extra: Record<string, unknown> = {}, activity?: Activity, p: Parameters<typeof bandSvgParts>[4] = pet, working = false, timer?: Parameters<typeof bandSvgParts>[5]) =>
+    bandSvgParts({ from: null, to: { contextWindow: 200000, session, cache: { rate: 95, read: 1, write: 0, fresh: 0 }, ...extra } } as unknown as Bars, working, 1100, 'zh', p, timer, activity, now).clawd
+  const calm = clawdBody(false, 5, false, undefined, undefined, true)
+  const stressed = clawdBody(true, 5, false, undefined, undefined, true)
+
+  for (const percent of [98, 100]) {
+    const out = draw({ percent, resetsAt: future })
+    expect(out).toContain('class="fire"')
+    expect(out).toContain('.fire{transform-box:view-box')
+    expect(out).toContain(calm)
+    expect(out).not.toContain(stressed)
+    expect(out).not.toContain('class="sweat"')
+    expect(out).not.toContain(' chill"')
+    expect(out).toContain('class="mood-cocoa"')
+  }
+  expect(draw({ percent: 97.9, resetsAt: future })).not.toContain('class="fire"')
+  expect(draw({ percent: 97.9, resetsAt: future })).toContain('class="sweat"')
+  // no reset time, or one that is no date: never expired, the fire shows
+  expect(draw({ percent: 99 })).toContain('class="fire"')
+  expect(draw({ percent: 99, resetsAt: 'soon' })).toContain('class="fire"')
+  // the reset time has passed: no fire, no sweat, chill is back
+  const over = draw({ percent: 99, resetsAt: past })
+  expect(over).not.toContain('class="fire"')
+  expect(over).not.toContain('class="sweat"')
+  expect(over).not.toContain(stressed)
+  expect(over).not.toContain('clawd stressed')
+  expect(over).toContain(' chill"')
+  // weekly or Fable at 90%+ keeps the sweat when the 5-hour window is over
+  for (const extra of [{ weekly: { percent: 90 } }, { fable: { percent: 90 } }]) {
+    const hot = draw({ percent: 99, resetsAt: past }, extra)
+    expect(hot).toContain('class="sweat"')
+    expect(hot).toContain(stressed)
+    expect(hot).not.toContain('class="fire"')
+  }
+  // weekly at 99% with the 5-hour reading at 50%: sweat, no fire
+  const weekly = draw({ percent: 50, resetsAt: future }, { weekly: { percent: 99 } })
+  expect(weekly).not.toContain('class="fire"')
+  expect(weekly).toContain('class="sweat"')
+  // the Clawd is working, or in another pose: no fire
+  expect(draw({ percent: 99, resetsAt: future }, {}, { kind: 'working', icon: 'terminal' }, pet, true)).not.toContain('class="fire"')
+  for (const kind of ['needs-you', 'done', 'compacting'] as const) expect(draw({ percent: 99, resetsAt: future }, {}, { kind })).not.toContain('class="fire"')
+  expect(draw({ percent: 99, resetsAt: future }, {}, { kind: 'reaction', reaction: 'test-pass' })).not.toContain('class="fire"')
+  // asleep: flames, no mug
+  const asleep = draw({ percent: 99, resetsAt: future }, {}, { kind: 'sleep' })
+  expect(asleep).toContain('class="fire"')
+  expect(asleep).not.toContain('class="mood-cocoa"')
+  // the flames are outside the faded .clawd group
+  expect(asleep.indexOf('class="fire"')).toBeGreaterThan(asleep.indexOf('class="sleep-eyes"'))
+  // Halloween: none
+  expect(draw({ percent: 99, resetsAt: future }, {}, undefined, { ...pet, halloween: true })).not.toContain('class="fire"')
+  // in ice: Clawd stays calm, without sweat, and holds the mug; only the flame the ice wall would cross goes away
+  const iced = draw({ percent: 99, resetsAt: future }, {}, undefined, pet, false, { remainMs: 0, ttlMs: 300000 })
+  expect(iced).toContain('class="ice-block"')
+  expect(iced).not.toContain('class="sweat"')
+  expect(iced).toContain(calm)
+  expect(iced).not.toContain(stressed)
+  expect(iced).toContain('class="mood-cocoa"')
+  expect(iced).not.toContain('class="fire-in"')
+  expect((iced.match(/class="fr"/g) ?? []).length).toBe(9)
+  expect((draw({ percent: 99, resetsAt: future }).match(/class="fr"/g) ?? []).length).toBe(12)
+  // a warm cache: the ice is in the picture at opacity 0 and appears later; Clawd is just as calm, and the flame leaves at that moment
+  const warm = draw({ percent: 99, resetsAt: future }, {}, undefined, pet, false, { remainMs: 240000, ttlMs: 300000 })
+  expect(warm).toMatch(/class="ice-block"[^>]*opacity="0"><set attributeName="opacity" to="1" begin="240s"/)
+  expect(warm).toMatch(/class="fire-in" opacity="1"><set attributeName="opacity" to="0" begin="240s" fill="freeze"\/>/)
+  expect(warm).not.toContain('class="sweat"')
+  expect(warm).toContain(calm)
+  expect(warm).not.toContain(stressed)
+  expect(warm).toContain('class="mood-cocoa"')
+  expect((warm.match(/class="fr"/g) ?? []).length).toBe(12)
+  // asleep in ice keeps no mug
+  expect(draw({ percent: 99, resetsAt: future }, {}, { kind: 'sleep' }, pet, false, { remainMs: 0, ttlMs: 300000 })).not.toContain('class="mood-cocoa"')
+  // below 98% the ice is as before: sweat and frown, no flames
+  const coolIced = draw({ percent: 95, resetsAt: future }, {}, undefined, pet, false, { remainMs: 240000, ttlMs: 300000 })
+  expect(coolIced).toContain('class="sweat"')
+  expect(coolIced).toContain(stressed)
+  expect(coolIced).not.toContain('class="fire')
+  // winter afternoon: the flames take the snowman's place; spring: the flowers'; autumn: the kite
+  for (const [month, day, hour, gone] of [[1, 5, 12, 'mood-snowman'], [4, 14, 12, 'mood-flowers'], [10, 10, 12, 'mood-kite']] as const) {
+    const mood = moodAt(new Date(2027, month - 1, day, hour))!
+    const out = draw({ percent: 99, resetsAt: future }, {}, undefined, { ...pet, mood })
+    expect(out).toContain('class="fire"')
+    expect(out).not.toContain(gone)
+  }
+  // at 90–97% the winter snowman is still there
+  expect(draw({ percent: 95, resetsAt: future }, {}, undefined, { ...pet, mood: moodAt(new Date(2027, 0, 5, 12))! })).toContain('mood-snowman')
+  // the strip without fire is the same as before: no fire style or flames in a plain 50% picture
+  expect(draw({ percent: 50, resetsAt: future })).not.toContain('fire')
+})
+
+// ───────── Charging: after the 5-hour reset, a small Clawd plugged into a battery ─────────
+
+test('isCharging: 90% and over, the window over (at resetsAt itself too), idle or asleep only', () => {
+  const now = Date.parse('2027-03-01T12:00:00Z')
+  const over = { percent: 90, resetsAt: '2027-03-01T12:00:00Z' }
+  expect(isCharging(over, now, false, false, undefined, false)).toBe(true)
+  expect(isCharging(over, now, false, false, 'idle', false)).toBe(true)
+  expect(isCharging(over, now, false, false, 'sleep', false)).toBe(true)
+  expect(isCharging({ ...over, percent: 89.9 }, now, false, false, undefined, false)).toBe(false)
+  expect(isCharging({ ...over, resetsAt: '2027-03-01T12:00:01Z' }, now, false, false, undefined, false)).toBe(false)
+  expect(isCharging({ percent: 99 }, now, false, false, undefined, false)).toBe(false)
+  expect(isCharging(over, now, true, false, undefined, false)).toBe(false)
+  expect(isCharging(over, now, false, true, undefined, false)).toBe(false)
+  expect(isCharging(over, now, false, false, 'done', false)).toBe(false)
+  expect(isCharging(over, now, false, false, undefined, true)).toBe(false)
+})
+
+test('Charging: small Clawd, cable and battery in place of ice, kite and mood effects; the gauges do not change', () => {
+  const now = Date.parse('2027-03-01T12:00:00Z')
+  const past = new Date(now - 1000).toISOString()
+  const future = new Date(now + 3600000).toISOString()
+  const pet = { level: 5, title: 'Clawd Lv.5' }
+  const parts = (session: { percent: number; resetsAt?: string }, extra: Record<string, unknown> = {}, activity?: Activity, p: Parameters<typeof bandSvgParts>[4] = pet, working = false, timer?: Parameters<typeof bandSvgParts>[5], at = now) =>
+    bandSvgParts({ from: null, to: { contextWindow: 200000, session, cache: { rate: 95, read: 1, write: 0, fresh: 0 }, ...extra } } as unknown as Bars, working, 1100, 'zh', p, timer, activity, at)
+  const draw = (...args: Parameters<typeof parts>) => parts(...args).clawd
+
+  for (const percent of [90, 100]) {
+    const out = draw({ percent, resetsAt: past })
+    expect(out).toContain('class="scene charge"')
+    expect(out).toContain('class="charge-clawd"')
+    expect(out).toContain('.charge{transform-box:view-box')
+    // no full-size body, no sweat, no shadow, no sunglasses
+    expect(out).not.toContain('class="breath"')
+    expect(out).not.toContain('class="sweat"')
+    expect(out).not.toContain('class="shadow')
+    expect(out).not.toContain('class="fire"')
+  }
+  // exactly at the reset time it already charges; before it, or at 89%, it does not
+  expect(draw({ percent: 90, resetsAt: new Date(now).toISOString() })).toContain('class="scene charge"')
+  expect(draw({ percent: 90, resetsAt: future })).not.toContain('class="scene charge"')
+  expect(draw({ percent: 89, resetsAt: past })).not.toContain('class="scene charge"')
+  expect(draw({ percent: 99 })).not.toContain('class="scene charge"')
+  expect(draw({ percent: 99, resetsAt: 'soon' })).not.toContain('class="scene charge"')
+  // the gauges are the same whether or not he charges
+  const charging = parts({ percent: 95, resetsAt: past })
+  const kept = parts({ percent: 95, resetsAt: past }, {}, undefined, { ...pet, halloween: true })
+  expect(charging.gauges).toBe(kept.gauges)
+  expect(charging.gaugesKey).toBe(kept.gaugesKey)
+  // weekly or Fable at 90%+: sweat and no charging
+  for (const extra of [{ weekly: { percent: 95 } }, { fable: { percent: 95 } }]) {
+    const hot = draw({ percent: 95, resetsAt: past }, extra)
+    expect(hot).not.toContain('class="scene charge"')
+    expect(hot).toContain('class="sweat"')
+  }
+  // working, other poses, Halloween: no charging
+  expect(draw({ percent: 95, resetsAt: past }, {}, { kind: 'working', icon: 'terminal' }, pet, true)).not.toContain('class="scene charge"')
+  for (const kind of ['needs-you', 'done', 'compacting'] as const) expect(draw({ percent: 95, resetsAt: past }, {}, { kind })).not.toContain('class="scene charge"')
+  expect(draw({ percent: 95, resetsAt: past }, {}, { kind: 'reaction', reaction: 'test-pass' })).not.toContain('class="scene charge"')
+  expect(draw({ percent: 95, resetsAt: past }, {}, undefined, { ...pet, halloween: true })).not.toContain('class="scene charge"')
+  // asleep: still plugged in, the Zs show, and the battery is outside the faded .clawd group
+  const asleep = draw({ percent: 95, resetsAt: past }, {}, { kind: 'sleep' })
+  expect(asleep).toContain('class="scene charge"')
+  expect(asleep).toContain('class="sleep-z"')
+  expect(asleep).toContain('class="charge-clawd"')
+  expect(asleep.indexOf('class="scene charge"')).toBeGreaterThan(asleep.indexOf('class="sleep-z"'))
+  expect(asleep.indexOf('class="scene charge"')).toBeGreaterThan(asleep.indexOf('class="charge-clawd"'))
+  expect(asleep).not.toBe(draw({ percent: 95, resetsAt: past }))
+  // ice: an expired or a warm cache puts no ice block in the picture, not even one waiting at opacity 0; the gauge timer is as before
+  for (const remainMs of [0, -5000, 240000]) {
+    const timer = { remainMs, ttlMs: 300000 }
+    const out = parts({ percent: 95, resetsAt: past }, {}, undefined, pet, false, timer)
+    expect(out.clawd).toContain('class="scene charge"')
+    expect(out.clawd).not.toContain('ice-block')
+    expect(out.clawd).not.toContain('ice-shatter')
+    expect(out.clawd).not.toContain('<set ')
+    expect(out.gauges).toBe(parts({ percent: 95, resetsAt: past }, {}, undefined, { ...pet, halloween: true }, false, timer).gauges)
+  }
+  // winter afternoon, spring, autumn kite and Christmas: the battery is the only picture
+  for (const [month, day, hour] of [[1, 5, 12], [4, 14, 12], [10, 10, 12], [12, 25, 12]] as const) {
+    const mood = moodAt(new Date(2027, month - 1, day, hour))!
+    const out = draw({ percent: 95, resetsAt: past }, {}, undefined, { ...pet, mood })
+    expect(out).toContain('class="scene charge"')
+    for (const gone of ['mood-snowman', 'mood-flowers', 'mood-kite', 'kite-clawd', 'mood-bell', 'mood-cocoa']) expect(out).not.toContain(gone)
+  }
+  // 90%+ of the 5-hour limit with the window still open: sweat, no battery
+  expect(draw({ percent: 95, resetsAt: future })).toContain('class="sweat"')
+  // plain output is the same as before: no battery anywhere in a 50% picture
+  expect(draw({ percent: 50, resetsAt: past })).not.toContain('charge')
+  expect(draw({ percent: 50, resetsAt: past })).not.toContain('cg-')
+})
+
+test('Charging: no ice shatters when a turn starts from charging; a normal thaw still shatters', () => {
+  const now = Date.parse('2027-03-01T12:00:00Z')
+  const past = new Date(now - 1000).toISOString()
+  const future = new Date(now + 3600000).toISOString()
+  const pet = { level: 5, title: 'Clawd Lv.5' }
+  const working: Activity = { kind: 'working', icon: 'terminal' }
+  const turn = (to: Record<string, unknown>, p: Parameters<typeof bandSvgParts>[4] = pet) =>
+    bandSvgParts({ from: null, to: { contextWindow: 200000, cache: { rate: 95, read: 1, write: 0, fresh: 0 }, ...to } } as unknown as Bars, true, 1100, 'zh', p, { remainMs: -5000, ttlMs: 3600000, thawedMs: 200 }, working, now).clawd
+  // the old reading is 90%+ and its window over: the turn starts from charging
+  expect(turn({ session: { percent: 95, resetsAt: past } })).not.toContain('ice-shatter')
+  // a normal thaw: no reading, a low one, a window still open, weekly or Fable at 90%+ (the ice was on screen), Halloween
+  expect(turn({})).toContain('class="ice-shatter"')
+  expect(turn({ session: { percent: 50, resetsAt: past } })).toContain('class="ice-shatter"')
+  expect(turn({ session: { percent: 95, resetsAt: future } })).toContain('class="ice-shatter"')
+  expect(turn({ session: { percent: 95 } })).toContain('class="ice-shatter"')
+  expect(turn({ session: { percent: 95, resetsAt: past }, weekly: { percent: 92 } })).toContain('class="ice-shatter"')
+  expect(turn({ session: { percent: 95, resetsAt: past }, fable: { percent: 92 } })).toContain('class="ice-shatter"')
+  expect(turn({ session: { percent: 95, resetsAt: past } }, { ...pet, halloween: true })).toContain('class="ice-shatter"')
+})
+
+test('This is fine: the reset timer redraws the strip and puts the fire out without a new reading', ZH, async ($, on) => {
+  const now = Date.now()
+  const writes: number[] = []
+  on('state.set', ($, e, next) => {
+    if (e.key === 'reset') writes.push(e.value as number)
+
+    return next(e)
+  })
+  mock.store(on, {})
+  const clock = mock.clock(on, { now })
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  const reading = (session: number, resetsAt: number) => ({
+    context: { window: 200000, tokens: 40000, percent: 20 },
+    rateLimits: [{ kind: 'five_hour', percentUsed: session, resetsAt: new Date(resetsAt).toISOString() }],
+    changed: ['context', 'rateLimits'] as ('context' | 'rateLimits')[],
+  })
+  const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
+  const source = async () => String((await svgOf(ui))!.props?.source)
+
+  await $.session.measure(reading(99, now + 10 * 60000))
+  await ui.redraw()
+  expect(await source()).toContain('class="fire"')
+  // a later reading with a new reset time replaces the timer: nothing fires at the first one
+  await $.session.measure(reading(99, now + 30 * 60000))
+  await clock.advance(10 * 60000 + 1000)
+  expect(writes).toEqual([])
+  await clock.advance(20 * 60000)
+  expect(writes).toEqual([now + 30 * 60000])
+  expect(await source()).not.toContain('class="fire"')
+  expect(await source()).not.toContain('class="sweat"')
+  // 89%: no timer; the reset in the past: no timer
+  await $.session.measure(reading(89, now + 90 * 60000))
+  await $.session.measure(reading(99, now - 1000))
+  await clock.advance(2 * 3600000)
+  expect(writes).toEqual([now + 30 * 60000])
+})
+
+test('This is fine: with a warm cache two renders seconds apart reuse the same Clawd source', ZH, async ($, on) => {
+  const now = Date.now()
+  mock.store(on, {})
+  const clock = mock.clock(on, { now })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  on('command.register', ($, e) => ({ value: { command: e.name } }))
+  on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
+  await $.session.start({ cwd: '/tmp', surface: 'desktop', isInteractive: true } as never)
+  await $.session.measure(measure(30, 99, 50))
+  await $.turn.complete({
+    answer: 'ok',
+    durationMs: 1000,
+    isAborted: false,
+    turnId: 'fire-memo',
+    reason: 'answer',
+    usage: { model: 'claude-opus-5-5', input_tokens: 50, output_tokens: 40, cache_read_input_tokens: 900, cache_creation_input_tokens: 50 },
+  } as never)
+  await clock.advance(6600)
+
+  const ui = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
+  const [first] = await svgSourcesOf(ui)
+  expect(first).toContain('class="fire-in"')
+  await clock.advance(5000)
+  await ui.redraw()
+  const [second] = await svgSourcesOf(ui)
+  expect(second).toBe(first)
 })

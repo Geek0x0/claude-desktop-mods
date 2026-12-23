@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BELL, COCOA, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
+import { BELL, HOURGLASS, HOURGLASS_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
 
 test('spritePath merges runs and groups by colour', () => {
   const svg = spritePath(['AA.B', 'A..B'], { A: '#111111', B: 'mood-gold' })
@@ -465,4 +465,202 @@ test('REVIEW rests with the red line and the green bar both shown, shows on whit
   for (const tag of REVIEW.match(/<g class="(?:rvl|rvg|rvp)"[^>]*>/g)!) expect(tag).not.toContain('transform=')
   expect(REVIEW).not.toContain('class="fr"')
   expect(REVIEW_STYLE).toContain('.clawd.mini.working .pace{animation:none}')
+})
+
+test('FIRE stays in x −15…75, 8 to 20px high, rests on the first frame, and nothing overlaps in it', () => {
+  expect(FIRE.startsWith('<g class="fire" transform="')).toBe(true)
+  expect(FIRE_STYLE).toContain('.fire{transform-box:view-box;transform-origin:0 0')
+  expect(FIRE_MIN_X).toBeGreaterThanOrEqual(-15)
+  expect(FIRE_MAX_X).toBeLessThanOrEqual(75)
+  expect(FIRE_MAX_HEIGHT).toBeLessThanOrEqual(20)
+  expect(Math.min(...FIRE_BOXES.map(b => 30 - b.top))).toBeGreaterThanOrEqual(8)
+  // three frames per flame, only the first visible at rest; no transform or opacity animated directly
+  expect((FIRE.match(/class="fr"/g) ?? []).length).toBe(FIRE_BOXES.length * 3)
+  expect((FIRE.match(/--o:1/g) ?? []).length).toBe(FIRE_BOXES.length)
+  expect(FIRE_STYLE).toContain('@keyframes fr{')
+  // first frame: flames do not touch each other, Clawd (x 0–47), the mug (x 43–54, y 13–23) or the ice wall (x −8.5 and 56.5, before the 1.5px edge stroke)
+  const mug = { x: 43, right: 55, top: 13, bottom: 23 }
+  for (const [i, a] of FIRE_BOXES.entries()) {
+    expect(a.top).toBeGreaterThanOrEqual(0)
+    expect(a.right <= 0 || a.x >= 48).toBe(true)
+    expect(a.right <= mug.x || a.x >= mug.right).toBe(true)
+    for (const b of FIRE_BOXES.slice(i + 1)) expect(a.right <= b.x || b.right <= a.x).toBe(true)
+  }
+  // beside the ice only the flames outside the block are drawn
+  const outside = FIRE_BOXES.filter(b => b.outside)
+  expect(outside.length).toBeLessThan(FIRE_BOXES.length)
+  for (const b of outside) expect(b.right <= -8.5 || b.x >= 56.5).toBe(true)
+  expect((FIRE_BESIDE_ICE.match(/class="fr"/g) ?? []).length).toBe(outside.length * 3)
+  // light mode colours for all three layers
+  for (const c of ['fire-r', 'fire-o', 'fire-y']) expect(FIRE_STYLE.split('@media (prefers-color-scheme:light)')[1]).toContain(`.${c}{`)
+})
+
+test('every frame of every flame stands on y=29; only the tip moves', () => {
+  const frames = FIRE.split('<g class="fr"').slice(1)
+  expect(frames.length).toBe(FIRE_BOXES.length * 3)
+  frames.forEach((frame, j) => {
+    const rows = [...frame.matchAll(/M-?\d+ (\d+)h/g)].map(m => Number(m[1]))
+    expect(Math.max(...rows) + FIRE_BOXES[Math.floor(j / 3)]!.top).toBe(29)
+    // nothing is drawn above the box either
+    expect(Math.min(...rows)).toBeGreaterThanOrEqual(0)
+  })
+})
+
+// Painted pixels of a sprite scene in sprite pixels: every "M x y h w v1" run, with the translate(x y) groups around it added up (the root's atPx scale is ignored)
+function paintedBoxes(svg: string) {
+  const boxes: { x: number; y: number; right: number; bottom: number; cls: string }[] = []
+  const stack: [number, number][] = [[0, 0]]
+  for (const tag of svg.matchAll(/<g ([^>]*)>|<\/g>|<path (?:class|fill)="([^"]+)" d="([^"]+)"\/>/g)) {
+    if (tag[0] === '</g>') stack.pop()
+    else if (tag[1] !== undefined) {
+      const at = /transform="translate\((-?\d+) (-?\d+)\)"/.exec(tag[1])
+      const [x, y] = stack.at(-1)!
+      stack.push(at ? [x + +at[1]!, y + +at[2]!] : [x, y])
+    } else {
+      const [ox, oy] = stack.at(-1)!
+      for (const m of tag[3]!.matchAll(/M(\d+) (\d+)h(\d+)/g)) boxes.push({ x: ox + +m[1]!, y: oy + +m[2]!, right: ox + +m[1]! + +m[3]!, bottom: oy + +m[2]! + 1, cls: tag[2]! })
+    }
+  }
+
+  return boxes
+}
+
+test('CHARGE: x 0–75, y 0–30 with the battery on the ground line y=29; four green blocks, a cap, a 2px cable and a bolt, none overlapping', () => {
+  expect(CHARGE.startsWith('<g class="scene charge" transform="')).toBe(true)
+  expect(CHARGE_STYLE).toContain('.charge{transform-box:view-box;transform-origin:0 0')
+  const boxes = paintedBoxes(CHARGE)
+  expect(boxes.length).toBeGreaterThan(0)
+  expect(Math.min(...boxes.map(b => b.x))).toBeGreaterThanOrEqual(24)
+  expect(Math.max(...boxes.map(b => b.right))).toBeLessThanOrEqual(75)
+  expect(Math.min(...boxes.map(b => b.y))).toBeGreaterThanOrEqual(0)
+  // the battery stands on y=29 like Clawd's feet
+  expect(Math.max(...boxes.filter(b => b.cls === 'cg-k').map(b => b.bottom))).toBe(30)
+  // exactly four blocks, 3px high, with a gap between them; each lies inside the outline
+  const blocks = boxes.filter(b => b.cls === 'cg-g')
+  expect(new Set(blocks.map(b => b.y)).size).toBe(12)
+  expect(new Set(blocks.map(b => b.y - (b.y % 4))).size).toBe(4)
+  expect(blocks.length).toBe(12)
+  expect((CHARGE.match(/class="cgb cg\d"/g) ?? []).length).toBe(4)
+  // cable: two rows, 2px thick, from x 24 (next to the claw) to the battery
+  const cable = boxes.filter(b => b.cls === 'cg-k' && b.x === 24 && b.right - b.x === 28)
+  expect(cable.length).toBe(2)
+  // light-mode colours for the outline, the blocks and the bolt
+  for (const c of ['cg-k', 'cg-g', 'cg-y']) expect(CHARGE_STYLE.split('@media (prefers-color-scheme:light)')[1]).toContain(`.${c}{`)
+})
+
+test('CHARGE: rests full, empties at 1.5 s and refills one block every half second; no transform or opacity is animated directly', () => {
+  // at rest (the 0% key and reduced motion) every block shows
+  for (const i of [0, 1, 2, 3]) {
+    const key = CHARGE_STYLE.match(new RegExp(`@keyframes cg${i}\\{([^@]*)\\}`))![1]!
+    expect(key.startsWith('0%{--o:1}42.857%{--o:0}')).toBe(true)
+    // block i is back at 2 + 0.5 i seconds
+    expect(key).toContain(`${+(((2000 + 500 * i) / 3500) * 100).toFixed(3)}%,100%{--o:1}`)
+  }
+  expect(CHARGE_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+  for (const tag of CHARGE.match(/<g class="cgb[^>]*>/g)!) expect(tag).not.toContain('transform=')
+})
+
+test('chargeClawd: small Clawd on x 0–24 resting on y=29, happy eyes awake and flat eyes asleep', () => {
+  const awake = chargeClawd(false)
+  const asleep = chargeClawd(true)
+  expect(awake.startsWith('<g class="charge-clawd" transform="')).toBe(true)
+  expect(awake).not.toBe(asleep)
+  for (const svg of [awake, asleep]) {
+    const boxes = paintedBoxes(svg)
+    expect(Math.min(...boxes.map(b => b.x))).toBe(0)
+    expect(Math.max(...boxes.map(b => b.right))).toBe(24)
+    expect(Math.max(...boxes.map(b => b.bottom))).toBe(30)
+  }
+})
+
+// Every painted cell of one hourglass frame in strip coordinates, after the frame's own translate and vertical scale
+function hourglassCells(frame: string) {
+  const [, tx, ty, sy] = frame.match(/<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale\(1 ([\d.-]+)\)">/)!.map(Number) as [number, number, number, number]
+  const cells: { cls: string; x: number; y0: number; y1: number }[] = []
+  for (const [, cls, d] of frame.matchAll(/<path class="([\w-]+)" d="([^"]*)"/g))
+    for (const [, x, y, w] of d!.matchAll(/M(\d+) (\d+)h(\d+)v1/g))
+      for (let i = 0; i < +w!; i++) {
+        const [a, b] = [ty! + sy! * +y!, ty! + sy! * (+y! + 1)]
+        cells.push({ cls: cls!, x: tx! + +x! + i, y0: Math.min(a, b), y1: Math.max(a, b) })
+      }
+
+  return cells
+}
+const hourglassFrames = () => HOURGLASS.split('<g class="hgf ').slice(1).map(f => f.replace(/<\/g><\/g>.*$/s, '</g></g>'))
+
+test('HOURGLASS: every frame stays in x 30–47 and y 0–30, clear of Clawd (x 0–24) and the icon (x 51); the plates stand on y=29 except in the turn', () => {
+  const frames = hourglassFrames()
+  expect(frames.length).toBe(9)
+  for (const f of frames) {
+    const cells = hourglassCells(f)
+    const scale = Math.abs(+f.match(/scale\(1 ([\d.-]+)\)/)![1]!)
+    expect(Math.min(...cells.map(c => c.x))).toBe(30)
+    expect(Math.max(...cells.map(c => c.x))).toBeLessThanOrEqual(47)
+    expect(Math.min(...cells.map(c => c.y0))).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...cells.map(c => c.y1))).toBeLessThanOrEqual(30)
+    if (scale === 1) {
+      // the bottom plate is the last 2 rows, 18 wide, on the ground line
+      expect(Math.max(...cells.map(c => c.y1))).toBe(30)
+      expect(Math.min(...cells.map(c => c.y0))).toBe(2)
+      expect(cells.filter(c => c.cls === 'hg-p' && c.y1 === 30).length).toBe(18)
+      expect(cells.filter(c => c.cls === 'hg-p' && c.y1 === 29).length).toBe(18)
+    } else expect(Math.max(...cells.map(c => c.y1))).toBeLessThan(30)
+  }
+  // Clawd keeps to x 0–24 and the glass starts at x 30
+  expect(HOURGLASS).toContain('<g transform="translate(0 15)">')
+  // the check can fail: a plate pushed down by a row leaves the strip
+  expect(Math.max(...hourglassCells(frames[0]!.replace('translate(30 2)', 'translate(30 3)')).map(c => c.y1))).toBe(31)
+})
+
+test('HOURGLASS: the first frame is the resting picture (sand in both halves, a 2px stream), no cell is painted twice, and the turn flips the sand', () => {
+  const frames = hourglassFrames().map(hourglassCells)
+  const rest = frames[0]!
+  const at = (cells: typeof rest, y: number) => cells.filter(c => c.y0 === y)
+  for (const cells of frames) {
+    const seen = new Set(cells.map(c => `${c.x},${c.y0}`))
+    expect(seen.size).toBe(cells.length)
+  }
+  const sand = rest.filter(c => c.cls === 'hg-s')
+  expect(sand.some(c => c.y0 < 15)).toBe(true)
+  expect(sand.some(c => c.y0 > 17)).toBe(true)
+  // the waist (strip rows 15–16 in the first frame) holds exactly the 2px stream between the walls
+  for (const y of [15, 16]) expect(at(rest, y).filter(c => c.cls === 'hg-s').map(c => c.x)).toEqual([38, 39])
+  // the last resting frame has all its sand below the waist, the flipped one above
+  const down = frames[4]!.filter(c => c.cls === 'hg-s')
+  expect(Math.min(...down.map(c => c.y0))).toBeGreaterThan(16)
+  // on screen, after the scale: sand below the middle (y=16) at 2900, above it in the three frames after, and no stream crosses the waist during the turn
+  const sandOf = (i: number) => frames[i]!.filter(c => c.cls === 'hg-s')
+  expect(Math.min(...sandOf(5).map(c => c.y0))).toBeGreaterThanOrEqual(16)
+  for (const i of [6, 7]) expect(Math.max(...sandOf(i).map(c => c.y1))).toBeLessThanOrEqual(16)
+  const mean = (cells: typeof rest) => cells.reduce((n, c) => n + (c.y0 + c.y1) / 2, 0) / cells.length
+  expect(mean(sandOf(8))).toBeLessThan(16)
+  // after the turn the sand has slid down to the waist: the stream starts right under it
+  expect(Math.min(...sandOf(8).map(c => c.y0))).toBe(7)
+  // in every frame with a stream (sand in the waist row) the row above is sand
+  for (const [i, cells] of frames.entries()) {
+    if (Math.abs(+hourglassFrames()[i]!.match(/scale\(1 ([\d.-]+)\)/)![1]!) !== 1) continue
+    if (cells.some(c => c.cls === 'hg-s' && c.y0 === 15)) expect(cells.some(c => c.cls === 'hg-s' && c.y0 === 14 && c.x === 38)).toBe(true)
+  }
+  // glass walls are 2 cells thick at the widest row
+  expect(at(rest, 4).filter(c => c.cls === 'hg-g').map(c => c.x)).toEqual([31, 32, 45, 46])
+  expect(frames[1]!.length).not.toBe(rest.length)
+})
+
+test('HOURGLASS: animation is opacity of the frames only, rests on frame 0, every animation has keyframes, colours have a light-mode value, the pace is off', () => {
+  expect(HOURGLASS.startsWith('<g class="scene hourglass" transform="')).toBe(true)
+  expect(HOURGLASS_STYLE).toContain('.clawd .hourglass{transform-box:view-box;transform-origin:0 0}')
+  expect(HOURGLASS_STYLE).toContain('.clawd.mini.working .pace{animation:none}')
+  expect(HOURGLASS.match(/style="--o:1"/g)!.length).toBe(1)
+  expect(HOURGLASS).toContain('class="hgf hg0" style="--o:1"')
+  for (let i = 0; i < 9; i++) expect(HOURGLASS_STYLE).toContain(`@keyframes hg${i}{`)
+  expect(HOURGLASS_STYLE).toContain('@keyframes hg0{0%{--o:1}')
+  for (const [, name] of HOURGLASS_STYLE.matchAll(/animation-name:(\w+)/g)) expect(HOURGLASS_STYLE).toContain(`@keyframes ${name}{`)
+  expect(HOURGLASS_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+  // the loop is 4 s
+  expect(HOURGLASS_STYLE).toContain('animation-duration:4000ms')
+  for (const cls of ['hg-p', 'hg-g', 'hg-s']) {
+    expect(HOURGLASS).toContain(`class="${cls}"`)
+    expect(HOURGLASS_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
+  }
+  expect(HOURGLASS.length).toBeLessThan(15000)
 })

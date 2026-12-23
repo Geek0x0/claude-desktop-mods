@@ -604,6 +604,66 @@ export const REVIEW_STYLE =
   `@keyframes rvp{0%,50%{--ty:0}54%{--ty:-1}58%{--ty:0}62%{--ty:-1}66%,100%{--ty:0}}` +
   `@keyframes rvg{0%{--o:1}45%{--o:0}70%,100%{--o:1}}`
 
+// ───────── 沙漏：主对话的 Bash / PowerShell 命令跑满 1 分钟后，小号 Clawd 站着等，旁边一只沙漏 ─────────
+// 48 宽、从 y=0 起：小号 Clawd 在左（x 0–24，身子 y 15–29，眼睛朝右看沙漏）；沙漏在右（x 30–47、y 2–29），工具图标（x=51 起）不受影响。
+// 上下各一块 2 格厚的棕色底板（y 2–3 和 28–29，宽 18，比玻璃多出一格），玻璃壁 2 格厚，中间收成细腰（外宽 6、内宽 2）；金色沙子。
+// 玻璃 24 行（y 4–27）的内宽：上泡 12,12,10,10,8,8,6,6,4,4,2，细腰 2,2，下泡 2,4,4,6,6,8,8,10,10,12,12；中线在 x=38 和 39 之间，细流 2 格宽。
+// 一个循环 4 秒：起点（和减少动态时）上下都有沙、中间一条细流；沙一段一段漏下去，漏完停一会儿，沙漏翻过来（上下压扁再展开：画好的中间帧，都在 x 30–47 的框里），
+// 沙子跟着玻璃翻到上面，翻完贴着上板，细流才重新漏起来，再回到起点。每一帧的底板都落在地面（y=29），翻的时候除外
+const HG_MS = 4000
+const HG_IW = [12, 12, 10, 10, 8, 8, 6, 6, 4, 4, 2, 2, 2, 2, 4, 4, 6, 6, 8, 8, 10, 10, 12, 12]
+const HG_PALETTE: Palette = { P: 'hg-p', G: 'hg-g', S: 'hg-s' }
+// 一帧的行：sand / stream 是玻璃行号（0–23）的 [起, 止) 区间
+const hgRows = (sand: [number, number][], stream?: [number, number]): string[] => [
+  ...Array<string>(2).fill('P'.repeat(18)),
+  ...HG_IW.map((iw, i) => {
+    const pad = '.'.repeat(1 + (12 - iw) / 2)
+    const inner = sand.some(([a, b]) => i >= a && i < b)
+      ? 'S'.repeat(iw)
+      : stream && i >= stream[0] && i < stream[1]
+        ? '.'.repeat((iw - 2) / 2) + 'SS' + '.'.repeat((iw - 2) / 2)
+        : '.'.repeat(iw)
+
+    return `${pad}GG${inner}GG${pad}`
+  }),
+  ...Array<string>(2).fill('P'.repeat(18)),
+]
+// [开始 ms, 画面, 纵向缩放（负数 = 翻过来）]
+const HG_FRAMES: [number, string[], number][] = [
+  [0, hgRows([[5, 11], [23, 24]], [11, 23]), 1],
+  [500, hgRows([[7, 11], [22, 24]], [11, 22]), 1],
+  [1000, hgRows([[8, 11], [21, 24]], [11, 21]), 1],
+  [1500, hgRows([[10, 11], [20, 24]], [11, 20]), 1],
+  [2000, hgRows([[20, 24]]), 1],
+  [2900, hgRows([[20, 24]]), 0.6],
+  [3050, hgRows([[20, 24]]), -0.2],
+  [3200, hgRows([[20, 24]]), -0.6],
+  [3350, hgRows([[3, 11]], [11, 24]), 1],
+]
+// 缩放围绕沙漏的中线 y=16（板外沿 y 2 和 30 的正中）；负数 = 上下翻过来
+const hgAttr = (s: number) => `translate(30 ${16 - 14 * s}) scale(1 ${s})`
+
+export const HOURGLASS =
+  `<g class="scene hourglass" transform="${atPx(0, 0)}">` +
+  `<g transform="translate(0 15)">${spritePath(smallClawd(), SMALL_PALETTE)}</g>` +
+  HG_FRAMES.map(([, rows, s], i) => `<g class="hgf hg${i}" style="--o:${i === 0 ? 1 : 0}"><g transform="${hgAttr(s)}">${spritePath(rows, HG_PALETTE)}</g></g>`).join('') +
+  `</g>`
+
+export const HOURGLASS_STYLE =
+  `.clawd .hourglass{transform-box:view-box;transform-origin:0 0}.hourglass,.hourglass *{shape-rendering:crispEdges}` +
+  // Clawd 站着等：不走、不转身（只对这个场景）
+  `.clawd.mini.working .pace{animation:none}` +
+  // 棕色底板、玻璃壁、金沙：深色底上沙子亮金、玻璃淡蓝灰；浅色底上换深金、深蓝灰和深棕
+  `.hg-p{fill:#A8692F}.hg-g{fill:#B9C4CF}.hg-s{fill:#F2C14E}` +
+  `@media (prefers-color-scheme:light){.hg-p{fill:#7A4A1E}.hg-g{fill:#4E6378}.hg-s{fill:#D89A12}}` +
+  `.hgf{opacity:var(--o,1);animation-duration:${HG_MS}ms;animation-timing-function:steps(1,end);animation-iteration-count:infinite}` +
+  HG_FRAMES.map(([from], i) => {
+    const to = HG_FRAMES[i + 1]?.[0] ?? HG_MS
+    const pct = (ms: number) => +((ms / HG_MS) * 100).toFixed(3)
+
+    return `.hg${i}{animation-name:hg${i}}@keyframes hg${i}{${from === 0 ? '0%' : `0%{--o:0}${pct(from)}%`}{--o:1}${pct(to)}%,100%{--o:0}}`
+  }).join('')
+
 // ───────── 风筝：秋天（非节日）白天空闲时，小号 Clawd 站在地上放风筝 ─────────
 // 单位是 sprite 像素，原点是 Clawd 左缘；小号 Clawd 在 x 12–36，右钳子举在头旁（x 33–35、y 15–18），线从钳子顶端拉到右上方 x=70 的风筝尖。
 // 风筝在 x 63–77，细条左边的冰块墙在 57.25，所以冰块不会盖到风筝，只有线从墙里穿出去
@@ -759,3 +819,115 @@ export const FLOWERS_STYLE =
   flKey('flh0-1', [[0, 2400], [4700, 6000]]) +
   flKey('flh1-2', [[2400, 2900], [4200, 4700]]) +
   flKey('flh2-3', [[2900, 4200]])
+
+// ───────── 「This is fine」：5 小时额度快用完时，Clawd 神色自若地坐在火里 ─────────
+// 每团火是 [左缘 x, 宽, 高, 是否在冰块外]；x 单位是 sprite 像素，0 是 Clawd 左缘。冰块的边在 x −8.5 和 56.5（边线 1.5 宽，画在火上面，最左那团的最后一列被它盖掉 0.25），
+// 「冰外」的火不跨墙，冻在冰里时只画这些。右钳尖在 x=47，热可可杯在 x 43–54、y 13–23，所以右边的火从 x=58 起
+const FIRE_SPECS: [number, number, number, boolean][] = [
+  [-15, 6, 13, true],
+  [-8, 7, 19, false],
+  [58, 8, 18, true],
+  [67, 8, 11, true],
+]
+export const FIRE_MIN_X = Math.min(...FIRE_SPECS.map(f => f[0]))
+export const FIRE_MAX_X = Math.max(...FIRE_SPECS.map(f => f[0] + f[1]))
+export const FIRE_MAX_HEIGHT = Math.max(...FIRE_SPECS.map(f => f[2]))
+export const FIRE_BOXES = FIRE_SPECS.map(([x, w, h, outside]) => ({ x, right: x + w, top: 30 - h, outside }))
+
+/** 一团火的一帧，共 h 行，脚都落在最后一行（y=29），只有尖会动：红色外焰、橙色中焰、黄色焰心，三层叠起来；尖往 lean 的方向歪。
+ *  左右边缘各自按连续的曲线取整，歪的那几帧轮廓才会一格一格平滑地挪。窄火的外焰和中焰各 1 格厚，宽 8 起外焰 2 格，宽 10 起中焰也是 2 格，焰心至少 2 格 */
+function flameRows(w: number, h: number, lean: number, top = 0): string[] {
+  const red = w >= 8 ? 2 : 1
+  const mid = w >= 10 ? 2 : 1
+  const rows = Array.from({ length: h }, (_, i) => {
+    const t = i / (h - 1)
+    const cw = i === h - 1 ? w - 2 : w * Math.min(1, (0.12 + t * 1.15) ** 0.75)
+    const shift = lean * (1 - t) ** 2
+    let left = Math.round((w - cw) / 2 + shift)
+    let right = Math.max(left + 2, Math.round((w + cw) / 2 + shift))
+    if (right > w) [left, right] = [left - (right - w), w]
+    left = Math.max(0, left)
+    const width = right - left
+    const orange = t > 0.18 && width - 2 * red >= 2
+    const yellow = t > 0.45 && width - 2 * (red + mid) >= 2
+    return Array.from({ length: w }, (_, x) => {
+      const k = x - left
+      if (k < 0 || k >= width) return '.'
+      if (yellow && k >= red + mid && k < width - red - mid) return 'Y'
+      if (orange && k >= red && k < width - red) return 'O'
+      return 'R'
+    }).join('')
+  })
+
+  return [...Array<string>(top).fill('.'.repeat(w)), ...rows]
+}
+
+const FIRE_PALETTE: Palette = { R: 'fire-r', O: 'fire-o', Y: 'fire-y' }
+const FIRE_MS = [1000, 900, 1100, 950]
+
+// 三种样子轮流：全高的（也是减少动态时看到的）、矮 2 行歪向右的、矮 1 行歪向左的；矮的帧上面补空行，脚始终在 y=29。每团火的循环长度略不同，邻居不同步
+// inner：false = 画全部；true = 不画冰块里面的那团；字符串 = 冰块要在这个时刻出现，那团火同时消失（和 <g class="ice-block"> 的 <set> 同一个时刻）
+const fireSvg = (inner: boolean | string) =>
+  `<g class="fire" transform="${atPx(0, 0)}">` +
+  FIRE_SPECS.map(([x, w, h, outside], i) => {
+    if (inner === true && !outside) return ''
+    const flame = `<g transform="translate(${x} ${30 - h})">${framesSvg([flameRows(w, h, 0), flameRows(w, h - 2, 2, 2), flameRows(w, h - 1, -2, 1)].map(rows => spritePath(rows, FIRE_PALETTE)), FIRE_MS[i]!)}</g>`
+
+    return typeof inner === 'string' && !outside ? `<g class="fire-in" opacity="1"><set attributeName="opacity" to="0" begin="${inner}" fill="freeze"/>${flame}</g>` : flame
+  }).join('') +
+  `</g>`
+
+/** 四团火；冰块已经在时用 FIRE_BESIDE_ICE（只有冰块外面的那几团），冰块之后才出现时用 fireUntilIce(出现的时刻) */
+export const FIRE = fireSvg(false)
+export const FIRE_BESIDE_ICE = fireSvg(true)
+export const fireUntilIce = (begin: string) => fireSvg(begin)
+
+export const FIRE_STYLE =
+  `.fire{transform-box:view-box;transform-origin:0 0;shape-rendering:crispEdges}` +
+  `.fire-r{fill:#E5381F}.fire-o{fill:#FF8A1F}.fire-y{fill:#FFE45C}` +
+  `@media (prefers-color-scheme:light){.fire-r{fill:#C92A12}.fire-o{fill:#F26A0A}.fire-y{fill:#F7B500}}` +
+  FRAMES_STYLE(3)
+
+// ───────── 充电：5 小时窗口重置之后，小号 Clawd 插着电池充电 ─────────
+// 单位是 sprite 像素，原点是 Clawd 的左缘。小号 Clawd 在 x 0–24（脚踩 y=29），右钳子在 x 21–23、y 20–23，电缆从钳子右边（x 24）拉到电池：
+// 2 格粗，y 21–22，到 x 51。电池 14 宽（x 52–65）、23 高（y 7–29，顶上 2 行是帽），实心 2 格粗的外框，里面四块 8 × 3 的绿块（块间留 1 格，上下各留 1 格）。
+// 闪电在电池右边（x 67–74、y 11–22）。睡着时 Zs 在 x 40–53、y 4–10 一带飘，电池的帽（x 56–61）在它们右边，所以电池放在这么远。电池、电缆和闪电画在 .clawd 外面：睡着时 .clawd 整组半透明，电池要保持原来的浓度
+const CG_PALETTE: Palette = { ...SMALL_PALETTE, K: 'cg-k', G: 'cg-g', Y: 'cg-y' }
+const CG_BATTERY_X = 52
+const CG_BATTERY_Y = 7
+const CG_BLOCK_TOPS = [17, 13, 9, 5] // 相对电池顶边，从下往上
+const CG_MS = 3500
+const cgPct = (ms: number) => +((ms / CG_MS) * 100).toFixed(3)
+// 睡着的眼睛：两条 4 × 2 的横线；醒着用笑眼（RB_BODY）
+const CG_SLEEP_BODY = RB_BODY.map((row, y) => (y === 4 ? rbEyes([]) : y === 5 || y === 6 ? rbEyes([5, 6, 7, 8, 15, 16, 17, 18]) : row))
+const CG_BATTERY = [
+  ...Array<string>(2).fill('....KKKKKK....'),
+  ...Array<string>(2).fill('K'.repeat(14)),
+  ...Array<string>(17).fill('KK' + '.'.repeat(10) + 'KK'),
+  ...Array<string>(2).fill('K'.repeat(14)),
+]
+const CG_BOLT = ['.....YYY', '....YYY.', '...YYY..', '..YYYYYY', '.....YY.', '....YY..', '...YY...', '...Y....']
+
+/** 小号 Clawd（放在 .clawd 里面，睡着时跟着变淡） */
+export const chargeClawd = (asleep: boolean) =>
+  `<g class="charge-clawd" transform="${atPx(0, 0)}"><g transform="translate(0 15)">${spritePath(asleep ? CG_SLEEP_BODY : RB_BODY, SMALL_PALETTE)}` +
+  `<g transform="translate(0 5)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g><g transform="translate(21 5)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g></g>`
+
+/** 电缆、电池和闪电；第 0 块在最下面。一个循环 3.5 秒：起点（和减少动态时）四块都在，保持 1.5 秒，然后清空，每半秒多一块 */
+export const CHARGE =
+  `<g class="scene charge" transform="${atPx(0, 0)}">` +
+  `<g transform="translate(24 21)">${spritePath(['K'.repeat(28), 'K'.repeat(28)], CG_PALETTE)}</g>` +
+  `<g transform="translate(${CG_BATTERY_X} ${CG_BATTERY_Y})">${spritePath(CG_BATTERY, CG_PALETTE)}` +
+  CG_BLOCK_TOPS.map((top, i) => `<g class="cgb cg${i}"><g transform="translate(3 ${top})">${spritePath(Array<string>(3).fill('G'.repeat(8)), CG_PALETTE)}</g></g>`).join('') +
+  `</g>` +
+  `<g transform="translate(67 11)">${spritePath(CG_BOLT, CG_PALETTE)}</g>` +
+  `</g>`
+
+export const CHARGE_STYLE =
+  `.charge-clawd,.charge{transform-box:view-box;transform-origin:0 0;shape-rendering:crispEdges}` +
+  `.cg-k{fill:#D9D4C7}.cg-g{fill:#4CD27A}.cg-y{fill:#FFD43B}` +
+  `@media (prefers-color-scheme:light){.cg-k{fill:#3F3B36}.cg-g{fill:#1F9D55}.cg-y{fill:#D99A00}}` +
+  `.cgb{opacity:var(--o,1)}` +
+  [0, 1, 2, 3].map(i => `.cg${i}{animation:cg${i} ${CG_MS}ms steps(1,end) infinite}`).join('') +
+  // 第 i 块在 1.5 秒时消失，在 2 + 0.5 i 秒回来
+  [0, 1, 2, 3].map(i => `@keyframes cg${i}{0%{--o:1}${cgPct(1500)}%{--o:0}${cgPct(2000 + 500 * i)}%,100%{--o:1}}`).join('')

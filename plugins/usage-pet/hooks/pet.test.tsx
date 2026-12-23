@@ -1500,3 +1500,166 @@ test('红笔：提示被丢弃时，它开始的审代码也收回', ZH, async (
   await ui.redraw()
   expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toContain('class="scene review"')
 })
+
+// ───────── Hourglass: a main-conversation Bash / PowerShell call that has run for a minute ─────────
+
+type Hold = { release: () => void; fail: () => void }
+
+async function hourglassHarness($: Parameters<TestBody>[0], on: Parameters<TestBody>[1]) {
+  const holds = new Map<string, Hold>()
+  const writes: boolean[] = []
+  const { clock } = await start($, on, {}, on => {
+    on('state.set', ($, e, next) => {
+      if (e.key === 'waiting') writes.push(e.value as boolean)
+
+      return next(e)
+    })
+    // A command with `wait:` in it is held until release() or fail(); `deny` is refused
+    on('tool.call', async (_$, e) => {
+      const command = String((e as unknown as { command?: unknown }).command ?? '')
+      if (command === 'deny') return { deny: 'no' } as never
+      if (command.includes('wait:')) {
+        await new Promise<void>((resolve, reject) => holds.set(command, { release: resolve, fail: () => reject(new Error('boom')) }))
+      }
+
+      return { result: {} as never }
+    })
+  })
+  await clock.advance(600)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true } })
+  const source = async () => {
+    await clock.advance(600)
+    await ui.redraw()
+
+    return String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+  }
+  const glass = async () => (await source()).includes('class="scene hourglass"')
+  // Starts a held call; the promise settles with the call
+  const hold = (name: string, extra: Record<string, unknown> = {}) => {
+    const command = String(extra.command ?? `wait:${name}`)
+    const call = $.tool.call({ tool: 'Bash', command, ...extra } as never).catch(() => undefined)
+    const release = async () => {
+      holds.get(command)!.release()
+      await call
+    }
+    const fail = async () => {
+      holds.get(command)!.fail()
+      await call
+    }
+
+    return { call, release, fail }
+  }
+
+  return { clock, writes, glass, source, hold }
+}
+
+test('沙漏：59 秒没有，60 秒出现，命令结束就收回；不到 60 秒的命令不写状态、画面不变', ZH, async ($, on) => {
+  const { clock, writes, glass, source, hold } = await hourglassHarness($, on)
+  const before = await source()
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
+  await $.tool.call({ tool: 'PowerShell', command: 'dir' } as never)
+  expect(writes).toEqual([])
+  expect(await source()).toBe(before)
+
+  const slow = hold('a')
+  await clock.advance(58_000)
+  expect(await glass()).toBe(false) // +600 ms: 58.6 s
+  await clock.advance(399)
+  expect(writes).toEqual([])
+  await clock.advance(1)
+  expect(writes).toEqual([])
+  await clock.advance(1_000 - 1)
+  expect(writes).toEqual([])
+  await clock.advance(1)
+  expect(writes).toEqual([true])
+  expect(await glass()).toBe(true)
+  await slow.release()
+  expect(writes).toEqual([true, false])
+  expect(await glass()).toBe(false)
+  expect(await source()).toBe(before)
+})
+
+test('沙漏：命令失败、被拒绝或抛错（满一分钟之后）都收回，timer 也不再触发', ZH, async ($, on) => {
+  const { clock, writes, glass, hold } = await hourglassHarness($, on)
+  const failing = hold('f')
+  await clock.advance(60_000)
+  expect(await glass()).toBe(true)
+  await failing.fail()
+  expect(writes).toEqual([true, false])
+  expect(await glass()).toBe(false)
+
+  // denied at once: never counted, however long we wait afterwards
+  await $.tool.call({ tool: 'Bash', command: 'deny' } as never)
+  await clock.advance(120_000)
+  expect(writes).toEqual([true, false])
+
+  // a call that settles right as its minute is up leaves nothing behind
+  const edge = hold('e')
+  await clock.advance(59_999)
+  await edge.release()
+  await clock.advance(5_000)
+  expect(writes).toEqual([true, false])
+  expect(await glass()).toBe(false)
+})
+
+test('沙漏：两条长命令并行，一条结束后仍在，最后一条结束才收回', ZH, async ($, on) => {
+  const { clock, writes, glass, hold } = await hourglassHarness($, on)
+  const a = hold('a')
+  await clock.advance(30_000)
+  const b = hold('b', { tool: 'PowerShell' })
+  await clock.advance(30_000)
+  expect(writes).toEqual([true])
+  await clock.advance(30_000)
+  expect(await glass()).toBe(true)
+  await a.release()
+  expect(writes).toEqual([true])
+  expect(await glass()).toBe(true)
+  await b.release()
+  expect(writes).toEqual([true, false])
+  expect(await glass()).toBe(false)
+})
+
+test('沙漏：子代理的命令、别的工具、一闪而过的后台命令都不算；审代码的命令显示红笔而不是沙漏', ZH, async ($, on) => {
+  const { clock, writes, glass, hold, source } = await hourglassHarness($, on)
+  const sub = hold('s', { agentId: 'sub-1' })
+  const read = hold('r', { tool: 'Read' })
+  await clock.advance(120_000)
+  expect(writes).toEqual([])
+  expect(await glass()).toBe(false)
+  await sub.release()
+  await read.release()
+  // a command that returns at once (sent to the background) never reaches a minute
+  await $.tool.call({ tool: 'Bash', command: 'sleep 600', run_in_background: true } as never)
+  await clock.advance(120_000)
+  expect(writes).toEqual([])
+
+  const review = hold('x', { command: 'gh pr diff 1 # wait:x' })
+  await clock.advance(60_000)
+  expect(writes).toEqual([true])
+  const svg = await source()
+  expect(svg).toContain('class="scene review"')
+  expect(svg).not.toContain('class="scene hourglass"')
+  await review.release()
+  expect(writes).toEqual([true, false])
+})
+
+test('沙漏：新会话清掉一切；会话前开始的命令在会话后结束也不再点亮', ZH, async ($, on) => {
+  const { clock, writes, glass, hold } = await hourglassHarness($, on)
+  const old = hold('old')
+  await clock.advance(60_000)
+  expect(writes).toEqual([true])
+  await $.session.start(START as never)
+  expect(writes).toEqual([true, false])
+  await old.release()
+  expect(writes).toEqual([true, false])
+  expect(await glass()).toBe(false)
+
+  // its timer was dropped with the session: waiting a minute after the new session starts does nothing
+  const early = hold('early')
+  await clock.advance(30_000)
+  await $.session.start(START as never)
+  await clock.advance(120_000)
+  expect(writes).toEqual([true, false])
+  await early.release()
+  expect(writes).toEqual([true, false])
+})

@@ -45,6 +45,8 @@ const agentsRef = { plugin: 'usage-pet', key: 'agents' } as const
 const askRef = { plugin: 'usage-pet', key: 'ask' } as const
 const warmRef = { plugin: 'usage-pet', key: 'warm' } as const
 const reviewRef = { plugin: 'usage-pet', key: 'review' } as const
+const resetRef = { plugin: 'usage-pet', key: 'reset' } as const
+const waitingRef = { plugin: 'usage-pet', key: 'waiting' } as const
 const weekRef = { plugin: 'usage-pet', key: 'week' } as const
 
 const barsAtom = atom(barsRef, { from: null, to: null } as Bars) as UsagePetAtom<'bars', Bars>
@@ -87,6 +89,8 @@ const TANTRUM_WINDOW_MS = 20 * 60000
 // The last main-conversation test run failed (kept even when a more important state hid its reaction); a pass after it is a comeback
 let lastTestFailed = false
 let sleepTimer: Timer | undefined
+let resetTimer: Timer | undefined
+let resetGeneration = 0
 let sleepGeneration = 0
 let lastActivityAt = 0
 let mainTurnActive = false
@@ -156,6 +160,8 @@ function readUsagePetAtom($: EngineInterface, key: UsagePetAtomKey) {
     case 'ask': return $.state.get(askRef)
     case 'warm': return $.state.get(warmRef)
     case 'review': return $.state.get(reviewRef)
+    case 'reset': return $.state.get(resetRef)
+    case 'waiting': return $.state.get(waitingRef)
     case 'week': return $.state.get(weekRef)
   }
 }
@@ -172,6 +178,8 @@ function writeUsagePetAtom($: EngineInterface, key: UsagePetAtomKey, value: unkn
     case 'ask': return $.state.set(askRef, value as number, { ifVersion: version })
     case 'warm': return $.state.set(warmRef, value as number, { ifVersion: version })
     case 'review': return $.state.set(reviewRef, value as boolean, { ifVersion: version })
+    case 'reset': return $.state.set(resetRef, value as number, { ifVersion: version })
+    case 'waiting': return $.state.set(waitingRef, value as boolean, { ifVersion: version })
     case 'week': return $.state.set(weekRef, value as Week, { ifVersion: version })
   }
 }
@@ -521,6 +529,69 @@ const askAtom = atom(askRef, 0) as UsagePetAtom<'ask', number>
 const warmAtom = atom(warmRef, 0) as UsagePetAtom<'warm', number>
 // The main conversation is reviewing code (a review skill or command ran): from then until its turn ends the strip shows the red pen
 const reviewAtom = atom(reviewRef, false) as UsagePetAtom<'review', boolean>
+// The 5-hour reset time (ms) the last timer fired for. Nothing else reads the value: writing it makes the strip render again, so a fire that was on at 98%+ goes out
+const resetAtom = atom(resetRef, 0) as UsagePetAtom<'reset', number>
+
+function cancelResetTimer() {
+  resetGeneration++
+  resetTimer?.cancel()
+  resetTimer = undefined
+}
+
+// One timer at the 5-hour reset time + 1 s, only while the reading is 90%+ and the reset is still ahead; a new reading or a new session replaces it
+async function armResetTimer($: EngineInterface, session: Window | undefined) {
+  cancelResetTimer()
+  const at = session && session.percent >= 90 && session.resetsAt ? Date.parse(session.resetsAt) : NaN
+  if (!Number.isFinite(at)) return
+  const now = await clockNow($)
+  if (at <= now) return
+  const remaining = at + 1000 - now
+  const generation = resetGeneration
+  try {
+    resetTimer = $.clock.after(remaining, () => {
+      if (generation !== resetGeneration) return
+      resetTimer = undefined
+      void safeBookkeeping($, 'reset timer redraw failed', async () => {
+        await updateIfChanged($, resetAtom, () => at)
+      })
+    })
+  } catch {
+    resetTimer = undefined
+  }
+}
+
+// A main-conversation Bash or PowerShell call that has run for LONG_COMMAND_MS counts as long; the hourglass shows while at least one does
+const LONG_COMMAND_MS = 60_000
+const waitingAtom = atom(waitingRef, false) as UsagePetAtom<'waiting', boolean>
+const longCalls = new Set<number>()
+const callTimers = new Map<number, Timer>()
+let callId = 0
+let callGeneration = 0
+let waitingQueue: Promise<unknown> = Promise.resolve()
+
+// Queued so that a write computed from an older set can never land after a newer one
+function syncWaiting($: EngineInterface) {
+  return (waitingQueue = waitingQueue.then(() =>
+    safeBookkeeping($, 'waiting state update failed', async () => {
+      await updateIfChanged($, waitingAtom, () => longCalls.size > 0)
+    }),
+  ))
+}
+
+function dropLongCalls() {
+  callGeneration++
+  const timers = [...callTimers.values()]
+  callTimers.clear()
+  longCalls.clear()
+  // One bad timer must not stop the rest of loadSession
+  for (const timer of timers) {
+    try {
+      timer.cancel()
+    } catch {
+      // already gone
+    }
+  }
+}
 
 async function setReviewing($: EngineInterface, on: boolean) {
   await safeBookkeeping($, 'review state update failed', async () => {
@@ -775,6 +846,7 @@ async function record($: EngineInterface, snap: Omit<Snap, 'fable'> & { fable?: 
   if (changed) {
     $.clock.after(1300, () => void updateIfChanged($, barsAtom, bars => (sameSnap(bars.from, bars.to) ? bars : { from: bars.to, to: bars.to })))
   }
+  await armResetTimer($, full.session)
   await syncStatus($)
 }
 
@@ -1106,7 +1178,7 @@ function requestAgentRefresh($: EngineInterface) {
 }
 
 // now 来自 $.clock.now()：测试里能把日期拨到万圣节前后
-function petView(pet: Pet, lang: Lang, halloween = false, askSince = 0, now = 0, seasonal = true, reviewing = false): PetView {
+function petView(pet: Pet, lang: Lang, halloween = false, askSince = 0, now = 0, seasonal = true, reviewing = false, waiting = false): PetView {
   const level = levelOf(pet.xp)
   const since = now - askSince - ASK_DELAY_MS
   const askAgo = halloween && askSince > 0 && since < ASK_WINDOW_MS ? since / 1000 : undefined
@@ -1114,7 +1186,7 @@ function petView(pet: Pet, lang: Lang, halloween = false, askSince = 0, now = 0,
 
   const mood = moodAt(new Date(now), seasonal)
 
-  return { level, title: askAgo === undefined ? title : `${T[lang].askCandy} · ${title}`, halloween, askAgo, ...(mood ? { mood } : {}), ...(reviewing ? { reviewing: true as const } : {}) }
+  return { level, title: askAgo === undefined ? title : `${T[lang].askCandy} · ${title}`, halloween, askAgo, ...(mood ? { mood } : {}), ...(reviewing ? { reviewing: true as const } : {}), ...(waiting ? { waiting: true as const } : {}) }
 }
 
 function truncateAgentDescription(description: string): string {
@@ -1250,6 +1322,9 @@ async function loadSession($: EngineInterface, choice: LangChoice, registerComma
     await updateIfChanged($, agentsAtom, () => EMPTY_AGENTS)
   })
   await setReviewing($, false)
+  dropLongCalls()
+  await syncWaiting($)
+  cancelResetTimer()
   compactThresholdSnapshot = undefined
   mainTurnActive = false
   lastTestFailed = false
@@ -1561,9 +1636,35 @@ export const register: Register = (on, options) => {
         e.tool === 'Skill' ? typeof input.skill === 'string' && isReviewSkill(input.skill) : (e.tool === 'Bash' || e.tool === 'PowerShell') && isReviewCommand(String(input.command ?? ''))
       if (e.agentId === undefined && reviews) await setReviewing($, true)
     })
+    const id = ++callId
+    const generation = callGeneration
+    if (e.agentId === undefined && (e.tool === 'Bash' || e.tool === 'PowerShell')) {
+      try {
+        callTimers.set(
+          id,
+          $.clock.after(LONG_COMMAND_MS, () => {
+            if (generation !== callGeneration || !callTimers.delete(id)) return
+            longCalls.add(id)
+            void syncWaiting($)
+          }),
+        )
+      } catch {
+        // No timer, no hourglass; the command still runs
+      }
+    }
     try {
       ran = await next(e)
     } finally {
+      // First, before anything that can throw: a denied, failed or thrown call must never leave the hourglass on
+      const timer = callTimers.get(id)
+      callTimers.delete(id)
+      const wasLong = longCalls.delete(id)
+      try {
+        timer?.cancel()
+      } catch {
+        // A failing cancel must not replace the tool's own result or error
+      }
+      if (wasLong) await syncWaiting($)
       await safeBookkeeping($, 'tool.call cleanup failed', async () => {
         if (burst && burstCall !== undefined) await finishToolCallActivity($, burst, burstCall)
         const permission = pendingPermission
@@ -1688,7 +1789,9 @@ export const register: Register = (on, options) => {
       const bars = await read($, barsAtom)
       const lang = await langOf($, choice)
       const now = await clockNow($)
-      const pet = petView(await read($, petAtom), lang, seasonal && isHalloween(new Date(now)), await read($, askAtom), now, seasonal, await read($, reviewAtom))
+      const pet = petView(await read($, petAtom), lang, seasonal && isHalloween(new Date(now)), await read($, askAtom), now, seasonal, await read($, reviewAtom), await read($, waitingAtom))
+      // Read only so that the reset timer's write redraws the strip
+      await read($, resetAtom)
 
       if (e.surface === 'desktop') {
         // 桌面端的 Client 在 2.1.286 上一律 10 秒超时（缺 CSP nonce，同见 #99211），所以桌面只用 Svg
@@ -1726,7 +1829,7 @@ export const register: Register = (on, options) => {
           const title = escapeTitleXml(titleLines.join('\n'))
           parts.clawd = parts.clawd.replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
         }
-        const clawdKey = `${warmAt}|${parts.clawd.replace(/(class="ice-block"[^>]*><set [^>]*begin=")[^"]*/, '$1')}`
+        const clawdKey = `${warmAt}|${parts.clawd.replace(/(class="ice-block"[^>]*><set [^>]*begin=")[^"]*/, '$1').replace(/(class="fire-in"[^>]*><set [^>]*begin=")[^"]*/, '$1')}`
         let clawdSource = parts.clawd
         if (previousClawdSvg?.key === clawdKey && now >= previousClawdSvg.createdAt && now - previousClawdSvg.createdAt < GAUGE_SOURCE_MEMO_MAX_AGE_MS) {
           clawdSource = previousClawdSvg.clawd
