@@ -1,8 +1,8 @@
 import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
-import { isSpringDay, isWinterDay, type Mood } from './mood'
+import { isAutumnDay, isSpringDay, isWinterDay, type Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
-import { BELL, COCOA, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, SCENE_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
+import { BELL, COCOA, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, RAINBOW, RAINBOW_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -80,6 +80,7 @@ const ACTIVITY_PIXELS: Record<ToolIcon, string[]> = {
   bang: ['...R...', '...R...', '...R...', '...R...', '...R...', '.......', '...R...'],
   question: ['..AAA..', '.A...A.', '.....A.', '....A..', '...A...', '.......', '...A...'],
   check: ['......G', '.....G.', 'G...G..', '.G.G...', '..GG...', '.......', '.......'],
+  bulb: ['..LLL..', '.LHLLL.', '.LHLLL.', '.LLLLL.', '..LLL..', '..EEE..', '...E...'],
   cross: ['R.....R', '.R...R.', '..R.R..', '...R...', '..R.R..', '.R...R.', 'R.....R'],
 }
 
@@ -94,6 +95,9 @@ const ACTIVITY_COLORS: Record<string, string> = {
   S: '#F0EEE6',
   R: '#E5484D',
   A: '#F2C14E',
+  L: '#FFD24D',
+  H: '#FFF3B8',
+  E: '#8C8A84',
 }
 
 const SLEEP_Z_PIXELS = ['ZZZZ', '...Z', '..Z.', '.Z..', 'ZZZZ']
@@ -219,8 +223,13 @@ const HOLIDAY_ITEMS: Partial<Record<NonNullable<Mood['holiday']>, string>> = {
     `<rect x="1.1" y=".1" width=".4" height=".5" class="mood-string-fill"/></g>`,
 }
 
-function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind']): string {
+// 秋天（非节日）10:00–16:00 空闲时放风筝：小号 Clawd、风筝、影子和样式都只看这一处。额度告急（出汗）和万圣节不放
+const hasKite = (mood: Mood | undefined, pose: Activity['kind'] | undefined, isStressed: boolean, isHalloween: boolean) =>
+  isAutumnDay(mood) && mood?.timeOfDay === 'day' && (pose === undefined || pose === 'idle') && !isStressed && !isHalloween
+
+function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind'], kite = false): string {
   if (!mood) return ''
+  if (kite) return KITE
   // 圣诞节：完成举礼物，睡着什么都不拿（保留原行为），其余摇铃铛
   if (mood.holiday === 'christmas' && pose !== 'sleep') return pose === 'done' ? GIFT : BELL
 
@@ -708,11 +717,25 @@ function isClawdWorking(isWorking: boolean, activity?: Activity): boolean {
 }
 
 // 冬天（非节日）干活时穿冰鞋滑冰；额度告急照滑，只是多出汗珠
-const hasSkates = (clawdWorking: boolean, pet?: PetView) => clawdWorking && isWinterDay(pet?.mood)
+// 画了小场景时 Clawd 不穿冰鞋
+const hasSkates = (clawdWorking: boolean, pet?: PetView, scene?: WorkingScene) => clawdWorking && !scene && isWinterDay(pet?.mood)
 
-// 圣诞节干活时坐雪橇；额度告急（出汗）时仍是普通 Clawd
-const hasSleigh = (clawdWorking: boolean, isStressed: boolean, pet?: PetView) =>
-  clawdWorking && !isStressed && pet?.mood?.holiday === 'christmas'
+export type WorkingScene = 'juggle' | 'sleigh' | 'snowboard'
+
+const SCENE_SVG: Record<WorkingScene, string> = { juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD }
+const SCENE_STYLES: Record<WorkingScene, string> = { juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE }
+
+// 干活时的半尺寸场景，身子、影子、冰鞋和样式都只看这一处：两个以上子代理时杂耍（万圣节的幽灵优先），圣诞节坐雪橇，冬天偶数日滑雪板；额度告急（出汗）时仍是普通 Clawd
+export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: PetView | undefined, agents: number): WorkingScene | undefined =>
+  !clawdWorking || isStressed
+    ? undefined
+    : agents >= 2 && pet?.halloween !== true
+      ? 'juggle'
+      : pet?.mood?.holiday === 'christmas'
+        ? 'sleigh'
+        : isWinterDay(pet?.mood) && pet?.mood?.snowboard
+          ? 'snowboard'
+          : undefined
 
 // freezeMs：冰块几毫秒后出现（≤ 0 = 已经在冰里）；shatterMs：碎开已经播了多久
 type IceView = { freezeMs?: number; shatterMs?: number }
@@ -749,7 +772,9 @@ function clawd(
   const isSleeping = pose === 'sleep'
   const isDone = pose === 'done'
   const reactionFace = reactionFaceSvg(reaction)
-  const skating = hasSkates(clawdWorking, pet)
+  const scene = workingScene(clawdWorking, isStressed, pet, agentCount)
+  const rainbow = reaction === 'comeback'
+  const skating = hasSkates(clawdWorking, pet, scene)
   const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, true, skating)
   const sleepEyes = isSleeping ? `<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>` : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
@@ -761,7 +786,8 @@ function clawd(
       // 额度告急时左边再加一滴，和右边错开半拍，交替往下滴
       (isStressed ? `<path class="sweat" style="animation-delay:-.75s" d="M1.1-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` : '')
     : ''
-  const moodEffects = moodEffectsSvg(mood, pose)
+  const kite = hasKite(mood, pose, isStressed, isHalloween)
+  const moodEffects = moodEffectsSvg(mood, pose, kite)
 
   const hearts = [
     [-2.4, 5.6, '0s', -0.8],
@@ -788,7 +814,6 @@ function clawd(
     )
   }).join('')
 
-  const sleigh = hasSleigh(clawdWorking, isStressed, pet)
   const hopClass = didChange || isDone ? 'hop once' : isSleeping ? 'hop sleep' : clawdWorking ? 'hop' : 'hop idle'
 
   // 冰块画在 .clawd 外面：睡着时 .clawd 整组半透明，冰要保持原来的浓度。汗珠跟着挪出来，盖在冰上
@@ -808,12 +833,12 @@ function clawd(
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
-    (skating ? SKATE_ICE + SKATE_CHIPS : sleigh ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
+    (skating ? SKATE_ICE + SKATE_CHIPS : scene || kite || rainbow ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
     // 绕 x=8 镜像 = 平移 16 再水平翻转；两个动画叠加，discrete 让朝向瞬间切换
     `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
-    (sleigh ? SLEIGH : `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>`) +
+    (rainbow ? RAINBOW : kite ? KITE_CLAWD : scene ? SCENE_SVG[scene] : `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>`) +
     `</g></g>` +
     `</g>` +
     (frozen ? '' : sweat) +
@@ -947,7 +972,8 @@ const HALLOWEEN_STYLE =
 const ACTIVITY_STYLE =
   `.activity-icon{shape-rendering:crispEdges}` +
   Object.entries(ACTIVITY_COLORS).map(([code, color]) => `.activity-pixel.pixel-${code.toLowerCase()}{fill:${color}}`).join('') +
-  `@media (prefers-color-scheme:light){.activity-pixel.pixel-w,.activity-pixel.pixel-s{fill:#4D4A43}.activity-pixel.pixel-n{fill:#E8E5DC}.activity-pixel.pixel-t{fill:#377C60}.activity-pixel.pixel-p{fill:#A84F35}.activity-pixel.pixel-y,.activity-pixel.pixel-a{fill:#8A5B00}.activity-pixel.pixel-g{fill:#4B765D}.activity-pixel.pixel-b{fill:#3C6F92}}` +
+  `@media (prefers-color-scheme:light){.activity-pixel.pixel-w,.activity-pixel.pixel-s{fill:#4D4A43}.activity-pixel.pixel-n{fill:#E8E5DC}.activity-pixel.pixel-t{fill:#377C60}.activity-pixel.pixel-p{fill:#A84F35}.activity-pixel.pixel-y,.activity-pixel.pixel-a{fill:#8A5B00}.activity-pixel.pixel-g{fill:#4B765D}.activity-pixel.pixel-b{fill:#3C6F92}.activity-pixel.pixel-l{fill:#C78500}.activity-pixel.pixel-h{fill:#FFE9A0}}` +
+  `.activity-pixel.pixel-l,.activity-pixel.pixel-h{opacity:var(--o,1);animation:bulb-glow 1.6s ease-in-out infinite alternate}@keyframes bulb-glow{from{--o:1}to{--o:.55}}` +
   `.activity-spinner{transform-box:fill-box;transform-origin:center;transform:rotate(calc(var(--r,0)*1deg));animation:activity-spin .9s steps(8) infinite}@keyframes activity-spin{to{--r:360}}`
 const NEEDS_STYLE =
   `.needs-you .eyes{opacity:1;animation:none;transform:scale(1.25);transform-origin:center}.needs-you .shades{opacity:0;animation:none}.needs-you .hop{animation:needs-hop .85s steps(1,end) infinite}.needs-you .activity-icon{opacity:var(--o,1);animation:needs-blink .7s steps(2,end) infinite}` +
@@ -1003,7 +1029,8 @@ function activityStyle(activity?: Activity, showIcon = true): string {
     (activity.kind === 'compacting' ? COMPACTING_STYLE : '') +
     (activity.kind === 'sleep' ? SLEEP_STYLE : '') +
     (activity.kind === 'reaction' ? REACTION_STYLE : '') +
-    (activity.kind === 'reaction' && activity.reaction === 'test-fail' ? SWEAT_STYLE : '')
+    (activity.kind === 'reaction' && activity.reaction === 'test-fail' ? SWEAT_STYLE : '') +
+    (activity.kind === 'reaction' && activity.reaction === 'comeback' ? RAINBOW_STYLE : '')
   )
 }
 
@@ -1303,13 +1330,19 @@ export function bandSvgParts(
   // 扫光的亮带数：没开是 0，平时 1 道，有子代理在跑时 2 道
   const sweepBands = showDither && dither === 'sweep' ? (agents > 0 ? 2 : 1) : 0
   // The host's live working flag outranks a lingering done/sleep pose.
-  const displayActivity: Activity | undefined =
+  const livePose: Activity | undefined =
     isWorking && (activity?.kind === 'done' || activity?.kind === 'sleep') ? { kind: 'working' } : activity
+  // Working with no tool running: a lightbulb takes the tool icon's spot
+  const hasBulb = isWorking && (!livePose || livePose.kind === 'idle' || (livePose.kind === 'working' && !livePose.icon))
   const { from, to } = bars
+  const isStressed = Math.max(to?.session?.percent ?? 0, to?.weekly?.percent ?? 0, to?.fable?.percent ?? 0) >= 90
+  // At 90%+ no half-scale scene is drawn: a comeback is the plain test-pass picture
+  const displayActivity: Activity | undefined = hasBulb
+    ? { kind: 'working', icon: 'bulb' }
+    : isStressed && livePose?.reaction === 'comeback' ? { ...livePose, reaction: 'test-pass' } : livePose
   // $.state 存取会序列化，from/to 永远是两个对象，必须比内容
   const isChanged = JSON.stringify(from) !== JSON.stringify(to)
   const isFirst = from === null
-  const isStressed = Math.max(to?.session?.percent ?? 0, to?.weekly?.percent ?? 0, to?.fable?.percent ?? 0) >= 90
   // 放松模式（@Joshua_WD 的点子）：缓存命中 ≥90% 且额度没告急 → 戴墨镜、呼吸变慢
   const isChill = !isStressed && (to?.cache?.rate ?? 0) >= 90
   const t = T[lang]
@@ -1431,6 +1464,8 @@ export function bandSvgParts(
     (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '') +
     (sweepBands ? sweepStyle(width, cut, sweepBands) : '')
 
+  const working = isClawdWorking(isWorking, displayActivity)
+  const scene = workingScene(working, isStressed, pet, agents)
   const clawdStyle =
     STYLE +
     MINI_CLAWD_STYLE +
@@ -1439,8 +1474,11 @@ export function bandSvgParts(
     (mood ? MOOD_STYLE : '') +
     (moodEffectsSvg(mood, displayActivity?.kind) === SNOWMAN ? SNOWMAN_STYLE : '') +
     (moodEffectsSvg(mood, displayActivity?.kind) === FLOWERS ? FLOWERS_STYLE : '') +
-    (hasSkates(isClawdWorking(isWorking, displayActivity), pet) ? SKATES_STYLE : '') +
-    (hasSleigh(isClawdWorking(isWorking, displayActivity), isStressed, pet) ? SCENE_STYLE + FRAMES_STYLE(4) : '') +
+    (hasSkates(working, pet, scene) ? SKATES_STYLE : '') +
+    (hasKite(mood, displayActivity?.kind, isStressed, pet?.halloween === true) ? KITE_STYLE : '') +
+    // 场景可能画得比 Clawd 窄：转身的轴要按整张画布算（x=8 格），按内容框算会绕错位置、跳到一边
+    (scene ? '.clawd .pace{transform-box:view-box}' : '') +
+    (scene ? SCENE_STYLES[scene] : '') +
     (ice ? ICE_STYLE : '') +
     (pet?.halloween ? HALLOWEEN_STYLE : '') +
     (showDither ? DITHER_STYLE : '') +

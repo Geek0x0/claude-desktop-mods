@@ -1,7 +1,7 @@
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn'
 export type TimeOfDay = 'morning' | 'day' | 'evening' | 'night'
 export type HolidayMood = 'christmas' | 'new-year' | 'spring-festival' | 'dragon-boat' | 'mid-autumn'
-export type Mood = { season: Season; timeOfDay?: TimeOfDay; holiday?: HolidayMood }
+export type Mood = { season: Season; timeOfDay?: TimeOfDay; holiday?: HolidayMood; snowboard?: true }
 
 // Lunar month/day via the runtime's Chinese calendar; leap months ("5bis") and any failure give undefined.
 function lunarOf(date: Date): { month: number; day: number } | undefined {
@@ -32,6 +32,9 @@ export const isWinterDay = (mood?: Mood): boolean => mood?.season === 'winter' &
 /** Spring and no holiday: the flower scenes. */
 export const isSpringDay = (mood?: Mood): boolean => mood?.season === 'spring' && mood.holiday === undefined
 
+/** Autumn and no holiday: the kite scene. */
+export const isAutumnDay = (mood?: Mood): boolean => mood?.season === 'autumn' && mood.holiday === undefined
+
 // Date uses the host's local timezone, matching the clock-based Halloween check.
 export function moodAt(date: Date, seasonal = true): Mood | undefined {
   if (!seasonal) return undefined
@@ -51,6 +54,9 @@ export function moodAt(date: Date, seasonal = true): Mood | undefined {
     const lunar = lunarHoliday(date)
     if (lunar) mood.holiday = lunar
   }
+
+  // Even days of a plain winter day: snowboarding instead of ice skating while Claude works
+  if (season === 'winter' && mood.holiday === undefined && day % 2 === 0) mood.snowboard = true
 
   return mood
 }

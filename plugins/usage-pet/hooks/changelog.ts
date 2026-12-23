@@ -6,6 +6,27 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.10.0',
+    notes: {
+      zh: [
+        '新增灯泡：Claude 干活、没有工具在跑时，出现在平时工具图标的位置；全年有效，不受 `seasonal` 控制',
+        '新增杂耍：有两个或以上子代理在跑时，半尺寸的 Clawd 抛三个球；全年有效，不受 `seasonal` 控制，取代雪橇、滑冰和滑雪，但不取代万圣节的幽灵',
+        '新增滑雪：冬天（节日除外）Claude 干活时，双日踩滑雪板，单日照旧滑冰；`seasonal: off` 关闭',
+        '新增风筝：9 月到 11 月（节日和万圣节除外），空闲的 10:00–16:00 放风筝；`seasonal: off` 关闭',
+        '新增彩虹：主对话的测试在上次失败后通过时，用彩虹取代平时的彩带，持续 6 秒；全年有效，不受 `seasonal` 控制',
+        '额度达到 90% 时不画这四个半尺寸场景：显示全尺寸、冒汗的 Clawd，冬天的双日他照常滑冰',
+      ],
+      en: [
+        'New lightbulb: while Claude works and no tool is running, it shows where the tool icon normally is; it applies all year and `seasonal` does not control it',
+        'New juggling: while Claude works with two or more subagents, a half-size Clawd juggles three balls; it applies all year, `seasonal` does not control it, and it takes the place of the sleigh, skating and snowboarding, but not of the Halloween ghost',
+        'New snowboarding: in winter outside the holidays, while Claude works, he rides a snowboard on even days of the month and ice-skates as before on odd days; `seasonal: off` turns it off',
+        'New kite: September to November outside holidays and Halloween, he flies a kite when idle from 10:00 to 16:00; `seasonal: off` turns it off',
+        'New rainbow: when the main conversation\'s tests pass after they last failed, a rainbow replaces the usual confetti for 6 seconds; it applies all year and `seasonal` does not control it',
+        'At 90%+ of a limit none of the four half-size scenes is drawn: full-size Clawd with sweat shows, and on even winter days he skates',
+      ],
+    },
+  },
+  {
     version: '2.9.0',
     notes: {
       zh: [

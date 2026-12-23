@@ -928,6 +928,97 @@ test('测试工具结果：通过和失败显示六秒反应，安装命令不�
   expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toMatch(/class="clawd[^\"]*\breaction\b/)
 })
 
+test('彩虹：失败之后的第一次通过是 comeback，其他情况都是普通的 test-pass', ZH, async ($, on) => {
+  const results: Record<string, { stdout: string; stderr: string; exitCode: number }> = {
+    pass: { stdout: '4 passed', stderr: '', exitCode: 0 },
+    fail: { stdout: '2 failed', stderr: '', exitCode: 1 },
+  }
+  let next = 'pass'
+  const { clock } = await start($, on, {}, on => {
+    on('tool.call', ($, e) => {
+      if (e.tool !== 'Bash') return { result: 'boom' as never, isError: true }
+      if (e.command === 'npm test') return { result: results[next] as never }
+
+      return { result: {} as never }
+    })
+  })
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+  const look = async (tool: string, command: string, outcome: string, agentId?: string) => {
+    next = outcome
+    await $.tool.call({ tool, command, ...(agentId ? { agentId } : {}) } as never)
+    await clock.advance(600)
+    await ui.redraw()
+    const src = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+    await clock.advance(6000)
+
+    return src.includes('class="scene rainbow"') ? 'rainbow' : /\breaction test-pass\b/.test(src) ? 'pass' : /\breaction test-fail\b/.test(src) ? 'fail' : 'none'
+  }
+
+  expect(await look('Bash', 'npm test', 'pass')).toBe('pass')
+  expect(await look('Bash', 'npm test', 'pass')).toBe('pass')
+  expect(await look('Bash', 'npm test', 'fail')).toBe('fail')
+  const first = await look('Bash', 'npm test', 'pass')
+  expect(first).toBe('rainbow')
+  expect(await look('Bash', 'npm test', 'pass')).toBe('pass')
+
+  // a non-test command and a different tool's error between the failure and the pass change nothing
+  expect(await look('Bash', 'npm test', 'fail')).toBe('fail')
+  await look('Bash', 'ls', 'pass')
+  await look('Read', '', 'pass')
+  expect(await look('Bash', 'npm test', 'pass')).toBe('rainbow')
+
+  // a failing test in a subagent is not remembered; neither does a subagent's pass use the failure up
+  expect(await look('Bash', 'npm test', 'fail', 'sub-1')).toBe('none')
+  expect(await look('Bash', 'npm test', 'pass')).toBe('pass')
+  await look('Bash', 'npm test', 'fail')
+  expect(await look('Bash', 'npm test', 'pass', 'sub-1')).toBe('none')
+  expect(await look('Bash', 'npm test', 'pass')).toBe('rainbow')
+
+  // a new session forgets the failure
+  await look('Bash', 'npm test', 'fail')
+  await $.session.start(START as never)
+  expect(await look('Bash', 'npm test', 'pass')).toBe('pass')
+})
+
+test('彩虹：失败的反应被更重要的状态盖住时仍然记得失败', ZH, async ($, on) => {
+  const permissionResult = { decision: { behavior: 'allow' as const, updatedInput: { marker: 'permission result unchanged' } } }
+  let release!: () => void
+  const gate = new Promise<void>(resolve => (release = resolve))
+  let started!: () => void
+  const editStarted = new Promise<void>(resolve => (started = resolve))
+  let outcome = { stdout: '1 failed', stderr: '', exitCode: 1 }
+  const { clock } = await start($, on, {}, on => {
+    on('classic.PermissionRequest', () => permissionResult)
+    on('tool.call', async ($, e) => {
+      if (e.tool === 'Edit') {
+        started()
+        await gate
+
+        return { result: {} as never }
+      }
+
+      return { result: outcome as never }
+    })
+  })
+  const edit = $.tool.call({ tool: 'Edit', file_path: '/tmp/a', old_string: 'a', new_string: 'b' } as never)
+  await editStarted
+  await $.classic.PermissionRequest({ tool_name: 'Edit', tool_input: { file_path: '/tmp/a' } } as never)
+  await clock.advance(600)
+  // the failure's reaction is dropped because needs-you is showing
+  await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+  release()
+  await edit
+  await clock.advance(7000)
+  outcome = { stdout: '4 passed', stderr: '', exitCode: 0 }
+  await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+  const src = String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+  expect(src).toContain('class="scene rainbow"')
+  expect(src).toContain('class="activity-icon check"')
+})
+
 test('失误反应：工具错误显示叉叉，拒绝与子代理调用不显示失误', ZH, async ($, on) => {
   const { clock } = await start($, on, {}, on => {
     on('tool.call', ($, e) =>

@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.9.0**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.10.0**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -30,10 +30,10 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 
 ![A grid of Clawd's looks in the strip: idle, working with a terminal icon, needs you (!), question (?), done, sleep, compacting, tests pass, tests fail, oops, tantrum, morning coffee, nightcap, Christmas, New Year, Spring Festival, Dragon Boat, Mid-Autumn, Halloween, subagents ×2 with a ×2 badge and near the limit with a sweat drop on each side](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-looks.png)
 
-- **Clawd's activity and moods**: matching tool icons while Claude works. Breathing, blinking and sleep after 10 idle minutes. Permission requests and plan approval (`ExitPlanMode`) show "!"; the mark clears when that tool finishes or is denied. `AskUserQuestion` shows "?". He reacts to test pass/fail, tool errors and frustration (three frustrated composer prompts in 20 minutes trigger a tantrum; `tantrums: off` disables it). Hover him for hearts, click for a twirl.
+- **Clawd's activity and moods**: matching tool icons while Claude works, or a lightbulb while Claude works and no tool is running (all year, not part of `seasonal`). Breathing, blinking and sleep after 10 idle minutes. Permission requests and plan approval (`ExitPlanMode`) show "!"; the mark clears when that tool finishes or is denied. `AskUserQuestion` shows "?". He reacts to test pass/fail (when the main conversation's tests pass after they last failed, a rainbow replaces the usual confetti for 6 seconds, all year), tool errors and frustration (three frustrated composer prompts in 20 minutes trigger a tantrum; `tantrums: off` disables it). Hover him for hearts, click for a twirl.
 - **Limits and cache**: Clawd sweats, a drop on each side, when any 5-hour, weekly or Fable limit reaches 90%. Sunglasses require cache hit ≥90% and no limit at 90%+.
 - **Dither**: a purple pixel dither across the band in dark mode while Claude works; turn it on with the `dither` setting (off by default; `sweep` adds a sweeping band of light).
-- **Subagents**: while subagents run, a purple "×N" badge beside Clawd shows the count; hover Clawd to see each subagent's type and short description, with "99+" above 99 and no badge when none are running (desktop band only).
+- **Subagents**: while subagents run, a purple "×N" badge beside Clawd shows the count; hover Clawd to see each subagent's type and short description, with "99+" above 99 and no badge when none are running (desktop band only). With two or more subagents running, a half-size Clawd juggles three balls while Claude works (not at 90%+ of a limit; all year, not part of `seasonal`); it takes the place of the sleigh, skating and snowboarding, but not of the Halloween ghost.
 - **Tool icons**: Bash/PowerShell → terminal; Edit/Write/MultiEdit/NotebookEdit → pencil; Read/Grep/Glob → magnifier; WebFetch/WebSearch → globe; Agent/Task → bolt; MCP tools → mini icon; other tools → spinner.
 
 ### Report card and growth
@@ -45,7 +45,8 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 ### Seasons and holidays
 
 - **Seasonal moods**: northern-hemisphere seasons; coffee 06:00–10:00, nightcap 22:00–06:00, Christmas Dec 20–26 (Santa hat; idle Clawd rings a bell in place of the coffee and keeps the hat asleep, holds up a gift for about 6 seconds after a turn, and while Claude works rides a reindeer sleigh, or sweats as usual at 90%+ of a limit), New Year Dec 31–Jan 1, Spring Festival (lunar New Year's Eve to 1/7: red cap and lantern), Dragon Boat (lunar 5/4–5/6: zongzi), Mid-Autumn (lunar 8/14–8/16: mooncake). `seasonal: off` disables time-of-day, seasonal and holiday looks.
-- **Winter** (Dec to Feb, local date; Christmas, New Year and Spring Festival keep their own looks): idle or asleep, Clawd wears a knitted beanie with a pompom instead of the level hat (still the nightcap from 22:00 to 06:00). Idle 10:00–16:00 a snowman beside him melts and is built up again; idle 16:00–22:00 he holds a mug of hot cocoa (the 06:00–10:00 coffee is unchanged). While Claude works, at any hour, he ice-skates back and forth in his level hat, with the tool icon, subagent badge and the sweat drops at 90%+ still showing. `seasonal: off` turns it off.
+- **Winter** (Dec to Feb, local date; Christmas, New Year and Spring Festival keep their own looks): idle or asleep, Clawd wears a knitted beanie with a pompom instead of the level hat (still the nightcap from 22:00 to 06:00). Idle 10:00–16:00 a snowman beside him melts and is built up again; idle 16:00–22:00 he holds a mug of hot cocoa (the 06:00–10:00 coffee is unchanged). While Claude works (outside the holidays), on odd days of the month he ice-skates back and forth in his level hat, and on even days a half-size Clawd rides a snowboard (at 90%+ of a limit he skates instead, so the sweat drops stay visible). The tool icon and subagent badge still show. `seasonal: off` turns it off.
+- **Autumn** (Sep to Nov, not on holidays or Halloween): idle from 10:00 to 16:00, Clawd flies a kite beside him. `seasonal: off` turns it off.
 - **Spring** (Mar to May, not on holidays): idle from 10:00 to 22:00, two flowers grow on each side of Clawd; they sway, close almost to a bud and bloom again. `seasonal: off` turns it off.
 - **Halloween** (Oct 25 to Nov 1): Clawd wears a witch hat and carries a pumpkin pail; while Claude works he turns into a bedsheet ghost and candy floats up instead of code. After each turn he holds out his pail for **trick or treat**: click him once to give candy (he's happy for 3 seconds), twice for a twirl, three times and he bounces for joy and throws candy. Ignore him for 12 seconds and he stomps in a huff until you click. Turn time-of-day, seasonal and holiday looks off with `seasonal: off` in `/config`.
 
@@ -124,7 +125,7 @@ The plugin never runs slash commands or tools by itself and never calls a model.
 Four options in the plugin's Settings panel (`/config`); changes apply to new sessions:
 
 - `language`: lowercase `auto` (default), `zh` or `en`; anything else means `auto`.
-- `seasonal`: `auto` (default) adds morning coffee, a nightcap, winter looks, spring flowers and holiday looks, Halloween included (dates are under [What it does](#what-it-does)); `off` turns them all off.
+- `seasonal`: `auto` (default) adds morning coffee, a nightcap, winter looks, spring flowers, the autumn kite and holiday looks, Halloween included (dates are under [What it does](#what-it-does)); `off` turns them all off.
 - `tantrums`: `on` (default) shows an angry stomp after 3 frustrated prompts in 20 minutes; `off` disables the check.
 - `dither`: `off` (default); `on` draws a purple pixel dither across the band in dark mode while Claude works; `sweep` draws the same dither plus a band of light that sweeps across it (two bands, faster, while subagents run).
 
@@ -153,10 +154,10 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 
 #### Clawd
 
-- **Clawd 的活动与心情**：工作时显示对应工具图标。空闲时呼吸、眨眼、张望；10 分钟无活动后睡觉。权限请求和计划批准（`ExitPlanMode`）显示「!」，对应工具完成或被拒绝后清除；`AskUserQuestion` 显示「?」。测试通过/失败、工具报错和烦躁也有专属反应（20 分钟内 3 次后跺脚，`tantrums: off` 关闭）
+- **Clawd 的活动与心情**：工作时显示对应工具图标，没有工具在跑时是一个灯泡（全年有效，不受 `seasonal` 控制）。空闲时呼吸、眨眼、张望；10 分钟无活动后睡觉。权限请求和计划批准（`ExitPlanMode`）显示「!」，对应工具完成或被拒绝后清除；`AskUserQuestion` 显示「?」。测试通过/失败、工具报错和烦躁也有专属反应（20 分钟内 3 次后跺脚，`tantrums: off` 关闭）；主对话的测试在上次失败后通过时，用彩虹取代平时的彩带，持续 6 秒，全年有效
 - **额度与缓存**：任何 5 小时、每周或 Fable 额度达到 90% 都会冒汗，左右各一滴；仅当缓存命中 ≥90% 且没有额度达到 90% 才戴墨镜（点子来自 [@Joshua_WD](https://x.com/Joshua_WD)）
 - **点阵**：深色模式下 Claude 工作时信息栏有紫色像素点阵；点阵默认关闭，可在设置里把 `dither` 填成 `on` 开启，填 `sweep` 再加一道扫光
-- **子代理**：子代理运行时，Clawd 旁会显示紫色「×N」徽章，悬停可查看各子代理的类型和简述；超过 99 显示「99+」，无人运行时隐藏（仅桌面信息栏）
+- **子代理**：子代理运行时，Clawd 旁会显示紫色「×N」徽章，悬停可查看各子代理的类型和简述；超过 99 显示「99+」，无人运行时隐藏（仅桌面信息栏）。Claude 干活且有两个或以上子代理在跑时，Clawd 缩成半尺寸抛三个球（额度到 90% 以上时不抛；全年有效，不受 `seasonal` 控制），取代雪橇、滑冰和滑雪，但不取代万圣节的幽灵
 - **工具图标**：Bash/PowerShell 是终端，Edit/Write/MultiEdit/NotebookEdit 是铅笔，Read/Grep/Glob 是放大镜，WebFetch/WebSearch 是地球，Agent/Task 是闪电，MCP 工具是小图标，其余是转圈图标
 - **鼠标**：放到 Clawd 身上会冒爱心，点它会转两下身；放到某项读数上显示详细数值
 
@@ -169,13 +170,14 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 #### 节日与时段
 
 - **时段与季节装扮**：北半球季节；咖啡 06:00–10:00，夜帽 22:00–06:00，圣诞节 12 月 20–26 日（圣诞帽；空闲时摇铃铛、取代咖啡，睡着留帽子不摇铃，答完一轮约 6 秒举礼物，Claude 干活时坐驯鹿雪橇来回跑，任何额度达到 90% 则照常冒汗），新年 12 月 31 日至 1 月 1 日，春节（除夕至正月初七：红帽加灯笼）、端午（农历五月初四至初六：粽子）、中秋（农历八月十四至十六：月饼）。`seasonal: off` 关闭这些装扮
-- **冬天**（12 月到 2 月，按本地日期；圣诞节、新年和春节保持各自的装扮）：空闲或睡着时，Clawd 戴带绒球的针织帽，取代等级帽（22:00–06:00 仍是夜帽）。空闲的 10:00–16:00，身边的雪人会慢慢融化、又被重新堆起；16:00–22:00 他捧着一杯热可可（06:00–10:00 的咖啡不变）。Claude 干活时，任何时段他都戴着等级帽来回滑冰，工具图标、子代理角标和 90% 以上的汗滴照常显示。`seasonal: off` 关闭
+- **冬天**（12 月到 2 月，按本地日期；圣诞节、新年和春节保持各自的装扮）：空闲或睡着时，Clawd 戴带绒球的针织帽，取代等级帽（22:00–06:00 仍是夜帽）。空闲的 10:00–16:00，身边的雪人会慢慢融化、又被重新堆起；16:00–22:00 他捧着一杯热可可（06:00–10:00 的咖啡不变）。Claude 干活时（节日除外），单日的日子他戴着等级帽来回滑冰，双日则缩成半尺寸踩单板滑雪（额度到 90% 以上时改为滑冰，好看得见汗滴）。工具图标和子代理角标照常显示。`seasonal: off` 关闭
+- **秋天**（9 月到 11 月，节日和万圣节除外）：空闲的 10:00–16:00，Clawd 身边放起一只风筝。`seasonal: off` 关闭
 - **春天**（3 月到 5 月，节日除外）：空闲的 10:00–22:00，Clawd 两侧各长出两朵花，会摇摆、收成接近花苞，再重新开放。`seasonal: off` 关闭
 - **万圣节**（10 月 25 日到 11 月 1 日）：Clawd 戴巫师帽、拎南瓜桶；Claude 干活时披上床单变幽灵，旁边飘的代码换成糖果。每答完一轮他会举起桶**讨糖**：点他一下就是给糖（开心 3 秒），连点两下转身、三下蹦两下撒糖；12 秒没人理他就生气跺脚，点一下就消气。不想要时段、季节和节日装扮：`/config` 里把 `seasonal` 填成 `off`
 
 #### 设置与隐私
 
-- **配置**：插件设置面板（`/config`）里有四项，对新会话生效：`language`（`auto` / `zh` / `en`）、`seasonal`（`auto` 添加早晨咖啡、夜帽、冬天、春天的花和节日装扮，填 `off` 全部关闭）、`tantrums`（默认 `on`，填 `off` 关闭烦躁反应）、`dither`（默认 `off`，填 `on` 在深色模式下 Claude 工作时铺紫色像素点阵，填 `sweep` 再加一道扫过点阵的亮带（有子代理在跑时两道、更快））。`seasonal`、`tantrums` 填 `off`（不分大小写、忽略首尾空格）才会关闭，其他值保持开启；`dither` 填 `on` 或 `sweep` 才开启
+- **配置**：插件设置面板（`/config`）里有四项，对新会话生效：`language`（`auto` / `zh` / `en`）、`seasonal`（`auto` 添加早晨咖啡、夜帽、冬天、春天的花、秋天的风筝和节日装扮，填 `off` 全部关闭）、`tantrums`（默认 `on`，填 `off` 关闭烦躁反应）、`dither`（默认 `off`，填 `on` 在深色模式下 Claude 工作时铺紫色像素点阵，填 `sweep` 再加一道扫过点阵的亮带（有子代理在跑时两道、更快））。`seasonal`、`tantrums` 填 `off`（不分大小写、忽略首尾空格）才会关闭，其他值保持开启；`dither` 填 `on` 或 `sweep` 才开启
 - **隐私**：只读取 Claude Code 本会话的用量与费用（费用与 `/cost` 的 API 等价总额一致；订阅费用是估算，不是账单）；只观察 `classic.PermissionRequest` 来显示「!」，从不替你回答或修改请求；计划批准（`ExitPlanMode`）也显示「!」。每条提交文本只检查去掉首尾空格后是否以 `/` 开头，以区分斜杠命令和对话；`tantrums` 开启时还会在 composer 本地检查烦躁词句。提示文本不保存、不发送、不改写；`tantrums: off` 只关闭烦躁检查。读取工具结果仅用于判断测试通过/失败和工具错误
 
 ### 安装

@@ -253,6 +253,225 @@ export const SCENE_STYLE =
   `.sleigh-gold{fill:#F2C14E}.sleigh-sack{fill:#B98A55}.sleigh-rein{fill:#D9B27A}.sleigh-white{fill:#F4F2EC}.deer{fill:#A9743F}.deer-dk{fill:#7A5230}.deer-antler{fill:#E8CF9A}` +
   `@media (prefers-color-scheme:light){.sleigh-gold{fill:#B07A1E}.sleigh-sack{fill:#8A6638}.sleigh-rein{fill:#7A5230}.sleigh-white{fill:#514E47}.deer{fill:#7A4E26}.deer-dk{fill:#5A3818}.deer-antler{fill:#8A6A3A}}`
 
+// ───────── 小号 Clawd（半尺寸场景共用）与杂耍 ─────────
+// 24 × 15 个 sprite 像素：正面、宽身子、两只眼睛、两侧各一只钳子、四条腿，脚踩在最后一行。顶上留两行给举起的钳子 / 帽子
+export const SMALL_PALETTE: Palette = { O: '#D97757', H: '#E99B80', D: '#BC6448', E: '#231511', W: '#F6E7DC', L: '#B9644A', F: '#A8553C' }
+const SMALL_LEGS = '.....LL.LL....LL.LL.....'
+/** 不带钳子的身子；两侧各 3 列（x 0–2 和 21–23）留给钳子 */
+export const SMALL_BODY = [
+  ...Array<string>(2).fill('.'.repeat(24)),
+  '...HHHHHHHHHHHHHHHHHH...',
+  '...OOOOOOOOOOOOOOOOOO...',
+  '...OOOWEOOOOOOOOWEOOO...',
+  ...Array<string>(2).fill('...OOOEEOOOOOOOOEEOOO...'),
+  ...Array<string>(3).fill('...OOOOOOOOOOOOOOOOOO...'),
+  ...Array<string>(2).fill('...DDDDDDDDDDDDDDDDDD...'),
+  SMALL_LEGS,
+  SMALL_LEGS,
+  SMALL_LEGS.replaceAll('L', 'F'),
+]
+/** 一只钳子（3 宽 4 高）；每个场景可以换成别的样子 */
+export const SMALL_CLAW = ['HHH', 'OOO', 'OOO', 'DDD']
+
+/** 把钳子（顶边在第 lTop / rTop 行）贴在身子两侧 */
+export const smallClawd = (lTop = 5, rTop = 5, lClaw = SMALL_CLAW, rClaw = SMALL_CLAW): string[] =>
+  SMALL_BODY.map((row, y) => (lClaw[y - lTop] ?? '...') + row.slice(3, 21) + (rClaw[y - rTop] ?? '...'))
+
+export const SMALL_CLAWD = smallClawd()
+
+// 一个循环 1.2 秒：三个球在两只钳子间交替抛接，每 0.2 秒有一次抛出，每只钳子每 0.4 秒抛一次
+const JG_MS = 1200
+const JG_HAND = 20 // 两边球心的水平距离
+const JG_RISE = [12, 6] as const // 去程、回程的弧顶比钳子高多少：一高一低，两个球交错时才不会叠在一起；球顶最高到 y=0
+const JG_START = 100 // 循环开始时第 0 个球已经飞出的毫秒数：开场就是三个球分散在弧上
+const JG_BALL = ['.BB.', 'BHBB', 'BBBB', '.BB.']
+const JG_BALLS: Palette[] = [{ B: '#E5484D', H: '#FF9A9E' }, { B: '#3B8EEA', H: '#9ACBFF' }, { B: 'jg-y', H: 'jg-yh' }]
+const jgLocal = (k: number) => (JG_START - (k * JG_MS) / 3 + JG_MS) % JG_MS
+/** 球在循环里 ms 处相对钳子位置的偏移：前半程左 → 右，后半程右 → 左 */
+const jgAt = (ms: number): [number, number] => {
+  const f = (ms % (JG_MS / 2)) / (JG_MS / 2)
+  const x = (ms < JG_MS / 2 ? f : 1 - f) * JG_HAND
+
+  return [+x.toFixed(2), +(-JG_RISE[ms < JG_MS / 2 ? 0 : 1] * 4 * f * (1 - f)).toFixed(2)]
+}
+const JG_CLAW_UP = -4
+
+// 小号 Clawd 在场景正中（x 12–36），脚落在细条下沿；球在他头顶上方划弧，整个场景 48 宽、从 y=0 起
+const JG_X = 12
+const JG_Y = 30 - SMALL_BODY.length
+export const JUGGLE =
+  `<g class="scene juggle" transform="${atPx(0, 0)}">` +
+  `<g transform="translate(${JG_X} ${JG_Y})">${spritePath(SMALL_BODY, SMALL_PALETTE)}` +
+  // 钳子随抛接上下：左钳在循环开始前 0.1 秒抛过，右钳在开始后 0.1 秒抛
+  [0, 21].map((x, i) =>
+    `<g class="jc" style="--ty:-2;animation-delay:-${i ? JG_MS / 3 - JG_START : JG_START}ms"><g transform="translate(${x} 5)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g>`,
+  ).join('') +
+  `</g>` +
+  JG_BALLS.map((pal, k) => {
+    const [tx, ty] = jgAt(jgLocal(k))
+
+    return (
+      `<g class="jb" style="--tx:${tx};--ty:${ty};animation-delay:-${jgLocal(k)}ms">` +
+      `<g transform="translate(${JG_X} ${JG_Y - 3})">${spritePath(JG_BALL, pal)}</g></g>`
+    )
+  }).join('') +
+  `</g>`
+
+export const JUGGLE_STYLE =
+  `.clawd .juggle{transform-box:view-box;transform-origin:0 0}.juggle,.juggle *{shape-rendering:crispEdges}` +
+  `.jg-y{fill:#F2C14E}.jg-yh{fill:#FFE59A}@media (prefers-color-scheme:light){.jg-y{fill:#C98A0A}.jg-yh{fill:#F0C45A}}` +
+  `.jb,.jc{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}` +
+  `.jb{animation:jbx ${JG_MS}ms linear infinite,jby ${JG_MS}ms infinite}` +
+  `.jc{animation:jcy ${JG_MS / 3}ms ease-in-out infinite}` +
+  `@keyframes jbx{0%,100%{--tx:0}50%{--tx:${JG_HAND}}}` +
+  // 上升减速、下落加速：两段抛物线
+  `@keyframes jby{0%,50%,100%{--ty:0;animation-timing-function:cubic-bezier(.5,1,.89,1)}25%{--ty:-${JG_RISE[0]};animation-timing-function:cubic-bezier(.11,0,.5,0)}75%{--ty:-${JG_RISE[1]};animation-timing-function:cubic-bezier(.11,0,.5,0)}}` +
+  `@keyframes jcy{0%,100%{--ty:${JG_CLAW_UP}}50%{--ty:0}}`
+
+// ───────── 滑雪板：冬天偶数日干活时，小号 Clawd 在雪坡上滑 ─────────
+// 48 宽的场景：他往右滑（板头在右，雪沫在左），整张画布被 .pace 绕 x=24 镜像时坡也跟着翻，所以坡画在场景里：向前下坡一级一级降 1 像素
+// 一个循环 2 秒，中间一次小跳；静止（减少动态）时他站在板上，没有雪沫
+const SB_MS = 2000
+const SB_X = 12 // 小号 Clawd 左缘
+const SB_Y = 11 // 他的左脚底边在 y=26，正好踩在左半块板的上沿
+const SB_JUMP = 5
+const SB_PALETTE: Palette = { ...SMALL_PALETTE, T: '#2E9E7E', M: 'sb-mint', P: '#F4F2EC' }
+/** 小号 Clawd 加青绿毛线帽，右脚比左脚长 1 行（板在右半段低 1 像素） */
+export const SNOWBOARD_BODY = [
+  '......TTTTTTTTTTTT......',
+  '....TTTTTTPPPPTTTTTT....',
+  '...MMMMMMMMMMMMMMMMMM...',
+  ...SMALL_BODY.slice(3, 14),
+  '.....FF.FF....LL.LL.....',
+  '..............FF.FF.....',
+]
+const SB_SLOPE = (x: number) => (x < 16 ? 27 : x < 32 ? 28 : 29)
+const snowCell = (x: number, y: number) => (y === SB_SLOPE(x) ? 'S' : y > SB_SLOPE(x) ? 'N' : '.')
+// 板：尾（x 8–9）、左半块（10–23）、右半块（24–37，低 1 像素）、翘起的头（38–39）；R 上沿，r 下沿
+const boardCell = (x: number, y: number) => {
+  const [top, edge] = x >= 8 && x < 10 ? [25, 26] : x >= 10 && x < 24 ? [26, 27] : x >= 24 && x < 38 ? [27, 28] : x >= 38 && x < 40 ? [26, 27] : [0, 0]
+
+  return y === top ? 'R' : y === edge ? 'r' : '.'
+}
+const sbRows = (cell: (x: number, y: number) => string, y0: number, y1: number) =>
+  Array.from({ length: y1 - y0 }, (_, i) => Array.from({ length: 48 }, (_, x) => cell(x, y0 + i)).join(''))
+const SB_PAINT: Palette = { R: 'sb-red', r: 'sb-red2', S: 'sb-snow', N: 'sb-snow2' }
+// 雪沫：[x, y, 宽]，从板尾甩向左上；循环里错开
+const SB_SPRAY: [number, number, number][] = [[6, 25, 2], [4, 26, 1], [7, 24, 1], [5, 25, 1]]
+
+export const SNOWBOARD =
+  `<g class="scene snowboard" transform="${atPx(0, 0)}">` +
+  // 雪坡不跳，板和人在跳的那组里
+  `<g transform="translate(0 27)">${spritePath(sbRows(snowCell, 27, 30), SB_PAINT)}</g>` +
+  `<g class="sbj"><g transform="translate(0 25)">${spritePath(sbRows(boardCell, 25, 29), SB_PAINT)}</g>` +
+  `<g transform="translate(${SB_X} ${SB_Y})">${spritePath(SNOWBOARD_BODY, SB_PALETTE)}` +
+  // 两只钳子张开保持平衡，一高一低，轮流上下 1 像素
+  [0, 21].map((x, i) =>
+    `<g class="sbc" style="animation-delay:-${i * SB_MS / 4}ms"><g transform="translate(${x} ${i ? 5 : 1})">${spritePath(SMALL_CLAW, SB_PALETTE)}</g></g>`,
+  ).join('') +
+  `</g></g>` +
+  SB_SPRAY.map(([x, y, w], i) =>
+    `<g class="sbs" style="animation-delay:-${(i * SB_MS) / 4 + 100}ms"><g transform="translate(${x} ${y})">${spritePath([('S').repeat(w)], SB_PAINT)}</g></g>`,
+  ).join('') +
+  `</g>`
+
+export const SNOWBOARD_STYLE =
+  `.clawd .snowboard{transform-box:view-box;transform-origin:0 0}.snowboard,.snowboard *{shape-rendering:crispEdges}` +
+  `.sb-red{fill:#E5484D}.sb-red2{fill:#A8282E}.sb-snow{fill:#EAF5FF}.sb-snow2{fill:#B9D6EC}.sb-mint{fill:#8FD9C2}` +
+  `@media (prefers-color-scheme:light){.sb-snow{fill:#79AED8}.sb-snow2{fill:#4F86B5}.sb-mint{fill:#4FAE92}}` +
+  `.sbj,.sbc,.sbs{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}` +
+  `.sbj{animation:sbj ${SB_MS}ms infinite}.sbc{animation:sbc ${SB_MS / 2}ms ease-in-out infinite}` +
+  `.sbs{--o:0;opacity:var(--o);animation:sbs ${SB_MS / 2}ms ease-out infinite}` +
+  // 起点是站在板上；上升减速、下落加速
+  `@keyframes sbj{0%,100%{--ty:0}40%{--ty:0;animation-timing-function:cubic-bezier(.3,.7,.5,1)}57%{--ty:-${SB_JUMP};animation-timing-function:cubic-bezier(.5,0,.7,.3)}75%{--ty:0}}` +
+  `@keyframes sbc{0%,100%{--ty:0}50%{--ty:-1}}` +
+  `@keyframes sbs{0%{--o:0;--tx:0;--ty:0}10%{--o:1}70%,100%{--o:0;--tx:-3;--ty:-3}}`
+
+// ───────── 彩虹：主对话的测试在失败之后通过时，小号 Clawd 在彩虹下庆祝 ─────────
+// 48 宽、从 y=0 起：五道 2 像素宽的色带，顶部是半椭圆（宽 24、高 15），往下是竖直的两条腿，每只脚踩一朵云。
+// 小号 Clawd（x 12–36）站在拱门里，钳子举着；内圈宽 28，顶在 y=10，他最高（跳起来时）到 y=14。彩虹一开始就是完整的，只有 Clawd 和几颗星星在动
+const RB_KEYS = 'ROYGB'
+const RB_PALETTE: Palette = { R: 'rb-r', O: 'rb-o', Y: 'rb-y', G: 'rb-g', B: 'rb-b', C: 'rb-c', c: 'rb-c2', S: 'rb-y' }
+/** 像素 (x, y) 在第 k 道椭圆（每道往里收 2 像素）里吗 */
+const rbIn = (k: number, x: number, y: number) => {
+  const dx = Math.abs(x + 0.5 - 24)
+  const rx = 24 - 2 * k
+  if (y + 0.5 >= 15) return y < 27 && dx < rx
+
+  return (dx / rx) ** 2 + ((y + 0.5 - 15) / (15 - 2 * k)) ** 2 < 1
+}
+const RB_ARCH = Array.from({ length: 27 }, (_, y) =>
+  Array.from({ length: 48 }, (_, x) => {
+    const k = [0, 1, 2, 3, 4].find(k => rbIn(k, x, y) && !rbIn(k + 1, x, y))
+
+    return k === undefined ? '.' : RB_KEYS[k]!
+  }).join(''),
+)
+const RB_CLOUD = ['....CCC....', '..CCCCCCCC.', '.CCCCCCCCCC', 'CCCCCCCCCCC', '.ccccccccc.']
+const rbEyes = (cols: number[]) => '...' + Array.from({ length: 18 }, (_, i) => (cols.includes(i + 3) ? 'E' : 'O')).join('') + '...'
+/** 小号 Clawd，眼睛是弯弯的笑眼 */
+const RB_BODY = SMALL_BODY.map((row, y) => (y === 4 ? rbEyes([6, 7, 16, 17]) : y === 5 ? rbEyes([5, 8, 15, 18]) : y === 6 ? rbEyes([]) : row))
+const RB_SPARKS: [number, number, string[], number][] = [
+  [1, 1, ['.S.', 'SSS', '.S.'], 0],
+  [44, 1, ['.S.', 'SSS', '.S.'], 300],
+  [1, 6, ['S'], 600],
+  [46, 6, ['S'], 150],
+]
+
+export const RAINBOW =
+  `<g class="scene rainbow" transform="${atPx(0, 0)}">` +
+  spritePath(RB_ARCH, RB_PALETTE) +
+  `<g transform="translate(0 25)">${spritePath(RB_CLOUD, RB_PALETTE)}</g>` +
+  `<g transform="translate(37 25)">${spritePath(RB_CLOUD.map(r => [...r].reverse().join('')), RB_PALETTE)}</g>` +
+  `<g class="rbh"><g transform="translate(12 15)">${spritePath(RB_BODY, SMALL_PALETTE)}` +
+  [0, 21].map((x, i) =>
+    `<g class="rbc" style="animation-delay:-${i * 150}ms"><g transform="translate(${x} 0)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g>`,
+  ).join('') +
+  `</g></g>` +
+  RB_SPARKS.map(([x, y, rows, d]) => `<g class="rbs" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath(rows, RB_PALETTE)}</g></g>`).join('') +
+  `</g>`
+
+export const RAINBOW_STYLE =
+  `.clawd .rainbow{transform-box:view-box;transform-origin:0 0}.rainbow,.rainbow *{shape-rendering:crispEdges}` +
+  `.rb-r{fill:#E5484D}.rb-o{fill:#F28C28}.rb-y{fill:#F2C14E}.rb-g{fill:#3DBE7A}.rb-b{fill:#3B8EEA}.rb-c{fill:#F4F2EC}.rb-c2{fill:#C9D3DD}` +
+  `@media (prefers-color-scheme:light){.rb-o{fill:#E0720F}.rb-y{fill:#C98A0A}.rb-g{fill:#2E9E62}.rb-b{fill:#2B6FC4}.rb-c{fill:#C9D6E3}.rb-c2{fill:#8FA6BC}}` +
+  `.rbh,.rbc{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}.rbs{opacity:var(--o,1)}` +
+  `.rbh{animation:rbh .6s steps(1,end) infinite}.rbc{animation:rbc .3s ease-in-out infinite alternate}.rbs{animation:rbs .9s steps(1,end) infinite}` +
+  // 起点都是静止的样子：站在地上，钳子举高，星星全亮（也是减少动态时看到的画面）
+  `@keyframes rbh{0%{--ty:0}50%,100%{--ty:-1}}@keyframes rbc{from{--ty:0}to{--ty:1}}@keyframes rbs{0%{--o:1}50%,100%{--o:.25}}`
+
+// ───────── 风筝：秋天（非节日）白天空闲时，小号 Clawd 站在地上放风筝 ─────────
+// 单位是 sprite 像素，原点是 Clawd 左缘；小号 Clawd 在 x 12–36，右钳子举在头旁（x 33–35、y 15–18），线从钳子顶端拉到右上方 x=70 的风筝尖。
+// 风筝在 x 63–77，细条左边的冰块墙在 57.25，所以冰块不会盖到风筝，只有线从墙里穿出去
+// 眼神光换到右上角：他抬头看着风筝。
+// 线和风筝尖在同一个转动的组里：整组绕钳子转（钳子不动），线始终两头连着；风筝再绕自己的尖摆，尾巴再绕尖甩
+const KT_CLAW = [34.5, 15] as const // 线的起点：钳子顶边中点
+const KT_TIP = [35.5, -3] as const // 风筝尖，相对钳子
+export const KITE_CLAWD =
+  `<g class="kite-clawd" transform="${atPx(0, 0)}"><g transform="translate(12 15)">${spritePath(smallClawd(5, 0).map(r => r.replaceAll('WE', 'EW')), SMALL_PALETTE)}</g></g>`
+
+const KT_BOW = (y: number, cls: string) => `<path class="${cls}" d="M-1.5 ${y}L0 ${y - 1}L1.5 ${y}L0 ${y + 1}Z"/>`
+export const KITE =
+  `<g class="mood-kite" transform="${atPx(0, 0)}"><g transform="translate(${KT_CLAW[0]} ${KT_CLAW[1]})"><g class="kt">` +
+  `<path class="kt-string" d="M0 0Q${KT_TIP[0] / 2} 1.5 ${KT_TIP[0]} ${KT_TIP[1]}"/>` +
+  `<g transform="translate(${KT_TIP[0]} ${KT_TIP[1]})"><g class="kk">` +
+  // 四块：左上红、右上金、左下金、右下红；十字骨架和外框
+  `<path class="kt-red" d="M0-10 -4.5-6 0-6ZM0-6 4.5-6 0 0Z"/><path class="kt-gold" d="M0-10 4.5-6 0-6ZM0-6-4.5-6 0 0Z"/>` +
+  `<path class="kt-line" d="M0-10 4.5-6 0 0-4.5-6ZM0-10V0M-4.5-6H4.5"/>` +
+  `<g class="kl"><path class="kt-tail" d="M0 0C-2 2-2 4 0 6S2 10 0 12 -2 14 0 15"/>` +
+  `${KT_BOW(4, 'kt-red')}${KT_BOW(8.5, 'kt-gold')}${KT_BOW(13, 'kt-blue')}</g></g></g></g></g></g>`
+
+export const KITE_STYLE =
+  // 带缩放的根节点按整张画布算（.clawd * 把 transform-box 设成了 fill-box）；转动的三组各自的原点就是它们外面那层 translate 的原点
+  `.clawd .kite-clawd,.clawd .mood-kite{transform-box:view-box;transform-origin:0 0}.kite-clawd,.mood-kite{shape-rendering:crispEdges}` +
+  `.clawd .kt,.clawd .kk,.clawd .kl{transform-box:view-box;transform-origin:0 0;transform:rotate(calc(var(--r,0)*1deg))}` +
+  `.kt{animation:ktr 4s ease-in-out infinite}.kk{animation:kkr 2s ease-in-out infinite}.kl{animation:klr 1.3s ease-in-out infinite}` +
+  // 起点都是静止位置（也是减少动态时看到的画面）
+  `@keyframes ktr{0%,100%{--r:0}25%{--r:2}75%{--r:-2}}@keyframes kkr{0%,100%{--r:0}25%{--r:6}75%{--r:-6}}@keyframes klr{0%,100%{--r:0}25%{--r:8}75%{--r:-8}}` +
+  `.kt-string{fill:none;stroke:#E6E0D4;stroke-width:.7}.kt-tail{fill:none;stroke:#E6E0D4;stroke-width:.6}.kt-line{fill:none;stroke:#FFF3D6;stroke-width:.5}` +
+  `.kt-red{fill:#E5484D}.kt-gold{fill:#F2C14E}.kt-blue{fill:#3B8EEA}` +
+  `@media (prefers-color-scheme:light){.kt-string,.kt-tail{stroke:#6B645A}.kt-line{stroke:#7A3B1D}.kt-gold{fill:#C98A0A}.kt-blue{fill:#2B6FC4}}`
+
 // ───────── 滑冰：冬天干活时 Clawd 穿冰鞋在细条上来回滑 ─────────
 // 坐标按 1/3 格写，和 clawdBody 的 c3 一致；刀刃和冰线都不低于 y=30（细条下沿）
 const r3 = (x: number, y: number, w: number, h: number, cls: string, extra = '') =>

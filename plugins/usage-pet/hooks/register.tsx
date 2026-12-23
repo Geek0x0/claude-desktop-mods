@@ -81,8 +81,10 @@ let toolCallOwner = 0
 let toolBurst: ToolBurst | undefined
 const SLEEP_AFTER_MS = 10 * 60000
 const DONE_MS = 6000
-const REACTION_MS: Record<ReactionKind, number> = { 'test-pass': 6000, 'test-fail': 6000, oops: 3000, tantrum: 8000 }
+const REACTION_MS: Record<ReactionKind, number> = { 'test-pass': 6000, comeback: 6000, 'test-fail': 6000, oops: 3000, tantrum: 8000 }
 const TANTRUM_WINDOW_MS = 20 * 60000
+// The last main-conversation test run failed (kept even when a more important state hid its reaction); a pass after it is a comeback
+let lastTestFailed = false
 let sleepTimer: Timer | undefined
 let sleepGeneration = 0
 let lastActivityAt = 0
@@ -359,7 +361,7 @@ async function noteFrustration($: EngineInterface): Promise<boolean> {
 async function showReaction($: EngineInterface, reaction: ReactionKind) {
   const owner = ++activityOwner
   activeActivityOwners.add(owner)
-  const icon: Activity['icon'] = reaction === 'test-pass' ? 'check' : reaction === 'tantrum' ? undefined : 'cross'
+  const icon: Activity['icon'] = reaction === 'test-pass' || reaction === 'comeback' ? 'check' : reaction === 'tantrum' ? undefined : 'cross'
   const current = activityFrame.kind === 'needs-you' ? activityFrame : restoreActivity(activityFrame)
   if (!canReplaceActivity(current, 'reaction')) {
     activeActivityOwners.delete(owner)
@@ -1238,6 +1240,7 @@ async function loadSession($: EngineInterface, choice: LangChoice, registerComma
   })
   compactThresholdSnapshot = undefined
   mainTurnActive = false
+  lastTestFailed = false
   thawedAt = undefined
   pendingPermission = undefined
   if (toolBurst) cancelToolRestore(toolBurst)
@@ -1556,7 +1559,12 @@ export const register: Register = (on, options) => {
       }
 
       const input = e as unknown as { command?: unknown }
-      const reaction = reactionForToolResult(e.tool, String(input.command ?? ''), ran, e.agentId)
+      let reaction = reactionForToolResult(e.tool, String(input.command ?? ''), ran, e.agentId)
+      if (reaction === 'test-fail') lastTestFailed = true
+      else if (reaction === 'test-pass') {
+        if (lastTestFailed) reaction = 'comeback'
+        lastTestFailed = false
+      }
       if (reaction) {
         await showReaction($, reaction)
       }

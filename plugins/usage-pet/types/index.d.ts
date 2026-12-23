@@ -37,9 +37,9 @@ export type Ledger = Record<string, Cell>
 export type Week = { hours: Ledger; since: number }
 export type WeekTotals = { total: number; fresh: number; write: number; read: number; output: number; since: number }
 
-export type ToolIcon = 'terminal' | 'pencil' | 'magnifier' | 'globe' | 'bolt' | 'mini' | 'spinner' | 'bang' | 'question' | 'check' | 'cross'
+export type ToolIcon = 'terminal' | 'pencil' | 'magnifier' | 'globe' | 'bolt' | 'mini' | 'spinner' | 'bang' | 'question' | 'check' | 'cross' | 'bulb'
 export type ActivityKind = 'needs-you' | 'reaction' | 'compacting' | 'working' | 'done' | 'sleep' | 'idle'
-export type ReactionKind = 'test-pass' | 'test-fail' | 'oops' | 'tantrum'
+export type ReactionKind = 'test-pass' | 'test-fail' | 'oops' | 'tantrum' | 'comeback'
 // The atom contains only fields used by the renderer. Ownership and restore stacks live in register.tsx.
 export type Activity = { kind: ActivityKind; icon?: ToolIcon; reaction?: ReactionKind }
 export type AgentState = { count: number; rows: { type: string; description: string }[] }

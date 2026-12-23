@@ -1,19 +1,19 @@
 import { expect, test } from 'claude-code/testing'
 
-import { isWinterDay, moodAt, type Mood } from './mood'
+import { isAutumnDay, isWinterDay, moodAt, type Mood } from './mood'
 
 const local = (year: number, month: number, day: number, hour = 12, minute = 0) => new Date(year, month - 1, day, hour, minute)
 
 test('时段、季节和节日：按传入的本地日期选择对应装扮', () => {
   const cases: { at: Date; mood: Mood }[] = [
-    { at: local(2026, 1, 2, 5, 59), mood: { season: 'winter', timeOfDay: 'night' } },
-    { at: local(2026, 1, 2, 6), mood: { season: 'winter', timeOfDay: 'morning' } },
-    { at: local(2026, 1, 2, 9, 59), mood: { season: 'winter', timeOfDay: 'morning' } },
-    { at: local(2026, 1, 2, 10), mood: { season: 'winter', timeOfDay: 'day' } },
-    { at: local(2026, 1, 2, 15, 59), mood: { season: 'winter', timeOfDay: 'day' } },
-    { at: local(2026, 1, 2, 16), mood: { season: 'winter', timeOfDay: 'evening' } },
-    { at: local(2026, 1, 2, 21, 59), mood: { season: 'winter', timeOfDay: 'evening' } },
-    { at: local(2026, 1, 2, 22), mood: { season: 'winter', timeOfDay: 'night' } },
+    { at: local(2026, 1, 2, 5, 59), mood: { season: 'winter', timeOfDay: 'night', snowboard: true } },
+    { at: local(2026, 1, 2, 6), mood: { season: 'winter', timeOfDay: 'morning', snowboard: true } },
+    { at: local(2026, 1, 2, 9, 59), mood: { season: 'winter', timeOfDay: 'morning', snowboard: true } },
+    { at: local(2026, 1, 2, 10), mood: { season: 'winter', timeOfDay: 'day', snowboard: true } },
+    { at: local(2026, 1, 2, 15, 59), mood: { season: 'winter', timeOfDay: 'day', snowboard: true } },
+    { at: local(2026, 1, 2, 16), mood: { season: 'winter', timeOfDay: 'evening', snowboard: true } },
+    { at: local(2026, 1, 2, 21, 59), mood: { season: 'winter', timeOfDay: 'evening', snowboard: true } },
+    { at: local(2026, 1, 2, 22), mood: { season: 'winter', timeOfDay: 'night', snowboard: true } },
     { at: local(2026, 3, 1), mood: { season: 'spring', timeOfDay: 'day' } },
     { at: local(2026, 6, 1), mood: { season: 'summer', timeOfDay: 'day' } },
     { at: local(2026, 9, 1), mood: { season: 'autumn', timeOfDay: 'day' } },
@@ -23,11 +23,16 @@ test('时段、季节和节日：按传入的本地日期选择对应装扮', ()
     { at: local(2026, 12, 27), mood: { season: 'winter', timeOfDay: 'day' } },
     { at: local(2026, 12, 31, 23), mood: { season: 'winter', timeOfDay: 'night', holiday: 'new-year' } },
     { at: local(2027, 1, 1), mood: { season: 'winter', timeOfDay: 'day', holiday: 'new-year' } },
-    { at: local(2027, 1, 2), mood: { season: 'winter', timeOfDay: 'day' } },
+    { at: local(2027, 1, 2), mood: { season: 'winter', timeOfDay: 'day', snowboard: true } },
   ]
   for (const current of cases) {
     expect(moodAt(current.at)).toEqual(current.mood)
   }
+})
+
+test('snowboard: set on even days of a plain winter day only', () => {
+  expect(moodAt(local(2027, 1, 16))?.snowboard).toBe(true)
+  for (const [y, m, d] of [[2027, 1, 15], [2026, 12, 24], [2027, 1, 1], [2027, 7, 2], [2027, 4, 10]]) expect(moodAt(local(y!, m!, d!))?.snowboard).toBeUndefined()
 })
 
 test('季节选项关闭：不返回时段、季节或节日状态', () => {
@@ -61,4 +66,13 @@ test('isWinterDay：冬季且不是节日', () => {
   expect(isWinterDay(moodAt(local(2027, 2, 6)))).toBe(false)
   expect(isWinterDay(moodAt(local(2026, 7, 1)))).toBe(false)
   expect(isWinterDay(undefined)).toBe(false)
+})
+
+test('isAutumnDay：秋季且不是节日', () => {
+  expect(isAutumnDay(moodAt(local(2027, 10, 10)))).toBe(true)
+  expect(isAutumnDay(moodAt(local(2027, 9, 15)))).toBe(false)
+  expect(moodAt(local(2027, 9, 15))?.holiday).toBe('mid-autumn')
+  expect(isAutumnDay(moodAt(local(2027, 1, 15)))).toBe(false)
+  expect(isAutumnDay(moodAt(local(2026, 7, 1)))).toBe(false)
+  expect(isAutumnDay(undefined)).toBe(false)
 })

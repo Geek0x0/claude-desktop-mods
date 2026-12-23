@@ -6,6 +6,7 @@ import { moodAt } from './mood'
 import {
   bandSvgParts,
   clawdBody,
+  workingScene,
   MINI_U,
   MINI_WALK_X,
   MINI_X,
@@ -2267,4 +2268,234 @@ test('冰块：SVG 不超过 45000 字符', () => {
   const timer = { remainMs: -1, ttlMs: 3600000 }
   expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, timer, { kind: 'sleep' }).clawd.length).toBeLessThan(45000)
   expect(bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, { ...timer, thawedMs: 100 }, { kind: 'working', icon: 'terminal' }, Date.now(), 2, true).clawd.length).toBeLessThan(45000)
+})
+
+test('灯泡：干活且没有工具在跑时顶替工具图标，工具来了就让位', () => {
+  const svg = (isWorking: boolean, activity?: Activity, width = 1100) => bandSvgParts(EMPTY_BARS, isWorking, width, 'zh', undefined, undefined, activity).clawd
+  const bulb = 'class="activity-icon bulb"'
+
+  for (const activity of [undefined, { kind: 'idle' }, { kind: 'working' }, { kind: 'done' }, { kind: 'sleep' }] as (Activity | undefined)[]) {
+    expect(svg(true, activity)).toContain(bulb)
+    expect(svg(true, activity)).toContain('bulb-glow')
+  }
+  expect(svg(true, { kind: 'working', icon: 'terminal' })).toContain('class="activity-icon terminal"')
+  expect(svg(true, { kind: 'working', icon: 'terminal' })).not.toContain(bulb)
+  // A background tool keeps its icon while the host says it is not working
+  expect(svg(false, { kind: 'working', icon: 'bolt' })).toContain('class="activity-icon bolt"')
+  expect(svg(false, undefined)).not.toContain(bulb)
+  expect(svg(false, { kind: 'working' })).not.toContain(bulb)
+  for (const activity of [{ kind: 'needs-you' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'oops' }, { kind: 'reaction', reaction: 'test-fail' }] as Activity[])
+    expect(svg(true, activity)).not.toContain(bulb)
+  expect(svg(true, undefined, 110)).not.toContain(bulb)
+})
+
+test('两个以上子代理时小号 Clawd 杂耍；只有 workingScene 一处决定，万圣节、告急、空闲都不杂耍', () => {
+  const at = (y: number, m: number, d: number) => ({ level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(y, m - 1, d, 12))! })
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const parts = (agents: number, pet?: ReturnType<typeof at>, activity: Activity | undefined = working, isWorking = true, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS) =>
+    bandSvgParts(bars, isWorking, 1100, 'zh', pet, undefined, activity, Date.now(), agents, false)
+  const juggling = (p: ReturnType<typeof parts>) => p.clawd.includes('class="scene juggle"')
+
+  for (const n of [2, 5]) {
+    const p = parts(n)
+    expect(juggling(p)).toBe(true)
+    expect(p.clawd).toContain(`×${n}</text>`)
+    expect(p.clawd).toContain('.jb{animation:')
+    expect(p.clawd).not.toContain('class="legs"')
+    expect(p.clawd).not.toContain('class="shadow')
+  }
+  for (const n of [0, 1]) {
+    const p = parts(n)
+    expect(juggling(p)).toBe(false)
+    expect(p.clawd).not.toContain('.jb{')
+  }
+  expect(juggling(parts(2, undefined, { kind: 'idle' }))).toBe(true)
+  // 窄场景也绕 x=8 格转身，不随内容框偏移
+  expect(parts(2).clawd).toContain('.clawd .pace{transform-box:view-box}')
+
+  const hot = parts(2, undefined, working, true, { from: null, to: { session: { percent: 95 } } } as never)
+  expect(juggling(hot)).toBe(false)
+  expect(hot.clawd).toContain('class="sweat"')
+
+  const halloween = parts(2, { level: 2, title: 'Clawd', halloween: true, mood: moodAt(new Date(2026, 9, 31, 12))! } as never)
+  expect(juggling(halloween)).toBe(false)
+  expect(halloween.clawd).toContain('class="legs"')
+
+  const xmas = at(2026, 12, 25)
+  expect(juggling(parts(2, xmas))).toBe(true)
+  expect(parts(2, xmas).clawd).not.toContain('scene sleigh')
+  expect(parts(2, xmas).clawd).not.toContain('.sleigh{')
+  expect(parts(1, xmas).clawd).toContain('scene sleigh')
+  expect(parts(1, xmas).clawd).not.toContain('.jb{')
+
+  // 冰鞋、冰线和样式都跟着 workingScene：杂耍时没有，一个代理时有
+  const winter = at(2027, 1, 15)
+  const jugglingOnIce = parts(2, winter)
+  expect(juggling(jugglingOnIce)).toBe(true)
+  for (const gone of ['skates', 'skating', 'sk-ice', 'sk-chip']) expect(jugglingOnIce.clawd).not.toContain(gone)
+  expect(parts(1, winter).clawd).toContain('skates')
+
+  for (const activity of [{ kind: 'idle' }, { kind: 'done' }, { kind: 'needs-you', icon: 'bang' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'oops', icon: 'cross' }] as Activity[])
+    expect(juggling(parts(2, undefined, activity, false))).toBe(false)
+
+  expect(workingScene(true, false, undefined, 2)).toBe('juggle')
+  expect(workingScene(false, false, undefined, 2)).toBeUndefined()
+  expect(workingScene(true, true, xmas, 2)).toBeUndefined()
+})
+
+test('杂耍时冰块碎开盖在场景上；整张 SVG 不超过 45000 字符', () => {
+  const pet = { level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(2027, 5, 10, 12))! }
+  const p = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, { remainMs: -5000, ttlMs: 3600000, thawedMs: 200 }, { kind: 'working', icon: 'terminal' }, Date.now(), 2, true)
+  expect(p.clawd).toContain('class="scene juggle"')
+  expect(p.clawd).toContain('class="ice-shatter"')
+  expect(p.clawd.indexOf('class="ice-shatter"')).toBeGreaterThan(p.clawd.indexOf('class="scene juggle"'))
+  expect(p.clawd.length).toBeLessThan(45000)
+})
+
+test('winter even days: snowboarding while working; odd days skate, 90%+ skates with sweat, other scenes keep their place', () => {
+  const at = (y: number, m: number, d: number, h = 12) => ({ level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(y, m - 1, d, h))! })
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const parts = (pet: ReturnType<typeof at> | undefined, agents = 0, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS, activity: Activity | undefined = working, isWorking = true) =>
+    bandSvgParts(bars, isWorking, 1100, 'zh', pet, undefined, activity, Date.now(), agents, false)
+  const board = 'class="scene snowboard"'
+
+  const even = parts(at(2027, 1, 16))
+  expect(even.clawd).toContain(board)
+  expect(even.clawd).toContain('.sbj{')
+  for (const gone of ['skates', 'skating', 'sk-ice', 'sk-chip', 'class="shadow']) expect(even.clawd).not.toContain(gone)
+  expect(even.clawd).not.toContain('class="scene sleigh"')
+  expect(even.clawd).toContain('.clawd .pace{transform-box:view-box}')
+
+  const odd = parts(at(2027, 1, 15))
+  expect(odd.clawd).toContain('skates')
+  expect(odd.clawd).not.toContain(board)
+  expect(odd.clawd).not.toContain('.sbj{')
+
+  // 90%+: workingScene gives nothing, so he skates full-size with sweat
+  const hot = parts(at(2027, 1, 16), 0, { from: null, to: { session: { percent: 95, resetsAt: 0 } } } as never)
+  expect(hot.clawd).toContain('class="skates"')
+  expect(hot.clawd).toContain('class="sweat"')
+  expect(hot.clawd).not.toContain(board)
+
+  expect(parts(at(2027, 1, 16), 2).clawd).toContain('class="scene juggle"')
+  expect(parts(at(2027, 1, 16), 2).clawd).not.toContain(board)
+  expect(parts(at(2026, 12, 24)).clawd).toContain('class="scene sleigh"')
+  expect(parts(at(2026, 12, 24)).clawd).not.toContain(board)
+  for (const p of [at(2027, 7, 2), at(2027, 4, 10), at(2027, 10, 10), undefined]) expect(parts(p).clawd).not.toContain(board)
+
+  // idle on an even day: the beanie as before, no board
+  const idle = parts(at(2027, 1, 16), 0, EMPTY_BARS, { kind: 'idle' }, false)
+  expect(idle.clawd).toContain('class="mood-hat beanie"')
+  expect(idle.clawd).not.toContain(board)
+
+  expect(workingScene(true, false, at(2027, 1, 16), 0)).toBe('snowboard')
+  expect(workingScene(true, true, at(2027, 1, 16), 0)).toBeUndefined()
+  expect(workingScene(true, false, at(2027, 1, 15), 0)).toBeUndefined()
+  expect(even.clawd.length).toBeLessThan(45000)
+})
+
+test('the ice shatter plays over the snowboard scene', () => {
+  const pet = { level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(2027, 0, 16, 12))! }
+  const p = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, { remainMs: -5000, ttlMs: 3600000, thawedMs: 200 }, { kind: 'working', icon: 'terminal' }, Date.now(), 0, true)
+  expect(p.clawd).toContain('class="scene snowboard"')
+  expect(p.clawd.indexOf('class="ice-shatter"')).toBeGreaterThan(p.clawd.indexOf('class="scene snowboard"'))
+})
+
+test('秋日风筝：非节日的秋天 10:00–16:00 空闲时小号 Clawd 放风筝，其余时候不出现', () => {
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], percent = 0, noMood = false, halloween = false) =>
+    bandSvg(percent ? bars(percent) : EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', halloween, mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
+  const kite = 'class="mood-kite"'
+  const small = 'class="kite-clawd"'
+
+  for (const activity of [{ kind: 'idle' }, undefined] as Parameters<typeof bandSvg>[6][]) {
+    const out = at(2027, 10, 10, 12, activity)
+    // the kite, the small Clawd and the style come together; no full-size body and no big shadow
+    expect(out).toContain(kite)
+    expect(out).toContain(small)
+    expect(out).toContain('@keyframes ktr')
+    expect(out).not.toContain('class="breath"')
+    expect(out).not.toContain('class="shadow')
+    // the kite and its string are outside .spin, so a click flips only Clawd; the hit area and hearts stay
+    expect(out.indexOf(kite)).toBeGreaterThan(out.indexOf('</g></g></g>', out.indexOf('class="spin"')))
+    expect(out.slice(out.indexOf('class="spin"'), out.indexOf(kite))).toContain(small)
+    expect(out).toContain('<rect id="hit"')
+    expect(out).toContain('class="heart"')
+  }
+  expect(at(2027, 10, 10, 10, { kind: 'idle' })).toContain(kite)
+  expect(at(2027, 10, 10, 15, { kind: 'idle' })).toContain(kite)
+  expect(at(2027, 10, 10, 16, { kind: 'idle' })).not.toContain(kite)
+
+  // the morning coffee, the evening and the night keep the full-size Clawd
+  for (const hour of [8, 18, 23]) {
+    const out = at(2027, 10, 10, hour, { kind: 'idle' })
+    expect(out).not.toContain(kite)
+    expect(out).not.toContain(small)
+    expect(out).not.toContain('@keyframes ktr')
+    expect(out).toContain('class="breath"')
+  }
+  expect(at(2027, 10, 10, 8, { kind: 'idle' })).toContain('class="mood-coffee"')
+
+  // 90%+ : the full-size Clawd with sweat, no kite and no kite style
+  const hot = at(2027, 10, 10, 12, { kind: 'idle' }, 95)
+  expect(hot).toContain('class="sweat"')
+  expect(hot).toContain('class="breath"')
+  expect(hot).not.toContain(kite)
+  expect(hot).not.toContain(small)
+  expect(hot).not.toContain('@keyframes ktr')
+
+  for (const activity of [{ kind: 'sleep' }, { kind: 'working', icon: 'terminal' }, { kind: 'done' }, { kind: 'needs-you' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'test-fail' }] as Parameters<typeof bandSvg>[6][]) {
+    const out = at(2027, 10, 10, 12, activity)
+    expect(out).not.toContain(kite)
+    expect(out).not.toContain(small)
+  }
+
+  // Halloween, Mid-Autumn, other seasons and no mood
+  expect(at(2027, 10, 31, 12, { kind: 'idle' }, 0, false, true)).not.toContain(kite)
+  expect(at(2027, 10, 31, 12, { kind: 'idle' }, 0, false, true)).not.toContain(small)
+  for (const [y, m, d] of [[2027, 9, 15], [2027, 1, 15], [2026, 7, 1], [2027, 4, 10]]) expect(at(y!, m!, d!, 12, { kind: 'idle' })).not.toContain(kite)
+  expect(at(2027, 10, 10, 12, { kind: 'idle' }, 0, true)).not.toContain(kite)
+
+  // expired cache: the ice block still covers the small Clawd, the kite is outside it
+  const frozen = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: moodAt(new Date(2027, 9, 10, 12))! }, { remainMs: 0, ttlMs: 3600000 } as never, { kind: 'idle' })
+  expect(frozen).toContain('class="ice-block"')
+  expect(frozen).toContain(kite)
+  expect(frozen).toContain(small)
+})
+
+test('彩虹：comeback 反应画半尺寸彩虹和对勾，没有彩纸；test-pass 和 90%+ 仍是原来的画面', () => {
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const draw = (reaction: 'comeback' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
+    bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
+      { level: 5, title: 'Clawd Lv.5', halloween: opts.halloween, mood: opts.mood ? moodAt(opts.mood)! : undefined },
+      undefined, { kind: 'reaction', reaction, icon: 'check' }, Date.now(), opts.agents ?? 0, false).clawd
+  const rainbow = 'class="scene rainbow"'
+
+  for (const opts of [{}, { mood: new Date(2027, 6, 2, 12) }, { mood: new Date(2027, 11, 25, 12) }, { mood: new Date(2027, 9, 31, 12), halloween: true }, { agents: 2 }]) {
+    const out = draw('comeback', opts)
+    expect(out).toContain(rainbow)
+    expect(out).toContain('@keyframes rbh')
+    expect(out).toContain('class="activity-icon check"')
+    expect(out).not.toContain('class="reaction-confetti"')
+    expect(out).not.toContain('class="breath"')
+    expect(out).not.toContain('class="shadow')
+    expect(out).toMatch(/class="clawd[^"]*\breaction comeback\b/)
+    expect(out.length).toBeLessThan(45000)
+  }
+
+  // a plain pass keeps the confetti and has no rainbow or rainbow style
+  const plain = draw('test-pass')
+  expect(plain).not.toContain(rainbow)
+  expect(plain).not.toContain('@keyframes rbh')
+  expect(plain).toContain('class="reaction-confetti"')
+
+  // 90%+: the same picture as a plain pass, with the sweat, decided once for the drawing and the styles
+  const hot = draw('comeback', { percent: 95 })
+  expect(hot).not.toContain(rainbow)
+  expect(hot).not.toContain('@keyframes rbh')
+  expect(hot).toContain('class="reaction-confetti"')
+  expect(hot).toContain('class="sweat"')
+  expect(hot).toMatch(/class="clawd[^"]*\breaction test-pass\b/)
+  expect(hot).not.toMatch(/reaction comeback/)
+  expect(hot).toBe(draw('test-pass', { percent: 95 }))
 })
