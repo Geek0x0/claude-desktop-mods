@@ -786,7 +786,9 @@ test('活动和反应覆盖时段、季节与节日装扮，睡眠仍可显示',
 
   for (const { isWorking, activity } of active) {
     const src = bandSvg(EMPTY_BARS, isWorking, 1100, 'zh', pet, undefined, activity)
-    expect(src).not.toContain('class="mood-hat santa"')
+    // done 在圣诞节仍戴帽子（举礼物），其余状态都是素 Clawd
+    if (activity.kind === 'done') expect(src).toContain('class="mood-hat santa"')
+    else expect(src).not.toContain('class="mood-hat santa"')
     expect(src).not.toContain('class="mood-coffee"')
     expect(src).not.toContain('class="mood-particles')
   }
@@ -794,6 +796,42 @@ test('活动和反应覆盖时段、季节与节日装扮，睡眠仍可显示',
   const asleep = bandSvg(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'sleep' })
   expect(asleep).toContain('class="mood-hat santa"')
   expect(asleep).toContain('class="mood-coffee"')
+})
+
+test('圣诞节：待机摇铃铛，完成举礼物，其余状态和日子没有', () => {
+  const svg = (date: Date | undefined, activity?: Activity, isWorking = false, level = 10) =>
+    bandSvg(EMPTY_BARS, isWorking, 1100, 'zh', { level, title: `Clawd Lv.${level}`, mood: date ? moodAt(date) : undefined } as never, undefined, activity)
+  const xmas = new Date(2026, 11, 25, 12)
+  const has = (src: string, ...cls: string[]) => cls.map(c => src.includes(`class="${c}"`))
+
+  expect(has(svg(xmas, { kind: 'idle' }), 'mood-bell', 'mood-hat santa', 'mood-gift')).toEqual([true, true, false])
+  expect(has(svg(xmas, { kind: 'done' }), 'mood-gift', 'mood-hat santa', 'mood-bell')).toEqual([true, true, false])
+  expect(has(svg(xmas, { kind: 'sleep' }), 'mood-hat santa', 'mood-bell', 'mood-gift')).toEqual([true, false, false])
+  for (const activity of [
+    { kind: 'needs-you', icon: 'bang' },
+    { kind: 'compacting' },
+    { kind: 'reaction', reaction: 'oops', icon: 'cross' },
+  ] as Activity[])
+    expect(has(svg(xmas, activity), 'mood-bell', 'mood-gift')).toEqual([false, false])
+
+  const morning = svg(new Date(2026, 11, 25, 8), { kind: 'idle' })
+  expect(has(morning, 'mood-bell', 'mood-coffee')).toEqual([true, false])
+
+  for (const date of [new Date(2026, 11, 19, 12), new Date(2026, 11, 27, 12), undefined])
+    for (const kind of ['idle', 'done'] as const)
+      expect(has(svg(date, { kind }), 'mood-bell', 'mood-gift')).toEqual([false, false])
+})
+
+test('圣诞节举礼物时少一颗完成火花；铃铛浅色模式用自己的金色', () => {
+  const sparkles = (date: Date) =>
+    (bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 't', mood: moodAt(date) } as never, undefined, { kind: 'done' }).match(/class="done-sparkle"/g) ?? []).length
+  expect(sparkles(new Date(2026, 11, 25, 12))).toBe(2)
+  expect(sparkles(new Date(2026, 5, 1, 12))).toBe(3)
+
+  const bell = bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 't', mood: moodAt(new Date(2026, 11, 25, 12)) } as never)
+  expect(bell).toContain('.bell-gold{fill:#F2C14E}')
+  expect(bell).toContain('.bell-gold{fill:#E3A600}')
+  expect(bell).toContain('.mood-gold{fill:#8A5B00}')
 })
 
 test('干活时：1100px 信息栏的 SVG 源码远低于宿主限制', ZH, async () => {
@@ -1994,4 +2032,34 @@ test('节日手持物件：在细条内（y 0..10 格），不压到活动图标
   }
   const cap = clawdBody(false, 1, false, '', moodAt(new Date(2026, 1, 17, 12)), true)
   expect(cap).toContain('fill="#1E1B1A"')
+})
+
+test('圣诞节干活坐雪橇；额度告急、其他状态和其他日子都不坐', () => {
+  const at = (m: number, d: number) => ({ level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, m, d, 12))! })
+  const christmas = at(11, 25)
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const stressed = { from: null, to: { session: { percent: 95 } } } as never
+
+  for (const [isWorking, activity] of [[true, working], [false, working], [true, undefined]] as const) {
+    const src = bandSvg(EMPTY_BARS, isWorking, 1100, 'zh', christmas, undefined, activity)
+    expect(src).toContain('class="scene sleigh"')
+    expect(src).toContain('class="spin"')
+    expect(src).not.toContain('class="legs"')
+    if (activity) expect(src).toContain('class="activity-icon terminal"')
+  }
+
+  const hot = bandSvg(stressed, true, 1100, 'zh', christmas, undefined, working)
+  expect(hot).not.toContain('class="scene sleigh"')
+  expect(hot).toContain('class="legs"')
+  expect(hot).toContain('class="sweat"')
+
+  for (const activity of [{ kind: 'needs-you', icon: 'bang' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'oops', icon: 'cross' }, { kind: 'done' }, { kind: 'idle' }] as Activity[])
+    expect(bandSvg(EMPTY_BARS, false, 1100, 'zh', christmas, undefined, activity)).not.toContain('class="scene sleigh"')
+
+  expect(bandSvg(EMPTY_BARS, true, 1100, 'zh', at(11, 19), undefined, working)).not.toContain('class="scene sleigh"')
+  expect(bandSvg(EMPTY_BARS, true, 1100, 'zh', at(11, 27), undefined, working)).not.toContain('class="scene sleigh"')
+  expect(bandSvg(EMPTY_BARS, true, 1100, 'zh', { level: 1, title: 'Clawd Lv.1' }, undefined, working)).not.toContain('class="scene sleigh"')
+
+  const { clawd } = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', christmas, undefined, working, Date.now(), 2, true)
+  expect(clawd.length).toBeLessThan(45000)
 })

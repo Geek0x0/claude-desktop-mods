@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.6.2**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.7.0**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -44,7 +44,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 
 ### Seasons and holidays
 
-- **Seasonal moods**: northern-hemisphere seasons; coffee 06:00–10:00, nightcap 22:00–06:00, Christmas Dec 20–26, New Year Dec 31–Jan 1, Spring Festival (lunar New Year's Eve to 1/7: red cap and lantern), Dragon Boat (lunar 5/4–5/6: zongzi), Mid-Autumn (lunar 8/14–8/16: mooncake). `seasonal: off` disables time-of-day, seasonal and holiday looks.
+- **Seasonal moods**: northern-hemisphere seasons; coffee 06:00–10:00, nightcap 22:00–06:00, Christmas Dec 20–26 (Santa hat; idle Clawd rings a bell in place of the coffee and keeps the hat asleep, holds up a gift for about 6 seconds after a turn, and while Claude works rides a reindeer sleigh, or sweats as usual at 90%+ of a limit), New Year Dec 31–Jan 1, Spring Festival (lunar New Year's Eve to 1/7: red cap and lantern), Dragon Boat (lunar 5/4–5/6: zongzi), Mid-Autumn (lunar 8/14–8/16: mooncake). `seasonal: off` disables time-of-day, seasonal and holiday looks.
 - **Halloween** (Oct 25 to Nov 1): Clawd wears a witch hat and carries a pumpkin pail; while Claude works he turns into a bedsheet ghost and candy floats up instead of code. After each turn he holds out his pail for **trick or treat**: click him once to give candy (he's happy for 3 seconds), twice for a twirl, three times and he bounces for joy and throws candy. Ignore him for 12 seconds and he stomps in a huff until you click. Turn time-of-day, seasonal and holiday looks off with `seasonal: off` in `/config`.
 
 ## Install
@@ -166,7 +166,7 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 
 #### 节日与时段
 
-- **时段与季节装扮**：北半球季节；咖啡 06:00–10:00，夜帽 22:00–06:00，圣诞节 12 月 20–26 日，新年 12 月 31 日至 1 月 1 日，春节（除夕至正月初七：红帽加灯笼）、端午（农历五月初四至初六：粽子）、中秋（农历八月十四至十六：月饼）。`seasonal: off` 关闭这些装扮
+- **时段与季节装扮**：北半球季节；咖啡 06:00–10:00，夜帽 22:00–06:00，圣诞节 12 月 20–26 日（圣诞帽；空闲时摇铃铛、取代咖啡，睡着留帽子不摇铃，答完一轮约 6 秒举礼物，Claude 干活时坐驯鹿雪橇来回跑，任何额度达到 90% 则照常冒汗），新年 12 月 31 日至 1 月 1 日，春节（除夕至正月初七：红帽加灯笼）、端午（农历五月初四至初六：粽子）、中秋（农历八月十四至十六：月饼）。`seasonal: off` 关闭这些装扮
 - **万圣节**（10 月 25 日到 11 月 1 日）：Clawd 戴巫师帽、拎南瓜桶；Claude 干活时披上床单变幽灵，旁边飘的代码换成糖果。每答完一轮他会举起桶**讨糖**：点他一下就是给糖（开心 3 秒），连点两下转身、三下蹦两下撒糖；12 秒没人理他就生气跺脚，点一下就消气。不想要时段、季节和节日装扮：`/config` 里把 `seasonal` 填成 `off`
 
 #### 设置与隐私

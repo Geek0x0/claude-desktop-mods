@@ -2,6 +2,7 @@ import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
 import type { Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
+import { BELL, FRAMES_STYLE, GIFT, SCENE_STYLE, SLEIGH } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -129,7 +130,7 @@ function sleepZSvg(): string {
     .join('')
 }
 
-function doneSparklesSvg(): string {
+function doneSparklesSvg(hasGift = false): string {
   const sparkle = `<rect x="1" y="0" width="1" height="3" class="done-sparkle-pixel"/><rect x="0" y="1" width="3" height="1" class="done-sparkle-pixel"/>`
   const positions: [number, number, number][] = [
     [1.2, 0.2, 0.45],
@@ -137,10 +138,11 @@ function doneSparklesSvg(): string {
     [15.2, 2, 0.4],
   ]
 
+  // 礼物的蝴蝶结占着右下角那颗火花的位置：举着礼物时不画它（其余两颗按原下标错开）
   return positions
     .map(
       ([x, y, scale], i) =>
-        `<g transform="translate(${x} ${y}) scale(${scale})"><g class="done-sparkle" style="animation-delay:${i * 0.18}s">${sparkle}</g></g>`,
+        hasGift && i === 2 ? '' : `<g transform="translate(${x} ${y}) scale(${scale})"><g class="done-sparkle" style="animation-delay:${i * 0.18}s">${sparkle}</g></g>`,
     )
     .join('')
 }
@@ -184,7 +186,9 @@ function reactionEffectsSvg(reaction: ReactionKind | undefined): string {
 
 function moodForClawd(isWorking: boolean, activity: Activity | undefined, pet?: PetView): Mood | undefined {
   const pose = activity?.kind
-  if (isWorking || (pose !== undefined && pose !== 'idle' && pose !== 'sleep')) return undefined
+  // done 只在圣诞节保留装扮（戴帽子举礼物），其他日子仍是素 Clawd
+  const keeps = pose === undefined || pose === 'idle' || pose === 'sleep' || (pose === 'done' && pet?.mood?.holiday === 'christmas')
+  if (isWorking || !keeps) return undefined
 
   return pet?.mood
 }
@@ -215,8 +219,10 @@ const HOLIDAY_ITEMS: Partial<Record<NonNullable<Mood['holiday']>, string>> = {
     `<rect x="1.1" y=".1" width=".4" height=".5" class="mood-string-fill"/></g>`,
 }
 
-function moodEffectsSvg(mood: Mood | undefined): string {
+function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind']): string {
   if (!mood) return ''
+  // 圣诞节：完成举礼物，睡着什么都不拿（保留原行为），其余摇铃铛
+  if (mood.holiday === 'christmas' && pose !== 'sleep') return pose === 'done' ? GIFT : BELL
 
   const coffee = mood.timeOfDay === 'morning'
     ? `<g class="mood-coffee" transform="translate(14.2 4.5)"><rect x="0" y=".7" width="2.4" height="2.2" class="mood-coffee-cup"/><rect x=".3" y="1" width="1.8" height=".5" fill="#6B4226"/><path d="M2.4 1.1h.6v1.2h-.6" class="mood-coffee-handle" fill="none" stroke-width=".35"/><path class="mood-steam" d="M.6.4Q0-.2.6-.7M1.6.4Q1-.2 1.6-.7" fill="none" stroke-width=".28"/></g>`
@@ -681,6 +687,17 @@ function candyTimeline(askAgo: number) {
   }
 }
 
+function isClawdWorking(isWorking: boolean, activity?: Activity): boolean {
+  const pose = activity?.kind
+  const hasSpecialPose = pose === 'needs-you' || pose === 'reaction' || pose === 'done' || pose === 'compacting' || pose === 'sleep'
+
+  return !hasSpecialPose && (isWorking || (pose === 'working' && activity?.icon !== undefined))
+}
+
+// 圣诞节干活时坐雪橇；额度告急（出汗）时仍是普通 Clawd
+const hasSleigh = (clawdWorking: boolean, isStressed: boolean, pet?: PetView) =>
+  clawdWorking && !isStressed && pet?.mood?.holiday === 'christmas'
+
 function clawd(
   isWorking: boolean,
   isStressed: boolean,
@@ -694,8 +711,7 @@ function clawd(
   const pose = activity?.kind
   const reaction = pose === 'reaction' ? activity?.reaction : undefined
   const mood = moodForClawd(isWorking, activity, pet)
-  const hasSpecialPose = pose === 'needs-you' || pose === 'reaction' || pose === 'done' || pose === 'compacting' || pose === 'sleep'
-  const clawdWorking = !hasSpecialPose && (isWorking || (pose === 'working' && activity?.icon !== undefined))
+  const clawdWorking = isClawdWorking(isWorking, activity)
   const isHalloween = pet?.halloween === true
   const candy = isHalloween && !clawdWorking && pet?.askAgo !== undefined ? candyTimeline(pet.askAgo) : undefined
   const activityIcon = showActivityIcon ? activity?.icon : undefined
@@ -713,7 +729,7 @@ function clawd(
       // 额度告急时左边再加一滴，和右边错开半拍，交替往下滴
       (isStressed ? `<path class="sweat" style="animation-delay:-.75s" d="M1.1-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` : '')
     : ''
-  const moodEffects = moodEffectsSvg(mood)
+  const moodEffects = moodEffectsSvg(mood, pose)
 
   const hearts = [
     [-2.4, 5.6, '0s', -0.8],
@@ -740,6 +756,7 @@ function clawd(
     )
   }).join('')
 
+  const sleigh = hasSleigh(clawdWorking, isStressed, pet)
   const hopClass = didChange || isDone ? 'hop once' : isSleeping ? 'hop sleep' : clawdWorking ? 'hop' : 'hop idle'
 
   return (
@@ -748,19 +765,19 @@ function clawd(
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
-    `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>` +
+    (sleigh ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
     // 绕 x=8 镜像 = 平移 16 再水平翻转；两个动画叠加，discrete 让朝向瞬间切换
     `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
-    `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>` +
+    (sleigh ? SLEIGH : `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>`) +
     `</g></g>` +
     `</g>` +
     sweat +
     moodEffects +
     (activityIcon ? activityIconSvg(activityIcon) : '') +
     `</g>` +
-    (isDone ? doneSparklesSvg() : '') +
+    (isDone ? doneSparklesSvg(moodEffects === GIFT) : '') +
     (isSleeping ? sleepZSvg() : '') +
     reactionEffectsSvg(reaction) +
     hearts +
@@ -921,7 +938,13 @@ const MOOD_STYLE =
   `.mood-gold{fill:#F2C14E}.mood-blue{fill:#69A9D0}.mood-cake-rim{fill:#D9A441}.mood-string{stroke:#E8DCC0}.mood-string-fill{fill:#E8DCC0}` +
   `.mood-paper-white{fill:#F4F2EC}.mood-coffee-cup{fill:#E7DDD0}.mood-coffee-handle{stroke:#E7DDD0}.mood-steam{stroke:#D4D1C9}` +
   `@media (prefers-color-scheme:light){.mood-gold{fill:#8A5B00}.mood-cake-rim{fill:#B07A1E}.mood-string{stroke:#8A7A55}.mood-string-fill{fill:#8A7A55}.mood-blue{fill:#3C6F92}.mood-paper-white{fill:#514E47}.mood-coffee-cup{fill:#5A4638}.mood-coffee-handle{stroke:#5A4638}.mood-steam{stroke:#6B6862}}` +
-  `@keyframes mood-steam{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.8;transform:translateY(-.7px)}}`
+  `@keyframes mood-steam{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.8;transform:translateY(-.7px)}}` +
+  `.bell-gold{fill:#F2C14E}.mood-gold-dk{fill:#C99A2E}.mood-note{fill:#B4B1A8}` +
+  `@media (prefers-color-scheme:light){.bell-gold{fill:#E3A600}.mood-gold-dk{fill:#8A5B00}.mood-note{fill:#6B6862}}` +
+  `.mood-bell,.mood-gift{transform-box:view-box;transform-origin:0 0}.bell-swing{transform-origin:50% 0;transform:rotate(calc(var(--r,0)*1deg));animation:bell-swing .9s steps(1,end) infinite}` +
+  `.bell-note{opacity:var(--o,1);transform:translateY(calc(var(--ty,0)*1px));animation:bell-note 1.8s ease-out infinite}` +
+  `.gift-bob{transform:translateY(calc(var(--ty,0)*1px));animation:gift-bob 1s steps(1,end) infinite}` +
+  `@keyframes bell-swing{0%{--r:-10}25%,75%{--r:0}50%{--r:10}}@keyframes bell-note{0%{--o:0;--ty:0}20%{--o:1}100%{--o:0;--ty:-4}}@keyframes gift-bob{0%{--ty:0}50%{--ty:-2}}`
 const SWEAT_STYLE =
   `.sweat{fill:#8FD0FF}.sweat{opacity:var(--o,1);transform:translateY(calc(var(--ty,0)*1px));animation:drip 1.5s ease-in infinite}` +
   `@keyframes drip{0%{--o:0;--ty:0}20%{--o:1}100%{--o:0;--ty:2.4}}` +
@@ -1368,6 +1391,7 @@ export function bandSvgParts(
     activityStyle(displayActivity, showActivityIcon) +
     (isStressed ? SWEAT_STYLE : '') +
     (mood ? MOOD_STYLE : '') +
+    (hasSleigh(isClawdWorking(isWorking, displayActivity), isStressed, pet) ? SCENE_STYLE + FRAMES_STYLE(4) : '') +
     (pet?.halloween ? HALLOWEEN_STYLE : '') +
     (showDither ? DITHER_STYLE : '') +
     (agents > 0 ? AGENT_BADGE_STYLE : '')

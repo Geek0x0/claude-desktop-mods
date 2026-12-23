@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.7.0',
+    notes: {
+      zh: ['圣诞节（12 月 20–26 日）Clawd 更热闹：空闲时戴着圣诞帽摇铃铛，睡着时留着帽子、不摇铃，铃铛取代早晨的咖啡；每答完一轮约 6 秒内举着礼物；Claude 干活时变成小 Clawd 戴圣诞帽，坐驯鹿雪橇来回跑，工具图标和子代理角标照常显示；任何 5 小时、每周或 Fable 额度达到 90% 时，还是平时冒汗的 Clawd。`seasonal: off` 关闭'],
+      en: ['Christmas (Dec 20–26) is livelier: idle Clawd wears his Santa hat and rings a bell (asleep he keeps the hat without the bell; the bell takes the place of the morning coffee); for about 6 seconds after a finished turn he holds up a gift; while Claude works a small Clawd in a Santa hat rides a reindeer sleigh back and forth, with the tool icon and subagent badge still showing, and when any 5-hour, weekly or Fable limit is at 90% or more the usual sweating Clawd shows instead. `seasonal: off` turns it off'],
+    },
+  },
+  {
     version: '2.6.2',
     notes: {
       zh: ['额度告急（5 小时、每周或 Fable 每周达到 90%）时 Clawd 不再左右抖动，改为左右各一滴汗交替往下滴；皱眉不变'],
