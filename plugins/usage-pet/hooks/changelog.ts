@@ -6,6 +6,25 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.8.0',
+    notes: {
+      zh: [
+        '冬天（12 月到 2 月）有了自己的样子；圣诞节、新年和春节照旧，`seasonal: off` 关闭',
+        '空闲或睡着时，戴一顶带绒球的针织帽，取代等级帽；22:00–06:00 仍是夜帽',
+        '空闲的 10:00–16:00，身边堆着一个雪人，慢慢融化，又被重新堆起来',
+        '空闲的 16:00–22:00，Clawd 捧着一杯热可可；06:00–10:00 的咖啡不变',
+        'Claude 干活时（任何时段），他戴着等级帽在冰面上来回滑冰；工具图标、子代理角标和 90% 以上的汗滴照常显示',
+      ],
+      en: [
+        'Winter (December to February) has its own looks; Christmas, New Year and Spring Festival keep theirs, and `seasonal: off` turns it off',
+        'Idle or asleep, Clawd wears a knitted beanie with a pompom in place of the level hat; from 22:00 to 06:00 it is still the nightcap',
+        'Idle from 10:00 to 16:00, a snowman beside him melts and is built up again',
+        'Idle from 16:00 to 22:00, he holds a mug of hot cocoa; the 06:00–10:00 coffee is unchanged',
+        'While Claude works, at any hour, he ice-skates back and forth in his level hat; the tool icon, subagent badge and the sweat drops at 90%+ still show',
+      ],
+    },
+  },
+  {
     version: '2.7.0',
     notes: {
       zh: ['圣诞节（12 月 20–26 日）Clawd 更热闹：空闲时戴着圣诞帽摇铃铛，睡着时留着帽子、不摇铃，铃铛取代早晨的咖啡；每答完一轮约 6 秒内举着礼物；Claude 干活时变成小 Clawd 戴圣诞帽，坐驯鹿雪橇来回跑，工具图标和子代理角标照常显示；任何 5 小时、每周或 Fable 额度达到 90% 时，还是平时冒汗的 Clawd。`seasonal: off` 关闭'],

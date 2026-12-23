@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.7.0**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.8.0**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -45,6 +45,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 ### Seasons and holidays
 
 - **Seasonal moods**: northern-hemisphere seasons; coffee 06:00–10:00, nightcap 22:00–06:00, Christmas Dec 20–26 (Santa hat; idle Clawd rings a bell in place of the coffee and keeps the hat asleep, holds up a gift for about 6 seconds after a turn, and while Claude works rides a reindeer sleigh, or sweats as usual at 90%+ of a limit), New Year Dec 31–Jan 1, Spring Festival (lunar New Year's Eve to 1/7: red cap and lantern), Dragon Boat (lunar 5/4–5/6: zongzi), Mid-Autumn (lunar 8/14–8/16: mooncake). `seasonal: off` disables time-of-day, seasonal and holiday looks.
+- **Winter** (Dec to Feb, local date; Christmas, New Year and Spring Festival keep their own looks): idle or asleep, Clawd wears a knitted beanie with a pompom instead of the level hat (still the nightcap from 22:00 to 06:00). Idle 10:00–16:00 a snowman beside him melts and is built up again; idle 16:00–22:00 he holds a mug of hot cocoa (the 06:00–10:00 coffee is unchanged). While Claude works, at any hour, he ice-skates back and forth in his level hat, with the tool icon, subagent badge and the sweat drops at 90%+ still showing. `seasonal: off` turns it off.
 - **Halloween** (Oct 25 to Nov 1): Clawd wears a witch hat and carries a pumpkin pail; while Claude works he turns into a bedsheet ghost and candy floats up instead of code. After each turn he holds out his pail for **trick or treat**: click him once to give candy (he's happy for 3 seconds), twice for a twirl, three times and he bounces for joy and throws candy. Ignore him for 12 seconds and he stomps in a huff until you click. Turn time-of-day, seasonal and holiday looks off with `seasonal: off` in `/config`.
 
 ## Install
@@ -122,7 +123,7 @@ The plugin never runs slash commands or tools by itself and never calls a model.
 Four options in the plugin's Settings panel (`/config`); changes apply to new sessions:
 
 - `language`: lowercase `auto` (default), `zh` or `en`; anything else means `auto`.
-- `seasonal`: `auto` (default) adds morning coffee, a nightcap and holiday looks, Halloween included (dates are under [What it does](#what-it-does)); `off` turns them all off.
+- `seasonal`: `auto` (default) adds morning coffee, a nightcap, winter looks and holiday looks, Halloween included (dates are under [What it does](#what-it-does)); `off` turns them all off.
 - `tantrums`: `on` (default) shows an angry stomp after 3 frustrated prompts in 20 minutes; `off` disables the check.
 - `dither`: `off` (default); `on` draws a purple pixel dither across the band in dark mode while Claude works; `sweep` draws the same dither plus a band of light that sweeps across it (two bands, faster, while subagents run).
 
@@ -167,11 +168,12 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 #### 节日与时段
 
 - **时段与季节装扮**：北半球季节；咖啡 06:00–10:00，夜帽 22:00–06:00，圣诞节 12 月 20–26 日（圣诞帽；空闲时摇铃铛、取代咖啡，睡着留帽子不摇铃，答完一轮约 6 秒举礼物，Claude 干活时坐驯鹿雪橇来回跑，任何额度达到 90% 则照常冒汗），新年 12 月 31 日至 1 月 1 日，春节（除夕至正月初七：红帽加灯笼）、端午（农历五月初四至初六：粽子）、中秋（农历八月十四至十六：月饼）。`seasonal: off` 关闭这些装扮
+- **冬天**（12 月到 2 月，按本地日期；圣诞节、新年和春节保持各自的装扮）：空闲或睡着时，Clawd 戴带绒球的针织帽，取代等级帽（22:00–06:00 仍是夜帽）。空闲的 10:00–16:00，身边的雪人会慢慢融化、又被重新堆起；16:00–22:00 他捧着一杯热可可（06:00–10:00 的咖啡不变）。Claude 干活时，任何时段他都戴着等级帽来回滑冰，工具图标、子代理角标和 90% 以上的汗滴照常显示。`seasonal: off` 关闭
 - **万圣节**（10 月 25 日到 11 月 1 日）：Clawd 戴巫师帽、拎南瓜桶；Claude 干活时披上床单变幽灵，旁边飘的代码换成糖果。每答完一轮他会举起桶**讨糖**：点他一下就是给糖（开心 3 秒），连点两下转身、三下蹦两下撒糖；12 秒没人理他就生气跺脚，点一下就消气。不想要时段、季节和节日装扮：`/config` 里把 `seasonal` 填成 `off`
 
 #### 设置与隐私
 
-- **配置**：插件设置面板（`/config`）里有四项，对新会话生效：`language`（`auto` / `zh` / `en`）、`seasonal`（`auto` 添加早晨咖啡、夜帽和节日装扮，填 `off` 全部关闭）、`tantrums`（默认 `on`，填 `off` 关闭烦躁反应）、`dither`（默认 `off`，填 `on` 在深色模式下 Claude 工作时铺紫色像素点阵，填 `sweep` 再加一道扫过点阵的亮带（有子代理在跑时两道、更快））。`seasonal`、`tantrums` 填 `off`（不分大小写、忽略首尾空格）才会关闭，其他值保持开启；`dither` 填 `on` 或 `sweep` 才开启
+- **配置**：插件设置面板（`/config`）里有四项，对新会话生效：`language`（`auto` / `zh` / `en`）、`seasonal`（`auto` 添加早晨咖啡、夜帽、冬天和节日装扮，填 `off` 全部关闭）、`tantrums`（默认 `on`，填 `off` 关闭烦躁反应）、`dither`（默认 `off`，填 `on` 在深色模式下 Claude 工作时铺紫色像素点阵，填 `sweep` 再加一道扫过点阵的亮带（有子代理在跑时两道、更快））。`seasonal`、`tantrums` 填 `off`（不分大小写、忽略首尾空格）才会关闭，其他值保持开启；`dither` 填 `on` 或 `sweep` 才开启
 - **隐私**：只读取 Claude Code 本会话的用量与费用（费用与 `/cost` 的 API 等价总额一致；订阅费用是估算，不是账单）；只观察 `classic.PermissionRequest` 来显示「!」，从不替你回答或修改请求；计划批准（`ExitPlanMode`）也显示「!」。每条提交文本只检查去掉首尾空格后是否以 `/` 开头，以区分斜杠命令和对话；`tantrums` 开启时还会在 composer 本地检查烦躁词句。提示文本不保存、不发送、不改写；`tantrums: off` 只关闭烦躁检查。读取工具结果仅用于判断测试通过/失败和工具错误
 
 ### 安装

@@ -1,5 +1,5 @@
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn'
-export type TimeOfDay = 'morning' | 'night'
+export type TimeOfDay = 'morning' | 'day' | 'evening' | 'night'
 export type HolidayMood = 'christmas' | 'new-year' | 'spring-festival' | 'dragon-boat' | 'mid-autumn'
 export type Mood = { season: Season; timeOfDay?: TimeOfDay; holiday?: HolidayMood }
 
@@ -26,6 +26,9 @@ function lunarHoliday(date: Date): HolidayMood | undefined {
   return next?.month === 1 && next.day === 1 ? 'spring-festival' : undefined
 }
 
+/** Winter and no holiday: the beanie and cocoa scenes. */
+export const isWinterDay = (mood?: Mood): boolean => mood?.season === 'winter' && mood.holiday === undefined
+
 // Date uses the host's local timezone, matching the clock-based Halloween check.
 export function moodAt(date: Date, seasonal = true): Mood | undefined {
   if (!seasonal) return undefined
@@ -37,8 +40,7 @@ export function moodAt(date: Date, seasonal = true): Mood | undefined {
     month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn'
   const mood: Mood = { season }
 
-  if (hour >= 6 && hour < 10) mood.timeOfDay = 'morning'
-  else if (hour >= 22 || hour < 6) mood.timeOfDay = 'night'
+  mood.timeOfDay = hour >= 22 || hour < 6 ? 'night' : hour < 10 ? 'morning' : hour < 16 ? 'day' : 'evening'
 
   if (month === 12 && day >= 20 && day <= 26) mood.holiday = 'christmas'
   else if ((month === 12 && day === 31) || (month === 1 && day === 1)) mood.holiday = 'new-year'

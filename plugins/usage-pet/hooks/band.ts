@@ -1,8 +1,8 @@
 import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
-import type { Mood } from './mood'
+import { isWinterDay, type Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
-import { BELL, FRAMES_STYLE, GIFT, SCENE_STYLE, SLEIGH } from './scenes'
+import { BELL, COCOA, FRAMES_STYLE, GIFT, SCENE_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -227,8 +227,11 @@ function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind']): string
   const coffee = mood.timeOfDay === 'morning'
     ? `<g class="mood-coffee" transform="translate(14.2 4.5)"><rect x="0" y=".7" width="2.4" height="2.2" class="mood-coffee-cup"/><rect x=".3" y="1" width="1.8" height=".5" fill="#6B4226"/><path d="M2.4 1.1h.6v1.2h-.6" class="mood-coffee-handle" fill="none" stroke-width=".35"/><path class="mood-steam" d="M.6.4Q0-.2.6-.7M1.6.4Q1-.2 1.6-.7" fill="none" stroke-width=".28"/></g>`
     : ''
+  const cocoa = isWinterDay(mood) && mood.timeOfDay === 'evening' && (pose === undefined || pose === 'idle') ? COCOA : ''
 
-  return (mood.holiday && HOLIDAY_ITEMS[mood.holiday]) || coffee
+  const snowman = isWinterDay(mood) && mood.timeOfDay === 'day' && (pose === undefined || pose === 'idle') ? SNOWMAN : ''
+
+  return (mood.holiday && HOLIDAY_ITEMS[mood.holiday]) || coffee || cocoa || snowman
 }
 // 背景透明。小窗口的配色方案和 App 不一致时，浏览器会给它垫一块不透明的底，
 // 所以声明 color-scheme: light dark：小窗口跟着 App 的外观走（浅色 / 深色 / 跟随系统），
@@ -520,6 +523,9 @@ const MINI_PARTY_HAT =
 const MINI_NIGHTCAP =
   `<g class="mood-hat nightcap">${c3(17, 0, 14, 1, '#4766B2')}${c3(18, 0, 6, 1, '#5B7BC8')}${c3(13, 1, 23, 2, '#4766B2')}${c3(12, 3, 24, 2, '#293F79')}${c3(36, 1, 2, 2, '#354F91')}` +
   `${c3(38, 2, 3, 3, '#F4F2EC')}</g>`
+const MINI_BEANIE =
+  `<g class="mood-hat beanie">${c3(14, 0, 20, 1, '#2E9E7E')}${c3(12, 1, 24, 2, '#2E9E7E')}${c3(22, 1, 4, 2, '#F4F2EC')}` +
+  `${c3(10, 3, 28, 2, '#8FD9C2')}${[13, 17, 21, 26, 30, 34].map(x => c3(x, 3, 1, 2, '#5FB79C')).join('')}</g>`
 
 // 讨糖南瓜桶（以桶左上角为原点，3×2.4 格）
 const PAIL =
@@ -541,7 +547,9 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
         ? mini ? MINI_SPRING_HAT : SPRING_HAT
         : mood?.timeOfDay === 'night'
           ? mini ? MINI_NIGHTCAP : NIGHTCAP
-          : ''
+          : isWinterDay(mood) && mini
+            ? MINI_BEANIE
+            : ''
   const levelHat = mini
     ? head === 'sprout' ? MINI_SPROUT : head === 'cap' ? MINI_CAP : head === 'crown' ? MINI_CROWN : ''
     : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : head === 'crown' ? CROWN : ''
@@ -558,7 +566,7 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
 }
 
 // Clawd 的身子（不含阴影、笔记本、爱心）：信息栏和战报卡共用
-export function clawdBody(isStressed: boolean, level = 1, halloween = false, pailExtra = '', mood?: Mood, mini = false): string {
+export function clawdBody(isStressed: boolean, level = 1, halloween = false, pailExtra = '', mood?: Mood, mini = false, skates = false): string {
   // 细节画在 1/3 格上：每只眼睛一组（高光、下反光跟着一起眨）
   const eye = (x: number) =>
     `<g class="eye">${c3(x, 6, 3, 6, '#231511')}${c3(x, 6, 2, 2, '#F6E7DC')}${c3(x + 2, 11, 1, 1, '#4A2E24')}</g>`
@@ -572,7 +580,7 @@ export function clawdBody(isStressed: boolean, level = 1, halloween = false, pai
   // 先铺一块底色：钳子旋转（测试通过时举起）时各色条之间不露缝
   const arm = (x: number, tip: number) =>
     c3(tip, 12, 5, 6, '#D97757') + c3(tip, 12, 5, 1, '#E99B80') + c3(x, 13, 6, 2, '#D97757') + c3(x, 15, 6, 2, '#C96B4D') + c3(tip, 17, 5, 1, '#BC6448')
-  const leg = (x: number, fill: string) => c3(x, 21, 3, 6, fill) + c3(x, 25, 3, 2, '#A8553C')
+  const leg = (x: number, fill: string) => c3(x, 21, 3, 6, fill) + c3(x, 25, 3, 2, '#A8553C') + (skates ? skateSvg(x) : '')
 
   const body =
     `<g class="legs"><g class="legA">${leg(9, '#B9644A')}${leg(30, '#AE5C43')}</g>` +
@@ -694,6 +702,9 @@ function isClawdWorking(isWorking: boolean, activity?: Activity): boolean {
   return !hasSpecialPose && (isWorking || (pose === 'working' && activity?.icon !== undefined))
 }
 
+// 冬天（非节日）干活时穿冰鞋滑冰；额度告急照滑，只是多出汗珠
+const hasSkates = (clawdWorking: boolean, pet?: PetView) => clawdWorking && isWinterDay(pet?.mood)
+
 // 圣诞节干活时坐雪橇；额度告急（出汗）时仍是普通 Clawd
 const hasSleigh = (clawdWorking: boolean, isStressed: boolean, pet?: PetView) =>
   clawdWorking && !isStressed && pet?.mood?.holiday === 'christmas'
@@ -718,7 +729,8 @@ function clawd(
   const isSleeping = pose === 'sleep'
   const isDone = pose === 'done'
   const reactionFace = reactionFaceSvg(reaction)
-  const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, true)
+  const skating = hasSkates(clawdWorking, pet)
+  const body = clawdBody(isStressed, pet?.level, isHalloween, candy?.pail, mood, true, skating)
   const sleepEyes = isSleeping ? `<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>` : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
   // 讨糖时：第一下点击是给糖，第二下才空翻
@@ -760,12 +772,12 @@ function clawd(
   const hopClass = didChange || isDone ? 'hop once' : isSleeping ? 'hop sleep' : clawdWorking ? 'hop' : 'hop idle'
 
   return (
-    `<g class="clawd${clawdWorking ? ' working' : ''}${isStressed ? ' stressed' : ''} mini${activityClass}${isChill ? ' chill' : ''}" ` +
+    `<g class="clawd${clawdWorking ? ' working' : ''}${isStressed ? ' stressed' : ''}${skating ? ' skating' : ''} mini${activityClass}${isChill ? ' chill' : ''}" ` +
     `transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">` +
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
-    (sleigh ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
+    (skating ? SKATE_ICE + SKATE_CHIPS : sleigh ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
     // 绕 x=8 镜像 = 平移 16 再水平翻转；两个动画叠加，discrete 让朝向瞬间切换
     `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
@@ -939,9 +951,9 @@ const MOOD_STYLE =
   `.mood-paper-white{fill:#F4F2EC}.mood-coffee-cup{fill:#E7DDD0}.mood-coffee-handle{stroke:#E7DDD0}.mood-steam{stroke:#D4D1C9}` +
   `@media (prefers-color-scheme:light){.mood-gold{fill:#8A5B00}.mood-cake-rim{fill:#B07A1E}.mood-string{stroke:#8A7A55}.mood-string-fill{fill:#8A7A55}.mood-blue{fill:#3C6F92}.mood-paper-white{fill:#514E47}.mood-coffee-cup{fill:#5A4638}.mood-coffee-handle{stroke:#5A4638}.mood-steam{stroke:#6B6862}}` +
   `@keyframes mood-steam{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.8;transform:translateY(-.7px)}}` +
-  `.bell-gold{fill:#F2C14E}.mood-gold-dk{fill:#C99A2E}.mood-note{fill:#B4B1A8}` +
-  `@media (prefers-color-scheme:light){.bell-gold{fill:#E3A600}.mood-gold-dk{fill:#8A5B00}.mood-note{fill:#6B6862}}` +
-  `.mood-bell,.mood-gift{transform-box:view-box;transform-origin:0 0}.bell-swing{transform-origin:50% 0;transform:rotate(calc(var(--r,0)*1deg));animation:bell-swing .9s steps(1,end) infinite}` +
+  `.mood-fluff{fill:#F4F2EC}.cocoa-steam{fill:#B4B1A8;animation:mood-steam 2.6s ease-in-out infinite}.mood-cocoa{shape-rendering:crispEdges}.bell-gold{fill:#F2C14E}.mood-gold-dk{fill:#C99A2E}.mood-note{fill:#B4B1A8}` +
+  `@media (prefers-color-scheme:light){.bell-gold{fill:#E3A600}.mood-gold-dk{fill:#8A5B00}.mood-note{fill:#6B6862}.mood-fluff{fill:#B9A47F}.cocoa-steam{fill:#6B6862}}` +
+  `.mood-bell,.mood-gift,.mood-cocoa{transform-box:view-box;transform-origin:0 0}.bell-swing{transform-origin:50% 0;transform:rotate(calc(var(--r,0)*1deg));animation:bell-swing .9s steps(1,end) infinite}` +
   `.bell-note{opacity:var(--o,1);transform:translateY(calc(var(--ty,0)*1px));animation:bell-note 1.8s ease-out infinite}` +
   `.gift-bob{transform:translateY(calc(var(--ty,0)*1px));animation:gift-bob 1s steps(1,end) infinite}` +
   `@keyframes bell-swing{0%{--r:-10}25%,75%{--r:0}50%{--r:10}}@keyframes bell-note{0%{--o:0;--ty:0}20%{--o:1}100%{--o:0;--ty:-4}}@keyframes gift-bob{0%{--ty:0}50%{--ty:-2}}`
@@ -1391,6 +1403,8 @@ export function bandSvgParts(
     activityStyle(displayActivity, showActivityIcon) +
     (isStressed ? SWEAT_STYLE : '') +
     (mood ? MOOD_STYLE : '') +
+    (moodEffectsSvg(mood, displayActivity?.kind) === SNOWMAN ? SNOWMAN_STYLE : '') +
+    (hasSkates(isClawdWorking(isWorking, displayActivity), pet) ? SKATES_STYLE : '') +
     (hasSleigh(isClawdWorking(isWorking, displayActivity), isStressed, pet) ? SCENE_STYLE + FRAMES_STYLE(4) : '') +
     (pet?.halloween ? HALLOWEEN_STYLE : '') +
     (showDither ? DITHER_STYLE : '') +

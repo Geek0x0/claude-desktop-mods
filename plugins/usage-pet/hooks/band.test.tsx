@@ -2063,3 +2063,112 @@ test('圣诞节干活坐雪橇；额度告急、其他状态和其他日子都�
   const { clawd } = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', christmas, undefined, working, Date.now(), 2, true)
   expect(clawd.length).toBeLessThan(45000)
 })
+
+test('冬日装扮：毛线帽和热可可只在非节日的冬天出现，夜里戴睡帽', () => {
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: 0 } } }) as unknown as typeof EMPTY_BARS
+  const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], percent = 0, noMood = false) =>
+    bandSvg(percent ? bars(percent) : EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
+  const beanie = 'class="mood-hat beanie"'
+  const cocoa = 'class="mood-cocoa"'
+  const coffee = 'class="mood-coffee"'
+  const crown = '<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>'
+
+  const noon = at(2027, 1, 15, 12, { kind: 'idle' })
+  expect(noon).toContain(beanie)
+  expect(noon).not.toContain(cocoa)
+  expect(noon).not.toContain('class="mood-hat nightcap"')
+  expect(noon).not.toContain(crown)
+
+  const evening = at(2027, 1, 15, 18, { kind: 'idle' })
+  expect(evening).toContain(beanie)
+  expect(evening).toContain(cocoa)
+  expect(evening).not.toContain(coffee)
+
+  const morning = at(2027, 1, 15, 8, { kind: 'idle' })
+  expect(morning).toContain(beanie)
+  expect(morning).toContain(coffee)
+  expect(morning).not.toContain(cocoa)
+
+  const night = at(2027, 1, 15, 23, { kind: 'idle' })
+  expect(night).toContain('class="mood-hat nightcap"')
+  expect(night).not.toContain(beanie)
+  expect(night).not.toContain(cocoa)
+
+  const asleep = at(2027, 1, 15, 18, { kind: 'sleep' })
+  expect(asleep).toContain(beanie)
+  expect(asleep).not.toContain(cocoa)
+
+  for (const activity of [{ kind: 'working', icon: 'terminal' }, { kind: 'done' }, { kind: 'needs-you' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'test-fail' }] as Parameters<typeof bandSvg>[6][]) {
+    const out = at(2027, 1, 15, 18, activity)
+    expect(out).not.toContain(beanie)
+    expect(out).not.toContain(cocoa)
+  }
+
+  for (const [y, m, d] of [[2026, 12, 25], [2027, 1, 1], [2027, 2, 6], [2026, 7, 1]]) {
+    const out = at(y!, m!, d!, 18, { kind: 'idle' })
+    expect(out).not.toContain(beanie)
+    expect(out).not.toContain(cocoa)
+  }
+  const plain = at(2027, 1, 15, 18, { kind: 'idle' }, 0, true)
+  expect(plain).not.toContain(beanie)
+  expect(plain).not.toContain(cocoa)
+
+  const stressed = at(2027, 1, 15, 18, { kind: 'idle' }, 95)
+  expect(stressed).toContain(beanie)
+  expect(stressed).toContain('class="sweat"')
+})
+
+test('冬日雪人：非节日冬天的白天空闲时站在右边，其余时候不出现', () => {
+  const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], noMood = false) =>
+    bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
+  const snowman = 'class="mood-snowman"'
+
+  const noon = at(2027, 1, 15, 12, { kind: 'idle' })
+  expect(noon).toContain(snowman)
+  expect(noon).toContain('class="mood-hat beanie"')
+  expect(noon).toContain('@keyframes smp')
+  for (const hour of [8, 18, 23]) expect(at(2027, 1, 15, hour, { kind: 'idle' })).not.toContain(snowman)
+
+  for (const activity of [{ kind: 'sleep' }, { kind: 'working', icon: 'terminal' }, { kind: 'done' }, { kind: 'needs-you' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'test-fail' }] as Parameters<typeof bandSvg>[6][]) {
+    const out = at(2027, 1, 15, 12, activity)
+    expect(out).not.toContain(snowman)
+    expect(out).not.toContain('@keyframes smp')
+  }
+
+  for (const [y, m, d] of [[2026, 12, 25], [2027, 1, 1], [2027, 2, 6], [2026, 7, 1]]) expect(at(y!, m!, d!, 12, { kind: 'idle' })).not.toContain(snowman)
+  expect(at(2027, 1, 15, 12, { kind: 'idle' }, true)).not.toContain(snowman)
+})
+
+test('冬天干活穿冰鞋滑冰；节日、其他状态、没有心情都不滑', () => {
+  const pet = (y: number, m: number, d: number, h: number, noMood = false) => ({ level: 5, title: 'Clawd Lv.5', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! })
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const hot = { from: null, to: { session: { percent: 95, resetsAt: 0 } } } as never
+
+  for (const h of [12, 23])
+    for (const [isWorking, activity] of [[true, working], [false, working], [true, undefined]] as const) {
+      const src = bandSvg(EMPTY_BARS, isWorking, 1100, 'zh', pet(2027, 1, 15, h), undefined, activity)
+      expect(src).toContain('skating')
+      expect(src).toContain('class="skates"')
+      expect(src).toContain('class="spin"')
+      expect(src).toContain('class="ice"')
+      expect(src).not.toContain('class="shadow')
+      expect(src).not.toContain('class="mood-hat beanie"')
+      expect(src).toContain('@keyframes skp')
+      if (activity) expect(src).toContain('class="activity-icon terminal"')
+      expect(src).toContain('fill="#3E6FD8"')
+    }
+
+  const sweaty = bandSvg(hot, true, 1100, 'zh', pet(2027, 1, 15, 12), undefined, working)
+  expect(sweaty).toContain('class="skates"')
+  expect(sweaty).toContain('class="sweat"')
+
+  for (const activity of [{ kind: 'idle' }, { kind: 'sleep' }, { kind: 'done' }, { kind: 'needs-you', icon: 'bang' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'oops', icon: 'cross' }] as Activity[])
+    expect(bandSvg(EMPTY_BARS, false, 1100, 'zh', pet(2027, 1, 15, 12), undefined, activity)).not.toContain('class="skates"')
+
+  expect(bandSvg(EMPTY_BARS, true, 1100, 'zh', pet(2026, 12, 25, 12), undefined, working)).toContain('class="scene sleigh"')
+  for (const p of [pet(2026, 12, 25, 12), pet(2027, 1, 1, 12), pet(2027, 2, 6, 12), pet(2027, 7, 1, 12), pet(2027, 1, 15, 12, true)])
+    expect(bandSvg(EMPTY_BARS, true, 1100, 'zh', p, undefined, working)).not.toContain('class="skates"')
+
+  const { clawd } = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet(2027, 1, 15, 12), undefined, working, Date.now(), 2, true)
+  expect(clawd.length).toBeLessThan(45000)
+})

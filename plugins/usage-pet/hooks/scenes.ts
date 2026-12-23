@@ -80,6 +80,70 @@ export const GIFT =
   spritePath(GIFT_ROWS, { R: '#D94343', L: '#EE6A6A', D: '#A82A2A', G: 'mood-gold' }) +
   `</g></g>`
 
+const COCOA_ROWS = [
+  '..S....S...',
+  '...S....S..',
+  '..WW..WW...',
+  '.CCCCCCCC..',
+  '.RRRRRRRR..',
+  '.RLRRRRRRRR',
+  '.RLRRRRRR.R',
+  '.RLRRRRRR.R',
+  '.RRRRRRRRRR',
+  '..DDDDDD...',
+]
+
+// 热可可：握在右钳子旁的红马克杯，杯口两颗棉花糖、上面两缕热气（11 × 10 个 sprite 像素，右缘 54px）
+export const COCOA =
+  `<g class="mood-cocoa" transform="${atPx(43, 13)}">` +
+  spritePath(COCOA_ROWS, { S: 'cocoa-steam', W: 'mood-fluff', C: '#6B3A1E', R: '#D94343', L: '#EE6A6A', D: '#A82A2A' }) +
+  `</g>`
+
+// 雪人：15 × 28 个 sprite 像素，分成几层，每层都是整幅 28 行的画，叠起来就是完整的雪人
+const SM_W = 15
+const SM_H = 28
+const smPart = (y: number, rows: string[]) => [...Array<string>(y).fill('.'.repeat(SM_W)), ...rows, ...Array<string>(SM_H - y - rows.length).fill('.'.repeat(SM_W))]
+const SM_HAT = ['....HHHHHHH....', '....HHHHHHH....', '....RRRRRRR....', '..HHHHHHHHHHH..']
+const SM_HEAD = ['....eeeeeee....', '...essssssse...', '...esKsssKse...', '...essssssse...', '...essssssse...', '....eeeeeee....']
+const SM_MID = [
+  '...eeeeeeeee...', '..essssssssse..', '..essssKsssse..', '..essssssssse..',
+  '..essssKsssse..', '..essssssssse..', '..essssssssse..', '...eeeeeeeee...',
+]
+const SM_BASE = [
+  '....eeeeeee....', '..essssssssse..', '.essssssssssse.', 'essssssssssssse', 'essssssssssssse',
+  'essssssssssssse', 'essssssssssssse', '.essssssssssse.', '..essssssssse..', '....eeeeeee....',
+]
+const SM_PUDDLE = ['..essKsssNNse..', 'essssssKsssssse', '.eeeeeeeeeeeee.']
+const SM_PALETTE: Palette = { e: 'snow-edge', s: 'snow', H: 'snow-hat', R: '#D94343', K: '#231511', N: '#E8832A' }
+
+/** 雪人的循环长度（毫秒）：先停 3 秒，塌成一滩，再一个球一个球堆回来，最后帽子和鼻子 */
+const SM_MS = 9000
+// 每个部件在 [起始秒, 9) 和 [0, 3) 可见：完整的雪人从第 8 秒到下一轮的第 3 秒；--o 的静止值 1 就是减少动态时看到的画面
+const smPartSvg = (rows: string[], from: number) =>
+  `<g class="sm" style="--o:1;animation-name:sm${from}">${spritePath(rows, SM_PALETTE)}</g>`
+
+// 放在 Clawd 右边、脚踩在细条下沿；右缘 75px，离右钳尖（48px）12px，离仪表（92px）17px
+const SNOWMAN_X = 60
+export const SNOWMAN_RIGHT = SNOWMAN_X + Math.max(...[...SM_HAT, ...SM_HEAD, ...SM_MID, ...SM_BASE, ...SM_PUDDLE].map(r => r.replace(/\.+$/, '').length))
+export const SNOWMAN =
+  `<g class="mood-snowman" transform="${atPx(SNOWMAN_X, 30 - SM_H)}">` +
+  smPartSvg(smPart(18, SM_BASE), 4) +
+  smPartSvg(smPart(10, SM_MID), 5) +
+  smPartSvg(smPart(4, SM_HEAD), 6) +
+  smPartSvg(smPart(0, SM_HAT), 7) +
+  smPartSvg(smPart(7, ['.......NNN.....']), 8) +
+  `<g class="sm" style="--o:0;animation-name:smp">${spritePath(smPart(21, [...SM_HAT, ...SM_PUDDLE]), SM_PALETTE)}</g></g>`
+
+const pct = (ms: number) => +((ms / SM_MS) * 100).toFixed(3)
+export const SNOWMAN_STYLE =
+  // 同 .sleigh：根节点要按整张画布算 transform；雪片用 snow 类，浅色模式换成白底上看得见的蓝灰，边线更深，三个球才分得开
+  `.mood-snowman{transform-box:view-box;transform-origin:0 0;shape-rendering:crispEdges}` +
+  `.sm{opacity:var(--o,1);animation:${SM_MS}ms steps(1,end) infinite}` +
+  `.snow{fill:#F2F7FB}.snow-edge{fill:#9DB3C6}.snow-hat{fill:#6A6A76}` +
+  `@media (prefers-color-scheme:light){.snow{fill:#CBDBE8}.snow-edge{fill:#547089}.snow-hat{fill:#2B2B30}}` +
+  [4, 5, 6, 7, 8].map(s => `@keyframes sm${s}{0%{--o:1}${pct(3000)}%{--o:0}${pct(s * 1000)}%,100%{--o:1}}`).join('') +
+  `@keyframes smp{0%{--o:0}${pct(3000)}%{--o:1}${pct(4000)}%,100%{--o:0}}`
+
 /** 帧循环：每帧一个 <g class="fr">，只有第 i 帧在 [i/n, (i+1)/n) 的时间窗里不透明；--o 的静止值就是减少动态时看到的那一帧（只有第 0 帧可见） */
 export function framesSvg(frames: string[], durationMs: number): string {
   return frames
@@ -188,3 +252,32 @@ export const SCENE_STYLE =
   `.sleigh{transform-box:view-box;transform-origin:0 0}.sleigh,.sleigh *{shape-rendering:crispEdges}` +
   `.sleigh-gold{fill:#F2C14E}.sleigh-sack{fill:#B98A55}.sleigh-rein{fill:#D9B27A}.sleigh-white{fill:#F4F2EC}.deer{fill:#A9743F}.deer-dk{fill:#7A5230}.deer-antler{fill:#E8CF9A}` +
   `@media (prefers-color-scheme:light){.sleigh-gold{fill:#B07A1E}.sleigh-sack{fill:#8A6638}.sleigh-rein{fill:#7A5230}.sleigh-white{fill:#514E47}.deer{fill:#7A4E26}.deer-dk{fill:#5A3818}.deer-antler{fill:#8A6A3A}}`
+
+// ───────── 滑冰：冬天干活时 Clawd 穿冰鞋在细条上来回滑 ─────────
+// 坐标按 1/3 格写，和 clawdBody 的 c3 一致；刀刃和冰线都不低于 y=30（细条下沿）
+const r3 = (x: number, y: number, w: number, h: number, cls: string, extra = '') =>
+  `<rect x="${+(x / 3).toFixed(3)}" y="${+(y / 3).toFixed(3)}" width="${+(w / 3).toFixed(3)}" height="${+(h / 3).toFixed(3)}" class="${cls}"${extra}/>`
+
+/** 一只冰鞋：白靴 + 灰刀刃，套在 x 处那条腿的脚上（腿宽 3、脚底在 y=27） */
+export const skateSvg = (x: number): string => `<g class="skates">${r3(x - 1, 24, 4, 3, 'sk-boot')}${r3(x - 1, 27, 5, 1, 'sk-blade')}</g>`
+
+/** 脚下一条浅蓝冰线（代替影子），画在 .pace 里跟着 Clawd；两头淡出 */
+export const SKATE_ICE = `<g class="ice">${r3(6, 28, 36, 1, 'sk-ice')}${r3(3, 28, 3, 1, 'sk-ice2')}${r3(42, 28, 3, 1, 'sk-ice2')}</g>`
+
+/** 冰屑：每次蹬冰在身后（朝向的反方向）溅几粒；静止时 --o 为 0 不可见 */
+export const SKATE_CHIPS =
+  `<g class="chips">` +
+  [[5, 26, 2, 1, 0], [3, 27, 1, 1, 0], [6, 27, 1, 1, 0], [5, 26, 2, 1, 1], [3, 27, 1, 1, 1], [6, 27, 1, 1, 1]]
+    .map(([x, y, w, h, b]) => r3(x!, y!, w!, h!, b ? 'sk-chip b' : 'sk-chip'))
+    .join('') +
+  `</g>`
+
+export const SKATES_STYLE =
+  `.sk-boot{fill:#F4F7FA}.sk-blade{fill:#98A3AE}.sk-ice{fill:#8FD0F5}.sk-ice2{fill:#8FD0F5;opacity:.45}.sk-chip{fill:#E6F4FF}` +
+  `@media (prefers-color-scheme:light){.sk-boot{fill:#AFC0CF}.sk-blade{fill:#4F5964}.sk-ice{fill:#3F9AD6}.sk-ice2{fill:#3F9AD6;opacity:.45}.sk-chip{fill:#4F9FD6}}` +
+  // 每对腿 1.6 秒一轮：往后蹬约 1 格，抬起收回，另一对错开半轮；起点（和减少动态时）是四只脚都落在冰上的站姿
+  `.skating .breath{animation-duration:1.6s}.mini.working.skating .armL,.mini.working.skating .armR{animation-duration:.8s}.mini.working.skating .armR{animation-delay:-.8s}` +
+  `.mini.working.skating .legA{animation:skp 1.6s ease-in-out infinite}.mini.working.skating .legB{animation:skp 1.6s ease-in-out .8s infinite}` +
+  `@keyframes skp{0%{--tx:0;--ty:0}25%,40%{--tx:-1;--ty:0}45%{--tx:-1;--ty:-.33}55%{--tx:0;--ty:-.33}60%,100%{--tx:0;--ty:0}}` +
+  `.sk-chip{--o:0;opacity:var(--o);transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px));animation:skc 1.6s ease-out infinite}.sk-chip.b{animation-delay:.8s}` +
+  `@keyframes skc{0%{--o:0;--tx:0;--ty:0}6%{--o:1}40%{--o:0;--tx:-1.1;--ty:-.5}100%{--o:0;--tx:-1.1;--ty:-.5}}`
