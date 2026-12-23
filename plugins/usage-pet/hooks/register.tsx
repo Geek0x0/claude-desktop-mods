@@ -27,6 +27,8 @@ type ToolBurst = { owner: number; calls: Set<number>; frame?: ActivityFrame; tim
 
 // Limit retained SVG time values across host remounts; reuse stays source-stable within the window.
 const GAUGE_SOURCE_MEMO_MAX_AGE_MS = 60_000
+// The frozen block's begin offset shrinks with every render; reuse the last clawd source while only that offset (and the same warm time) differs
+let previousClawdSvg: { key: string; clawd: string; createdAt: number } | undefined
 let previousGaugeSvg: (Pick<BandSvgParts, 'gauges' | 'gaugesKey'> & { createdAt: number }) | undefined
 const TITLE_XML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }
 const escapeTitleXml = (text: string) => text.replace(/[&<>"']/g, char => TITLE_XML_ENTITIES[char]!)
@@ -85,6 +87,7 @@ let sleepTimer: Timer | undefined
 let sleepGeneration = 0
 let lastActivityAt = 0
 let mainTurnActive = false
+let thawedAt: number | undefined // when the current main turn began on an expired cache; the band shatters the ice from it
 let tantrumTimes: number[] = [] // Keep timestamps only; submitted prompt text is never retained.
 let compactThresholdSnapshot: { window: number; threshold?: number } | undefined
 
@@ -827,6 +830,11 @@ function cacheTimer(warmAt: number, bars: Bars, now: number): CacheTimer | undef
   return { remainMs: Math.min(ttlMs, warmAt + ttlMs - now), ttlMs, startedAt: warmAt }
 }
 
+// 已过期的缓存上开了一轮：带上这一轮开始多久了
+function thawedTimer(timer: CacheTimer | undefined, now: number): CacheTimer | undefined {
+  return timer && thawedAt !== undefined && timer.remainMs <= 0 ? { ...timer, thawedMs: Math.max(0, now - thawedAt) } : timer
+}
+
 // 这个会话自己那份账的键；拿不到会话 id（不该发生）就记在一个公共键上
 async function ledgerKey($: EngineInterface): Promise<string> {
   try {
@@ -1230,6 +1238,7 @@ async function loadSession($: EngineInterface, choice: LangChoice, registerComma
   })
   compactThresholdSnapshot = undefined
   mainTurnActive = false
+  thawedAt = undefined
   pendingPermission = undefined
   if (toolBurst) cancelToolRestore(toolBurst)
   toolBurst = undefined
@@ -1350,8 +1359,18 @@ export const register: Register = (on, options) => {
       }
     })
     const isMainPrompt = !e.text.trim().startsWith('/')
+    // A prompt sent while a main turn is already running (queued, steering) does not start a turn: keep thawedAt
+    const startsTurn = isMainPrompt && !mainTurnActive
     mainTurnActive = isMainPrompt
     pendingPermission = undefined
+    if (startsTurn) {
+      thawedAt = undefined
+      await safeBookkeeping($, 'prompt.submit cache check failed', async () => {
+        const now = await clockNow($)
+        const timer = cacheTimer(await read($, warmAtom), await read($, barsAtom), now)
+        if (timer && timer.remainMs <= 0) thawedAt = now
+      })
+    }
     await safeBookkeeping($, 'prompt.submit bookkeeping failed', async () => {
       await noteActivity($)
       await setActivityFrame($, previousActivity(activityFrame))
@@ -1368,6 +1387,7 @@ export const register: Register = (on, options) => {
       await safeBookkeeping($, 'prompt.submit cleanup failed', async () => {
         if (isMainPrompt && (!resolved || isPromptDropped(result))) {
           mainTurnActive = false
+          thawedAt = undefined
         }
         await armSleepTimer($, lastActivityAt)
       })
@@ -1407,6 +1427,7 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) {
       mainTurnActive = false
+      thawedAt = undefined
       pendingPermission = undefined
     }
     let sleepTimerArmed = false
@@ -1648,13 +1669,14 @@ export const register: Register = (on, options) => {
           if (agents.count > agents.rows.length) titleLines.push(`+${agents.count - agents.rows.length} …`)
         }
         const shown = agents.count > 0 ? { ...pet, title: titleLines.join('\n') } : pet
+        const warmAt = await read($, warmAtom)
         const parts = bandSvgParts(
           bars,
           e.props.isWorking,
           width,
           lang,
           shown,
-          cacheTimer(await read($, warmAtom), bars, now),
+          thawedTimer(cacheTimer(warmAt, bars, now), now),
           activity,
           now,
           agents.count,
@@ -1664,6 +1686,13 @@ export const register: Register = (on, options) => {
           titleLines.push(T[lang].hiddenNarrow, ...parts.hidden.map(title => `· ${title}`))
           const title = escapeTitleXml(titleLines.join('\n'))
           parts.clawd = parts.clawd.replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`)
+        }
+        const clawdKey = `${warmAt}|${parts.clawd.replace(/(class="ice-block"[^>]*><set [^>]*begin=")[^"]*/, '$1')}`
+        let clawdSource = parts.clawd
+        if (previousClawdSvg?.key === clawdKey && now >= previousClawdSvg.createdAt && now - previousClawdSvg.createdAt < GAUGE_SOURCE_MEMO_MAX_AGE_MS) {
+          clawdSource = previousClawdSvg.clawd
+        } else {
+          previousClawdSvg = { key: clawdKey, clawd: clawdSource, createdAt: now }
         }
         let gaugesSource = parts.gauges
         if (
@@ -1680,7 +1709,7 @@ export const register: Register = (on, options) => {
           <Box flexDirection="row" alignItems="center" flexWrap="nowrap">
             <Svg
               key="clawd"
-              source={parts.clawd}
+              source={clawdSource}
               alt={pet.title}
               width={parts.cut}
               height={H_MINI}

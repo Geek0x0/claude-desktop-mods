@@ -1,8 +1,8 @@
 import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
-import { isWinterDay, type Mood } from './mood'
+import { isSpringDay, isWinterDay, type Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
-import { BELL, COCOA, FRAMES_STYLE, GIFT, SCENE_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
+import { BELL, COCOA, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, SCENE_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -231,7 +231,10 @@ function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind']): string
 
   const snowman = isWinterDay(mood) && mood.timeOfDay === 'day' && (pose === undefined || pose === 'idle') ? SNOWMAN : ''
 
-  return (mood.holiday && HOLIDAY_ITEMS[mood.holiday]) || coffee || cocoa || snowman
+  // 春天：10:00–22:00 空闲时两边长花；早上的咖啡和夜里的睡帽不在这个时段
+  const flowers = isSpringDay(mood) && (mood.timeOfDay === 'day' || mood.timeOfDay === 'evening') && (pose === undefined || pose === 'idle') ? FLOWERS : ''
+
+  return (mood.holiday && HOLIDAY_ITEMS[mood.holiday]) || coffee || cocoa || snowman || flowers
 }
 // 背景透明。小窗口的配色方案和 App 不一致时，浏览器会给它垫一块不透明的底，
 // 所以声明 color-scheme: light dark：小窗口跟着 App 的外观走（浅色 / 深色 / 跟随系统），
@@ -364,13 +367,15 @@ const timerWidth = (g: Gauge, size: number, lang: Lang) =>
     ? 0
     : 6 + Math.max(textWidth(T[lang].cacheLeft(Math.max(60, Math.ceil((g.timerTtlMs ?? g.timerMs) / 60000))), size), textWidth(T[lang].cacheCold, size))
 
+const atSeconds = (ms: number) => `${Math.max(0, ms / 1000).toFixed(2).replace(/\.?0+$/, '')}s`
+
 // 缓存倒计时：插件不能每分钟重画（重画会让所有动画从头播），所以把每一分钟的数字都画好，
 // 用 SMIL 按时间轮流显示：剩 m 分钟那一个在 [剩余-m 分, 剩余-(m-1) 分) 这段时间可见，最后换成「已过期」
 // beside：旁边那段文字的字号。字小一号时和它共用底线会显得偏下，所以按两段文字的中线对齐（字母、数字的中线约在底线上 0.36em）
 function cacheTimerSvg(x: number, baseline: number, remainMs: number, lang: Lang, size: number, beside: number, startedAt?: number): string {
   const t = T[lang]
   const y = (baseline - (beside - size) * 0.36).toFixed(2)
-  const at = (ms: number) => `${Math.max(0, ms / 1000).toFixed(2).replace(/\.?0+$/, '')}s`
+  const at = atSeconds
   const style = `font-size:${size}px`
   if (remainMs <= 0) {
     return `<text x="${x.toFixed(1)}" y="${y}" class="tm cold" style="${style}">${t.cacheCold}</text>`
@@ -709,6 +714,20 @@ const hasSkates = (clawdWorking: boolean, pet?: PetView) => clawdWorking && isWi
 const hasSleigh = (clawdWorking: boolean, isStressed: boolean, pet?: PetView) =>
   clawdWorking && !isStressed && pet?.mood?.holiday === 'christmas'
 
+// freezeMs：冰块几毫秒后出现（≤ 0 = 已经在冰里）；shatterMs：碎开已经播了多久
+type IceView = { freezeMs?: number; shatterMs?: number }
+
+// 缓存过期 = 冻在冰里（发呆、睡着；工作、完成、要你回应、压缩、反应时缓存在用，不冻；万圣节还在讨糖时也不冻）。
+// 过期后的第一轮主对话开始的头一秒里，冰块碎开
+function iceView(clawdWorking: boolean, pose: Activity['kind'] | undefined, pet: PetView | undefined, timer?: CacheTimer): IceView | undefined {
+  if (clawdWorking) {
+    return timer?.thawedMs !== undefined && timer.thawedMs < ICE_SHATTER_MS ? { shatterMs: timer.thawedMs } : undefined
+  }
+  if (!timer || pet?.askAgo !== undefined || (pose !== undefined && pose !== 'idle' && pose !== 'sleep')) return undefined
+
+  return { freezeMs: timer.remainMs }
+}
+
 function clawd(
   isWorking: boolean,
   isStressed: boolean,
@@ -718,6 +737,7 @@ function clawd(
   activity?: Activity,
   showActivityIcon = true,
   agentCount = 0,
+  ice?: IceView,
 ): string {
   const pose = activity?.kind
   const reaction = pose === 'reaction' ? activity?.reaction : undefined
@@ -771,6 +791,17 @@ function clawd(
   const sleigh = hasSleigh(clawdWorking, isStressed, pet)
   const hopClass = didChange || isDone ? 'hop once' : isSleeping ? 'hop sleep' : clawdWorking ? 'hop' : 'hop idle'
 
+  // 冰块画在 .clawd 外面：睡着时 .clawd 整组半透明，冰要保持原来的浓度。汗珠跟着挪出来，盖在冰上
+  const frozen = ice?.freezeMs !== undefined
+  const iceSvg = ice?.shatterMs !== undefined
+    ? `<g class="ice-shatter" pointer-events="none" transform="translate(${MINI_X} ${MINI_Y})" style="--d:-${(ice.shatterMs / 1000).toFixed(2)}s">${ICE_SHATTER}</g>`
+    : frozen
+      ? `<g class="ice-block" pointer-events="none" transform="translate(${MINI_X} ${MINI_Y})" opacity="${ice.freezeMs! <= 0 ? 1 : 0}">` +
+        (ice.freezeMs! <= 0 ? '' : `<set attributeName="opacity" to="1" begin="${atSeconds(ice.freezeMs!)}" fill="freeze"/>`) +
+        `${ICE}</g>` +
+        (sweat ? `<g transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">${sweat}</g>` : '')
+      : ''
+
   return (
     `<g class="clawd${clawdWorking ? ' working' : ''}${isStressed ? ' stressed' : ''}${skating ? ' skating' : ''} mini${activityClass}${isChill ? ' chill' : ''}" ` +
     `transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">` +
@@ -785,7 +816,7 @@ function clawd(
     (sleigh ? SLEIGH : `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>`) +
     `</g></g>` +
     `</g>` +
-    sweat +
+    (frozen ? '' : sweat) +
     moodEffects +
     (activityIcon ? activityIconSvg(activityIcon) : '') +
     `</g>` +
@@ -795,7 +826,8 @@ function clawd(
     hearts +
     burst +
     (candy ? candy.overlay + candy.hits : `<rect id="hit" ${HIT_RECT}/>`) +
-    `</g>`
+    `</g>` +
+    iceSvg
   )
 }
 
@@ -1216,7 +1248,8 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
 }
 
 // cacheTimer：离缓存过期的毫秒数和有效期（Claude 干活时不显示：那时缓存一直在用）
-export type CacheTimer = { remainMs: number; ttlMs: number; startedAt?: number }
+// thawedMs：一轮主对话在已过期的缓存上开始了多久（只有那一轮里有值），冰块碎开的动画靠它从中途接着播
+export type CacheTimer = { remainMs: number; ttlMs: number; startedAt?: number; thawedMs?: number }
 
 export type BandSvgParts = { clawd: string; gauges: string; cut: number; gaugesKey: string; hidden: string[] }
 
@@ -1282,6 +1315,7 @@ export function bandSvgParts(
   const t = T[lang]
   const pct = (v: number | undefined) => (v === undefined ? '—' : `${Math.round(v)}%`)
   const timer = isWorking ? undefined : cacheTimer
+  const ice = iceView(isClawdWorking(isWorking, displayActivity), displayActivity?.kind, pet, cacheTimer)
   const sessionReset = resetText(to?.session?.resetsAt, lang, now)
   const weeklyReset = resetText(to?.weekly?.resetsAt, lang, now)
   const fableReset = resetText(to?.fable?.resetsAt, lang, now)
@@ -1404,8 +1438,10 @@ export function bandSvgParts(
     (isStressed ? SWEAT_STYLE : '') +
     (mood ? MOOD_STYLE : '') +
     (moodEffectsSvg(mood, displayActivity?.kind) === SNOWMAN ? SNOWMAN_STYLE : '') +
+    (moodEffectsSvg(mood, displayActivity?.kind) === FLOWERS ? FLOWERS_STYLE : '') +
     (hasSkates(isClawdWorking(isWorking, displayActivity), pet) ? SKATES_STYLE : '') +
     (hasSleigh(isClawdWorking(isWorking, displayActivity), isStressed, pet) ? SCENE_STYLE + FRAMES_STYLE(4) : '') +
+    (ice ? ICE_STYLE : '') +
     (pet?.halloween ? HALLOWEEN_STYLE : '') +
     (showDither ? DITHER_STYLE : '') +
     (agents > 0 ? AGENT_BADGE_STYLE : '')
@@ -1414,7 +1450,7 @@ export function bandSvgParts(
     CLAWD_DEFS +
     (showDither ? ditherSvg(width, height) : '') +
     `<g class="zoomfit">` +
-    clawd(isWorking, isStressed, clawdChanged, isChill, pet, displayActivity, showActivityIcon, agents) +
+    clawd(isWorking, isStressed, clawdChanged, isChill, pet, displayActivity, showActivityIcon, agents, ice) +
     (agents > 0 ? agentBadgeSvg(agents) : '') +
     `</g>`
   const gaugesContentInFullCoordinates =

@@ -1,6 +1,6 @@
 {
   "name": "usage-pet",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "A usage band above the prompt — context, 5-hour limit, weekly limit, optional Fable weekly limit, cache hit rate — with Clawd, an animated pixel pet. For the Code tab of Claude Desktop.",
   "types": "./types/index.d.ts",
   "author": {
@@ -30,7 +30,7 @@
     "seasonal": {
       "type": "string",
       "title": "Seasonal looks / 时段与节日装扮",
-      "description": "auto adds morning coffee, a nightcap, winter looks (Dec–Feb) and holiday looks (Christmas: Dec 20–26; New Year: Dec 31–Jan 1; Spring Festival: lunar New Year's Eve–1/7; Dragon Boat: lunar 5/4–5/6; Mid-Autumn: lunar 8/14–8/16; Halloween: Oct 25–Nov 1); type off to turn them all off · auto 添加早晨咖啡、夜帽、冬天装扮（12 月到 2 月）和节日装扮（圣诞节：12 月 20–26 日；新年：12 月 31 日至 1 月 1 日；春节：除夕至正月初七；端午：农历五月初四至初六；中秋：农历八月十四至十六；万圣节：10 月 25 日至 11 月 1 日），填 off 全部关闭",
+      "description": "auto adds morning coffee, a nightcap, winter looks (Dec–Feb), spring flowers (Mar–May) and holiday looks (Christmas: Dec 20–26; New Year: Dec 31–Jan 1; Spring Festival: lunar New Year's Eve–1/7; Dragon Boat: lunar 5/4–5/6; Mid-Autumn: lunar 8/14–8/16; Halloween: Oct 25–Nov 1); type off to turn them all off · auto 添加早晨咖啡、夜帽、冬天装扮（12 月到 2 月）、春天的花（3 月到 5 月）和节日装扮（圣诞节：12 月 20–26 日；新年：12 月 31 日至 1 月 1 日；春节：除夕至正月初七；端午：农历五月初四至初六；中秋：农历八月十四至十六；万圣节：10 月 25 日至 11 月 1 日），填 off 全部关闭",
       "default": "auto"
     },
     "tantrums": {

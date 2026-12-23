@@ -2139,6 +2139,31 @@ test('冬日雪人：非节日冬天的白天空闲时站在右边，其余时�
   expect(at(2027, 1, 15, 12, { kind: 'idle' }, true)).not.toContain(snowman)
 })
 
+test('春日花丛：非节日春天 10:00–22:00 空闲时两边长花，其余时候不出现', () => {
+  const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], noMood = false) =>
+    bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
+  const flowers = 'class="mood-flowers"'
+
+  for (const hour of [12, 18]) {
+    const out = at(2027, 4, 10, hour, { kind: 'idle' })
+    expect(out).toContain(flowers)
+    expect(out).toContain('@keyframes fl-sway')
+  }
+  expect(at(2027, 4, 10, 8, { kind: 'idle' })).not.toContain(flowers)
+  expect(at(2027, 4, 10, 8, { kind: 'idle' })).toContain('class="mood-coffee"')
+  expect(at(2027, 4, 10, 23, { kind: 'idle' })).not.toContain(flowers)
+  expect(at(2027, 4, 10, 23, { kind: 'idle' })).toContain('class="mood-hat nightcap"')
+
+  for (const activity of [{ kind: 'sleep' }, { kind: 'working', icon: 'terminal' }, { kind: 'done' }, { kind: 'needs-you' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'test-fail' }] as Parameters<typeof bandSvg>[6][]) {
+    const out = at(2027, 4, 10, 12, activity)
+    expect(out).not.toContain(flowers)
+    expect(out).not.toContain('@keyframes fl-sway')
+  }
+
+  for (const [y, m, d] of [[2028, 5, 28], [2027, 1, 15], [2026, 7, 1], [2026, 10, 10]]) expect(at(y!, m!, d!, 12, { kind: 'idle' })).not.toContain(flowers)
+  expect(at(2027, 4, 10, 12, { kind: 'idle' }, true)).not.toContain(flowers)
+})
+
 test('冬天干活穿冰鞋滑冰；节日、其他状态、没有心情都不滑', () => {
   const pet = (y: number, m: number, d: number, h: number, noMood = false) => ({ level: 5, title: 'Clawd Lv.5', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! })
   const working = { kind: 'working', icon: 'terminal' } as Activity
@@ -2171,4 +2196,75 @@ test('冬天干活穿冰鞋滑冰；节日、其他状态、没有心情都不�
 
   const { clawd } = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet(2027, 1, 15, 12), undefined, working, Date.now(), 2, true)
   expect(clawd.length).toBeLessThan(45000)
+})
+
+test('冰块：缓存过期后发呆和睡着都冻在冰里，不管有没有心情；还没过期就到点再出现', () => {
+  const pet = { level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(2027, 5, 10, 12))! }
+  const iced = (timer: { remainMs: number; ttlMs: number; thawedMs?: number } | undefined, activity?: Activity, p: Parameters<typeof bandSvg>[4] = pet) =>
+    bandSvg(EMPTY_BARS, false, 1100, 'zh', p, timer, activity)
+  const expired = { remainMs: -1, ttlMs: 3600000 }
+
+  for (const activity of [undefined, { kind: 'idle' }, { kind: 'sleep' }] as (Activity | undefined)[]) {
+    expect(iced(expired, activity)).toContain('<g class="ice-block"')
+    expect(iced(expired, activity)).toContain('opacity="1"')
+    expect(iced(expired, activity)).not.toContain('class="ice-shatter"')
+    expect(iced(expired, activity, { level: 5, title: 't' })).toContain('<g class="ice-block"')
+  }
+  // 冰在 .clawd 外面：睡着时 .clawd 半透明，冰不能跟着变淡
+  const asleep = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, expired, { kind: 'sleep' }).clawd
+  expect(asleep.indexOf('<g class="ice-block"')).toBeGreaterThan(asleep.indexOf('class="clawd'))
+  expect(asleep.slice(asleep.indexOf('class="clawd'), asleep.indexOf('<g class="ice-block"'))).toMatch(/<\/g>$/)
+  expect(asleep).toContain('.clawd.sleep{opacity:.5}')
+  expect(asleep).toContain('.ib-fill{')
+
+  const later = iced({ remainMs: 60000, ttlMs: 3600000 })
+  expect(later).toContain('<g class="ice-block"')
+  expect(later).toMatch(/class="ice-block"[^>]*opacity="0"><set attributeName="opacity" to="1" begin="60.00s"|class="ice-block"[^>]*opacity="0"><set attributeName="opacity" to="1" begin="60s"/)
+
+  expect(iced(undefined)).not.toContain('ice-block')
+  expect(iced(undefined)).not.toContain('.ib-fill')
+  for (const activity of [{ kind: 'done' }, { kind: 'needs-you', icon: 'bang' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'oops', icon: 'cross' }, { kind: 'working', icon: 'terminal' }] as Activity[])
+    expect(iced(expired, activity)).not.toContain('ice-block')
+  expect(bandSvg(EMPTY_BARS, true, 1100, 'zh', pet, expired)).not.toContain('ice-block')
+  expect(iced(expired, undefined, { ...pet, halloween: true, askAgo: 3 })).not.toContain('ice-block')
+})
+
+test('冰块：额度告急的汗珠在冰上面（排在后面）', () => {
+  const hot = { from: null, to: { session: { percent: 95, resetsAt: 0 } } } as never
+  const { clawd } = bandSvgParts(hot, false, 1100, 'zh', undefined, { remainMs: -1, ttlMs: 3600000 })
+  expect(clawd).toContain('<g class="ice-block"')
+  expect(clawd.match(/<path class="sweat"/g)).toHaveLength(2)
+  expect(clawd.indexOf('<path class="sweat"')).toBeGreaterThan(clawd.indexOf('<g class="ice-block"'))
+  expect(clawd).toContain('pointer-events="none"')
+})
+
+test('冰块碎开：过期缓存上的主对话刚开始的头一秒里干活的 Clawd 有碎片，并从中途接着播', () => {
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const shatter = (thawedMs: number | undefined, p?: Parameters<typeof bandSvg>[4]) =>
+    bandSvg(EMPTY_BARS, true, 1100, 'zh', p, { remainMs: -5000, ttlMs: 3600000, thawedMs }, working)
+
+  const mid = shatter(200)
+  expect(mid).toContain('class="ice-shatter"')
+  expect(mid).toContain('--d:-0.20s')
+  expect((mid.match(/class="ib-shard"/g) ?? []).length).toBe(6)
+  expect(mid).toContain('.ib-shard{')
+  expect(mid).not.toContain('class="ice-block"')
+  expect(shatter(2000)).not.toContain('ice-shatter')
+  expect(shatter(undefined)).not.toContain('ice-shatter')
+  expect(shatter(2000)).not.toContain('.ib-shard')
+  // 冬天的冰鞋、圣诞的雪橇照样碎
+  for (const m of [moodAt(new Date(2027, 0, 15, 12))!, moodAt(new Date(2026, 11, 25, 12))!])
+    expect(shatter(200, { level: 5, title: 't', mood: m })).toContain('class="ice-shatter"')
+  // 减少动态：碎片 --o 默认 0，不播动画就整个不显示
+  expect(mid).toContain('--o:0;opacity:var(--o)')
+  expect(mid).toContain('@media (prefers-reduced-motion:reduce)')
+  // 不在干活（已经答完）不碎
+  expect(bandSvg(EMPTY_BARS, false, 1100, 'zh', undefined, { remainMs: -5000, ttlMs: 3600000, thawedMs: 200 })).not.toContain('ice-shatter')
+})
+
+test('冰块：SVG 不超过 45000 字符', () => {
+  const pet = { level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(2027, 0, 15, 12))! }
+  const timer = { remainMs: -1, ttlMs: 3600000 }
+  expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, timer, { kind: 'sleep' }).clawd.length).toBeLessThan(45000)
+  expect(bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, { ...timer, thawedMs: 100 }, { kind: 'working', icon: 'terminal' }, Date.now(), 2, true).clawd.length).toBeLessThan(45000)
 })

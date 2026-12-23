@@ -29,6 +29,9 @@ function lunarHoliday(date: Date): HolidayMood | undefined {
 /** Winter and no holiday: the beanie and cocoa scenes. */
 export const isWinterDay = (mood?: Mood): boolean => mood?.season === 'winter' && mood.holiday === undefined
 
+/** Spring and no holiday: the flower scenes. */
+export const isSpringDay = (mood?: Mood): boolean => mood?.season === 'spring' && mood.holiday === undefined
+
 // Date uses the host's local timezone, matching the clock-based Halloween check.
 export function moodAt(date: Date, seasonal = true): Mood | undefined {
   if (!seasonal) return undefined

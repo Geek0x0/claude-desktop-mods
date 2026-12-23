@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.8.0**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.9.0**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -20,7 +20,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 - **Compaction mark**: the Context arc shows where auto-compaction kicks in as a notch cut through the arc (hidden when auto-compact is off).
 - **Run-out time**: when a 5-hour, weekly or Fable weekly limit is on pace to run out before reset, the expected run-out time (for example `~14:30`, or `~Wed 16:21` for the weekly windows) appears in amber next to the arc; hover for the full sentence (hidden in the first 10% of a window).
 - **Optional Fable weekly reading**: appears after Weekly when the account has that allowance, with percent used and reset time; its arc and number change colour the same way as the 5-hour and Weekly arcs. It appears only with an eligible first-party OAuth Claude subscription login. API keys, Bedrock/Vertex, gateways, no login or a failed request leave it hidden; a failed later refresh keeps the last good value.
-- **Cache countdown**: hidden while Claude works; appears next to Cache hit after the first reply (about 1 hour on a subscription, 5 minutes on an API key). It sits next to the cache reading, turns amber in the last 5 minutes and says "cold" once expired.
+- **Cache countdown**: hidden while Claude works; appears next to Cache hit after the first reply (about 1 hour on a subscription, 5 minutes on an API key). It sits next to the cache reading, turns amber in the last 5 minutes and says "cold" once expired. All year, whatever `seasonal` says, once it has expired Clawd is frozen in ice (idle or asleep, with what he holds) until the next main turn starts and the ice shatters; he does not freeze while trick-or-treating on Halloween.
 - **Session cost**: shown after Cache hit as `Cost $…` in muted grey, with `This session` in its hover; also shown in the terminal status line and as a `/clawd-card` tile. It matches `/cost`'s API-equivalent total; subscription amounts are estimates, not bills. Hidden when the host reports no cost.
 - **Stays out of the way**: the band is always a 30px strip; there is nothing to expand. In narrow windows the run-out time goes first, then lower-priority readings are hidden in this order: Cost, Fable weekly, Cache hit, Weekly, so the rest keep their labels and arcs; only with two readings left do the arcs and labels shrink. Context and 5-hour stay visible (Context and Weekly on plans without a 5-hour limit).
 - **Crisp at 100% and 120% zoom**: Clawd and the dither adapt to the app's zoom by themselves, so their pixels land on whole screen pixels at both, with nothing to configure. Other zoom levels can look slightly uneven.
@@ -46,6 +46,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 
 - **Seasonal moods**: northern-hemisphere seasons; coffee 06:00–10:00, nightcap 22:00–06:00, Christmas Dec 20–26 (Santa hat; idle Clawd rings a bell in place of the coffee and keeps the hat asleep, holds up a gift for about 6 seconds after a turn, and while Claude works rides a reindeer sleigh, or sweats as usual at 90%+ of a limit), New Year Dec 31–Jan 1, Spring Festival (lunar New Year's Eve to 1/7: red cap and lantern), Dragon Boat (lunar 5/4–5/6: zongzi), Mid-Autumn (lunar 8/14–8/16: mooncake). `seasonal: off` disables time-of-day, seasonal and holiday looks.
 - **Winter** (Dec to Feb, local date; Christmas, New Year and Spring Festival keep their own looks): idle or asleep, Clawd wears a knitted beanie with a pompom instead of the level hat (still the nightcap from 22:00 to 06:00). Idle 10:00–16:00 a snowman beside him melts and is built up again; idle 16:00–22:00 he holds a mug of hot cocoa (the 06:00–10:00 coffee is unchanged). While Claude works, at any hour, he ice-skates back and forth in his level hat, with the tool icon, subagent badge and the sweat drops at 90%+ still showing. `seasonal: off` turns it off.
+- **Spring** (Mar to May, not on holidays): idle from 10:00 to 22:00, two flowers grow on each side of Clawd; they sway, close almost to a bud and bloom again. `seasonal: off` turns it off.
 - **Halloween** (Oct 25 to Nov 1): Clawd wears a witch hat and carries a pumpkin pail; while Claude works he turns into a bedsheet ghost and candy floats up instead of code. After each turn he holds out his pail for **trick or treat**: click him once to give candy (he's happy for 3 seconds), twice for a twirl, three times and he bounces for joy and throws candy. Ignore him for 12 seconds and he stomps in a huff until you click. Turn time-of-day, seasonal and holiday looks off with `seasonal: off` in `/config`.
 
 ## Install
@@ -123,7 +124,7 @@ The plugin never runs slash commands or tools by itself and never calls a model.
 Four options in the plugin's Settings panel (`/config`); changes apply to new sessions:
 
 - `language`: lowercase `auto` (default), `zh` or `en`; anything else means `auto`.
-- `seasonal`: `auto` (default) adds morning coffee, a nightcap, winter looks and holiday looks, Halloween included (dates are under [What it does](#what-it-does)); `off` turns them all off.
+- `seasonal`: `auto` (default) adds morning coffee, a nightcap, winter looks, spring flowers and holiday looks, Halloween included (dates are under [What it does](#what-it-does)); `off` turns them all off.
 - `tantrums`: `on` (default) shows an angry stomp after 3 frustrated prompts in 20 minutes; `off` disables the check.
 - `dither`: `off` (default); `on` draws a purple pixel dither across the band in dark mode while Claude works; `sweep` draws the same dither plus a band of light that sweeps across it (two bands, faster, while subagents run).
 
@@ -143,7 +144,7 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 - **压缩位置**：上下文的弧上用一道切口标出自动压缩位置（关闭自动压缩时不显示）
 - **预计用完时间**：5 小时、每周和 Fable 每周额度若可能在重置前用完，预计用完的时间（如 `~14:30`，每周类不在今天时如 `~周三 16:21`）会用琥珀色直接显示在弧旁边，悬停可看完整说明（窗口前 10% 不显示）
 - **Fable 每周（可选第五项）**：有额度时显示在每周之后，弧和数字的变色方式与 5 小时、每周额度弧相同。仅当符合条件的 Claude 订阅 OAuth 登录有 Fable 每周额度时显示；API 密钥、Bedrock/Vertex、网关、未登录或请求失败时不显示，刷新失败保留上次读数。插件在会话开始、`/clear`、`/resume`、`/branch` 之后和回复后自行 GET Anthropic 用量接口（`https://api.anthropic.com/api/oauth/usage`），最多每 5 分钟一次；宿主添加凭据，插件看不到令牌，也不发送提示词、回复或遥测。策略 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` 或组织网页请求限制可能会阻止获取
-- **缓存倒计时**：Claude 工作时隐藏，首轮回复后才显示在缓存命中旁（订阅约 1 小时、API 密钥 5 分钟，每次回复重新计时），剩 5 分钟变色，过期显示「已过期」。缓存过期后下一轮要把整段对话重新写入缓存，更耗额度
+- **缓存倒计时**：Claude 工作时隐藏，首轮回复后才显示在缓存命中旁（订阅约 1 小时、API 密钥 5 分钟，每次回复重新计时），剩 5 分钟变色，过期显示「已过期」。全年不受 `seasonal` 控制：过期后 Clawd（空闲或睡着，连同手里的东西）被冻进冰块，下一轮主对话开始时冰块碎开；万圣节讨糖时不会冻住。缓存过期后下一轮要把整段对话重新写入缓存，更耗额度
 - **本会话费用**：在 Cache hit 后以柔和的灰色显示「费用 $…」，悬停可看「本会话」。终端在页脚状态行显示费用，`/clawd-card` 也显示费用。金额与 `/cost` 的 API 等价总额一致；订阅金额是估算，不是账单；宿主未提供费用时隐藏
 - **始终是细条**：信息栏固定为 30px 的细条，没有展开 / 收起。窗口变窄时，先收掉预计用完时间，再依次隐藏费用、Fable 每周、缓存命中和每周额度，剩下的读数保留标签和弧；只剩两项时才缩小弧和标签。上下文与 5 小时额度始终保留（没有 5 小时额度的套餐保留上下文与每周额度）
 - **缩放**：Clawd 和点阵会自己适应 App 的缩放，100% 和 120% 下像素都对齐，不用设置；其他缩放档位可能略有不齐
@@ -169,11 +170,12 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 
 - **时段与季节装扮**：北半球季节；咖啡 06:00–10:00，夜帽 22:00–06:00，圣诞节 12 月 20–26 日（圣诞帽；空闲时摇铃铛、取代咖啡，睡着留帽子不摇铃，答完一轮约 6 秒举礼物，Claude 干活时坐驯鹿雪橇来回跑，任何额度达到 90% 则照常冒汗），新年 12 月 31 日至 1 月 1 日，春节（除夕至正月初七：红帽加灯笼）、端午（农历五月初四至初六：粽子）、中秋（农历八月十四至十六：月饼）。`seasonal: off` 关闭这些装扮
 - **冬天**（12 月到 2 月，按本地日期；圣诞节、新年和春节保持各自的装扮）：空闲或睡着时，Clawd 戴带绒球的针织帽，取代等级帽（22:00–06:00 仍是夜帽）。空闲的 10:00–16:00，身边的雪人会慢慢融化、又被重新堆起；16:00–22:00 他捧着一杯热可可（06:00–10:00 的咖啡不变）。Claude 干活时，任何时段他都戴着等级帽来回滑冰，工具图标、子代理角标和 90% 以上的汗滴照常显示。`seasonal: off` 关闭
+- **春天**（3 月到 5 月，节日除外）：空闲的 10:00–22:00，Clawd 两侧各长出两朵花，会摇摆、收成接近花苞，再重新开放。`seasonal: off` 关闭
 - **万圣节**（10 月 25 日到 11 月 1 日）：Clawd 戴巫师帽、拎南瓜桶；Claude 干活时披上床单变幽灵，旁边飘的代码换成糖果。每答完一轮他会举起桶**讨糖**：点他一下就是给糖（开心 3 秒），连点两下转身、三下蹦两下撒糖；12 秒没人理他就生气跺脚，点一下就消气。不想要时段、季节和节日装扮：`/config` 里把 `seasonal` 填成 `off`
 
 #### 设置与隐私
 
-- **配置**：插件设置面板（`/config`）里有四项，对新会话生效：`language`（`auto` / `zh` / `en`）、`seasonal`（`auto` 添加早晨咖啡、夜帽、冬天和节日装扮，填 `off` 全部关闭）、`tantrums`（默认 `on`，填 `off` 关闭烦躁反应）、`dither`（默认 `off`，填 `on` 在深色模式下 Claude 工作时铺紫色像素点阵，填 `sweep` 再加一道扫过点阵的亮带（有子代理在跑时两道、更快））。`seasonal`、`tantrums` 填 `off`（不分大小写、忽略首尾空格）才会关闭，其他值保持开启；`dither` 填 `on` 或 `sweep` 才开启
+- **配置**：插件设置面板（`/config`）里有四项，对新会话生效：`language`（`auto` / `zh` / `en`）、`seasonal`（`auto` 添加早晨咖啡、夜帽、冬天、春天的花和节日装扮，填 `off` 全部关闭）、`tantrums`（默认 `on`，填 `off` 关闭烦躁反应）、`dither`（默认 `off`，填 `on` 在深色模式下 Claude 工作时铺紫色像素点阵，填 `sweep` 再加一道扫过点阵的亮带（有子代理在跑时两道、更快））。`seasonal`、`tantrums` 填 `off`（不分大小写、忽略首尾空格）才会关闭，其他值保持开启；`dither` 填 `on` 或 `sweep` 才开启
 - **隐私**：只读取 Claude Code 本会话的用量与费用（费用与 `/cost` 的 API 等价总额一致；订阅费用是估算，不是账单）；只观察 `classic.PermissionRequest` 来显示「!」，从不替你回答或修改请求；计划批准（`ExitPlanMode`）也显示「!」。每条提交文本只检查去掉首尾空格后是否以 `/` 开头，以区分斜杠命令和对话；`tantrums` 开启时还会在 composer 本地检查烦躁词句。提示文本不保存、不发送、不改写；`tantrums: off` 只关闭烦躁检查。读取工具结果仅用于判断测试通过/失败和工具错误
 
 ### 安装

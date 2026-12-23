@@ -281,3 +281,98 @@ export const SKATES_STYLE =
   `@keyframes skp{0%{--tx:0;--ty:0}25%,40%{--tx:-1;--ty:0}45%{--tx:-1;--ty:-.33}55%{--tx:0;--ty:-.33}60%,100%{--tx:0;--ty:0}}` +
   `.sk-chip{--o:0;opacity:var(--o);transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px));animation:skc 1.6s ease-out infinite}.sk-chip.b{animation-delay:.8s}` +
   `@keyframes skc{0%{--o:0;--tx:0;--ty:0}6%{--o:1}40%{--o:0;--tx:-1.1;--ty:-.5}100%{--o:0;--tx:-1.1;--ty:-.5}}`
+
+// ───────── 冰块：缓存过期后 Clawd 冻在冰里；下一轮开始时碎开 ─────────
+// 像素坐标（原点是 Clawd 的左上角，不缩放）。块底在 y=29（影子那一行），描边 1.5 也不出细条
+const ICE_SHARDS: [string, number, number, number][] = [
+  ['M-8.5 4.5-5.5 1.5H16L11 18-8.5 15Z', -6, -2, -35],
+  ['M16 1.5H37L34 13 11 18Z', -2, -3, 20],
+  ['M37 1.5H53.5L56.5 4.5V16L34 13Z', 9, -2, 40],
+  ['M-8.5 15 11 18 19 29H-8.5Z', -7, 1.5, -50],
+  ['M11 18 34 13 40 29H19Z', 1, 2, 25],
+  ['M34 13 56.5 16V29H40Z', 10, 1.5, 55],
+]
+
+/** 冰块里面的图形；外面的 <g class="ice-block"> 由 band.ts 按是否已过期来包。块宽 x −8.5…56.5，连手里拿的东西（x 41–55）一起冻进去，x=60 的雪人在外面 */
+export const ICE =
+  `<path class="ib-fill" d="M-5.5 1.5H53.5L56.5 4.5V29H-8.5V4.5Z"/>` +
+  `<path class="ib-berg" d="M-1 1.5V7L1 1.5ZM15 1.5 17 9 19 1.5ZM31 1.5 33 7 35 1.5ZM47 1.5V6L51 1.5Z"/>` +
+  `<rect class="ib-berg" x="-8.5" y="26" width="65" height="3"/>` +
+  `<path class="ib-crack" d="M30 29 33 23 31 18 35 13M12 29 14 24 11 20M50 29 52 24 49 21"/>` +
+  `<path class="ib-edge" d="M-5.5 1.5H53.5L56.5 4.5V29H-8.5V4.5Z"/>` +
+  `<rect class="ib-glint" x="-5" y="6" width="2" height="9"/><rect class="ib-glint" x="-2" y="6" width="2" height="4"/>`
+
+/** 碎开：六块碎片从拼成冰块的位置向外飞并淡出；每块的去向放在行内变量里 */
+export const ICE_SHATTER = ICE_SHARDS.map(
+  ([d, dx, dy, dr]) => `<path class="ib-shard" style="--dx:${dx};--dy:${dy};--dr:${dr}" d="${d}"/>`,
+).join('')
+
+export const ICE_SHATTER_MS = 1000
+
+export const ICE_STYLE =
+  `.ib-fill{fill:#BFE6FF;fill-opacity:.3}.ib-berg{fill:#DDF3FF;fill-opacity:.55}.ib-edge{fill:none;stroke:#E4F5FF;stroke-width:1.5;stroke-opacity:.95}` +
+  `.ib-glint{fill:#fff;fill-opacity:.9}.ib-crack{fill:none;stroke:#F2FAFF;stroke-width:.8;stroke-opacity:.9}.ib-shard{fill:#CDEBFF;fill-opacity:.55;stroke:#E4F5FF;stroke-width:1.5}` +
+  `@media (prefers-color-scheme:light){.ib-fill{fill:#3F9AD6;fill-opacity:.22}.ib-berg{fill:#3F9AD6;fill-opacity:.3}.ib-edge{stroke:#5AA9DC}.ib-glint{fill:#fff;fill-opacity:1}.ib-crack{stroke:#5AA9DC}.ib-shard{fill:#6DB6E8;fill-opacity:.5;stroke:#5AA9DC}}` +
+  // 碎片绕自己的中心飞；减少动态时不播动画，--o 为 0 即整个碎开不显示
+  `.ib-shard{transform-box:fill-box;transform-origin:center;--o:0;opacity:var(--o);` +
+  `transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px)) rotate(calc(var(--r,0)*1deg)) scale(var(--sx,1));animation:ib-shatter .8s ease-out var(--d,0s) both}` +
+  `@keyframes ib-shatter{0%{--o:1;--tx:0;--ty:0;--r:0;--sx:1}35%{--o:1}100%{--o:0;--tx:var(--dx);--ty:var(--dy);--r:var(--dr);--sx:.45}}`
+
+// ───────── 春天的花：空闲时 Clawd 两边各长两株，摇摆、合成花苞、再开 ─────────
+// 每株 5 宽的 sprite：下面是茎和叶（常驻），上面 3 行的花头有三种样子（盛开 / 半开 / 花苞），用 --o 轮流显示
+const FL_BLOOM = ['.PPP.', 'PPCPP', '.PPP.']
+const FL_HALF = ['P.C.P', 'PPPPP', '.PPP.']
+const FL_BUD = ['..P..', '.PPP.', '.GGG.']
+const flBase = (n: number) =>
+  Array.from({ length: n }, (_, i) => (i === n - 4 ? '..SLL' : i === n - 3 ? '..SL.' : i === n - 2 ? 'LLS..' : i === n - 1 ? '.LS..' : '..S..'))
+
+// [左缘 x, 高度, 花瓣, 花心]；x 单位是 sprite 像素，0 是 Clawd 左缘；冰块墙在 x −9.25 和 57.25，花都不跨墙
+const FLOWER_SPECS: [number, number, string, string][] = [
+  [-15, 11, 'fl-pink', '#FFD23F'],
+  [-7, 15, 'fl-yellow', 'fl-brown'],
+  [49, 13, 'fl-violet', '#FFD23F'],
+  [60, 16, 'fl-coral', '#FFD23F'],
+]
+export const FLOWERS_MIN_X = Math.min(...FLOWER_SPECS.map(f => f[0]))
+export const FLOWERS_MAX_X = Math.max(...FLOWER_SPECS.map(f => f[0])) + 5
+export const FLOWERS_MAX_HEIGHT = Math.max(...FLOWER_SPECS.map(f => f[1]))
+
+/** 一个循环 6 秒：盛开（摇摆）→ 半开 → 花苞 → 半开 → 盛开 */
+const FL_MS = 6000
+const flFrame = (rows: string[], pal: Palette, on: number, from: number, to: number, delay: number) =>
+  `<g class="fl-h" style="--o:${on};animation-name:flh${from}-${to};animation-delay:${delay}ms">${spritePath(rows, pal)}</g>`
+
+export const FLOWERS =
+  `<g class="mood-flowers" transform="${atPx(0, 0)}">` +
+  FLOWER_SPECS.map(([x, h, petal, heart], i) => {
+    const pal: Palette = { P: petal, C: heart, G: '#2FA84F', S: '#2FA84F', L: '#5BD16A' }
+    // 左右两边错开半个循环，同一边的两株再错开一点
+    const delay = (i >= 2 ? -3000 : 0) - (i % 2) * 1000
+    return (
+      `<g transform="translate(${x} ${30 - h})"><g class="fl-sway" style="animation-delay:${delay}ms${i === 0 ? ';animation-name:fl-sway-in' : ''}">` +
+      spritePath([...FL_BLOOM.map(() => '.....'), ...flBase(h - 3)], pal) +
+      flFrame(FL_BLOOM, pal, 1, 0, 1, delay) +
+      flFrame(FL_HALF, pal, 0, 1, 2, delay) +
+      flFrame(FL_BUD, pal, 0, 2, 3, delay) +
+      `</g></g>`
+    )
+  }).join('') +
+  `</g>`
+
+const flPct = (ms: number) => +((ms / FL_MS) * 100).toFixed(3)
+// 窗口 [a, b) 毫秒内显示；盛开 0–2.4s 和 4.7–6s（跨过循环末尾），半开 2.4–2.9s 和 4.2–4.7s，花苞 2.9–4.2s
+const flKey = (name: string, on: [number, number][]) =>
+  `@keyframes ${name}{` + on.map(([a, b]) => `${flPct(a)}%{--o:1}${flPct(b)}%{--o:0}`).join('') + `}`
+
+export const FLOWERS_STYLE =
+  `.mood-flowers{transform-box:view-box;transform-origin:0 0;shape-rendering:crispEdges}` +
+  `.fl-pink{fill:#FF5FA2}.fl-yellow{fill:#FFC21A}.fl-brown{fill:#8A4B08}.fl-violet{fill:#A66BFF}.fl-coral{fill:#FF6A3D}` +
+  `@media (prefers-color-scheme:light){.fl-pink{fill:#E83E8C}.fl-yellow{fill:#E3A008}.fl-violet{fill:#7C3AED}.fl-coral{fill:#E8481C}}` +
+  `.fl-h{opacity:var(--o,1);animation:${FL_MS}ms steps(1,end) infinite}` +
+  // 绕脚摇摆：组的底边中点就是脚（茎在正中间）
+  `.fl-sway{transform-box:fill-box;transform-origin:50% 100%;transform:rotate(calc(var(--r,0)*1deg));animation:fl-sway 3s ease-in-out infinite}` +
+  // 最左边那株贴着细条左缘，只往里摇，不然花瓣会被裁掉
+  `@keyframes fl-sway{0%,100%{--r:-4}50%{--r:4}}@keyframes fl-sway-in{0%,100%{--r:0}50%{--r:4}}` +
+  flKey('flh0-1', [[0, 2400], [4700, 6000]]) +
+  flKey('flh1-2', [[2400, 2900], [4200, 4700]]) +
+  flKey('flh2-3', [[2900, 4200]])

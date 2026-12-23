@@ -104,6 +104,7 @@ async function setup($: Harness[0], on: Harness[1], withLimits: boolean) {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
+  on('prompt.submit', ($, e) => ({ text: e.text, origin: e.origin }))
   await $.session.start(START as never)
   if (withLimits) {
     await $.session.measure(measure)
@@ -140,4 +141,79 @@ test('子代理的回合不重置倒计时（它们的缓存和主对话分开�
   await clock.advance(30 * 60000)
   await $.turn.complete({ ...TURN, agentId: 'sub-1' })
   expect(visibleFrom(await bandSource($), '30m')?.[1]).toBe('0.00')
+})
+
+// ───────── 冰块：过期缓存上开一轮 → 碎开一次 ─────────
+
+const clawdSource = async ($: Harness[0]) => String((await (await $.ui.mount(BAND)).findAll({ type: 'Svg' }))[0]!.props?.source)
+const WORKING_BAND = { ...BAND, props: { ...BAND.props, isWorking: true } }
+const workingSource = async ($: Harness[0]) => String((await (await $.ui.mount(WORKING_BAND)).findAll({ type: 'Svg' }))[0]!.props?.source)
+const submit = ($: Harness[0], _on: Harness[1], text = 'go') => $.prompt.submit({ text, asUser: true } as never)
+
+test('过期的缓存上开一轮：碎开，过 2 秒再画就不碎了', { options: { language: 'en' } }, async ($, on) => {
+  const clock = await setup($, on, true)
+  await $.turn.complete(TURN)
+  // 缓存还热：冰块先藏着，到点（3600 秒）才出现
+  expect(await clawdSource($)).toMatch(/class="ice-block"[^>]*opacity="0"><set attributeName="opacity" to="1" begin="3600s"/)
+  await clock.advance(HOUR + 60000)
+  expect(await clawdSource($)).toContain('<g class="ice-block"')
+  await submit($, on)
+  await clock.advance(200)
+  const mid = await workingSource($)
+  expect(mid).toContain('class="ice-shatter"')
+  expect(mid).toContain('--d:-0.20s')
+  await clock.advance(2000)
+  expect(await workingSource($)).not.toContain('ice-shatter')
+  // 这一轮答完：缓存热了，不再有冰
+  await $.turn.complete(TURN)
+  await clock.advance(10000)
+  expect(await clawdSource($)).toMatch(/class="ice-block"[^>]*opacity="0"/)
+})
+
+test('热缓存、第一轮、斜杠命令开始的一轮都不碎', { options: { language: 'en' } }, async ($, on) => {
+  const clock = await setup($, on, true)
+  await submit($, on)
+  expect(await workingSource($)).not.toContain('ice-shatter')
+  await $.turn.complete(TURN)
+  await clock.advance(10 * 60000)
+  await submit($, on)
+  expect(await workingSource($)).not.toContain('ice-shatter')
+  await $.turn.complete(TURN)
+  await clock.advance(HOUR + 1000)
+  await submit($, on, '/status')
+  expect(await workingSource($)).not.toContain('ice-shatter')
+})
+
+test('API 密钥：5 分钟就冻上，下一轮碎开', { options: { language: 'en' } }, async ($, on) => {
+  const clock = await setup($, on, false)
+  await $.turn.complete(TURN)
+  await clock.advance(6 * 60000)
+  expect(await clawdSource($)).toContain('<g class="ice-block"')
+  await submit($, on)
+  expect(await workingSource($)).toContain('class="ice-shatter"')
+})
+
+test('一轮还在跑时又提交一条（排队、插话）：不会再碎一次', { options: { language: 'en' } }, async ($, on) => {
+  const clock = await setup($, on, true)
+  await $.turn.complete(TURN)
+  await clock.advance(HOUR + 60000)
+  await submit($, on)
+  await clock.advance(5000)
+  await submit($, on)
+  expect(await workingSource($)).not.toContain('ice-shatter')
+})
+
+test('空闲重画：Clawd 的源不变（不重播动画）；又答完一轮才换新的', { options: { language: 'en' } }, async ($, on) => {
+  const clock = await setup($, on, true)
+  await $.turn.complete(TURN)
+  await clock.advance(20000)
+  const first = await clawdSource($)
+  await clock.advance(30000)
+  expect(await clawdSource($)).toBe(first)
+  await $.turn.complete(TURN)
+  await clock.advance(10000)
+  const next = await clawdSource($)
+  expect(next).not.toBe(first)
+  // the offset restarted from a full hour, not the 3.5ks left of the first turn
+  expect(Number(next.match(/class="ice-block"[^>]*><set [^>]*begin="(\d+)s"/)?.[1])).toBeGreaterThan(3585)
 })

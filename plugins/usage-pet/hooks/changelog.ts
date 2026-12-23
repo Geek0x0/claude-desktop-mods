@@ -6,6 +6,21 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.9.0',
+    notes: {
+      zh: [
+        '提示缓存过期后（订阅约 1 小时，API key 约 5 分钟），Clawd 连同手里的东西被冻进冰块，空闲或睡着时都是；全年有效，不受 `seasonal` 控制',
+        '下一轮主对话开始时，冰块在不到一秒内碎开；万圣节讨糖时他不会被冻住',
+        '春天（3 月到 5 月，节日除外）有了花：空闲的 10:00–22:00，Clawd 两侧各长出两朵，会摇摆、收成花苞，再重新开放；`seasonal: off` 关闭',
+      ],
+      en: [
+        'Once the prompt cache has expired (1 hour on a subscription, 5 minutes with an API key), Clawd is frozen in ice, idle or asleep, together with what he holds; it applies all year and `seasonal` does not control it',
+        'When the next main turn starts, the ice shatters once, in under a second; while trick-or-treating on Halloween he does not freeze',
+        'Spring (March to May, not on holidays) has flowers: idle from 10:00 to 22:00, two grow on each side of Clawd, sway, close to a bud and bloom again; `seasonal: off` turns them off',
+      ],
+    },
+  },
+  {
     version: '2.8.0',
     notes: {
       zh: [
