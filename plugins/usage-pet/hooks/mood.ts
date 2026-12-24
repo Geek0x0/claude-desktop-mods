@@ -35,6 +35,9 @@ export const isSpringDay = (mood?: Mood): boolean => mood?.season === 'spring' &
 /** Autumn and no holiday: the kite scene. */
 export const isAutumnDay = (mood?: Mood): boolean => mood?.season === 'autumn' && mood.holiday === undefined
 
+/** Summer and no holiday: the ice cream scene. */
+export const isSummerDay = (mood?: Mood): boolean => mood?.season === 'summer' && mood.holiday === undefined
+
 // Date uses the host's local timezone, matching the clock-based Halloween check.
 export function moodAt(date: Date, seasonal = true): Mood | undefined {
   if (!seasonal) return undefined

@@ -121,10 +121,11 @@ async function start(
   beneath?: (on: Harness[1]) => void,
   capturePrompt?: (event: PromptSubmitInput) => void,
   dropPrompt = false,
+  startAt = new Date(2026, 9, 15, 12).getTime(),
 ) {
   mock.store(on, stored)
   // 固定插件时钟：成就要看小时（夜猫子 = 凌晨 0–5 点），不能跟着跑测试的机器时间走
-  const clock = mock.clock(on, { now: new Date(2026, 9, 15, 12).getTime() })
+  const clock = mock.clock(on, { now: startAt })
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('prompt.submit', ($, e) => {
@@ -1077,6 +1078,182 @@ test('合并：gh pr merge 合并成功才画合并标志，不影响测试失�
   expect((await look('npm test', 'pass')).src).not.toContain('class="scene rainbow"')
   await look('gh pr merge 5', 'merged')
   expect((await look('npm test', 'pass')).src).not.toContain('class="scene rainbow"')
+})
+
+// ───────── 升级的蛋糕：升级的那一轮用蛋糕代替完成姿势 ─────────
+
+const CAKE_PET = { pet: { xp: 95, turns: 9, streak: 1, lastDay: '2000-01-01', achievements: [] } }
+const DONE_POSE = /class="clawd[^"]*\bdone\b/
+const mountBand = ($: Harness[0]) => $.ui.mount(BAND)
+const bandSource = async (ui: Awaited<ReturnType<typeof mountBand>>) => {
+  await ui.redraw()
+
+  return String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
+}
+
+test('蛋糕：这一轮升级就画蛋糕代替完成姿势，没有图标，6 秒后回到空闲；没升级还是完成姿势', ZH, async ($, on) => {
+  const { clock } = await start($, on, CAKE_PET)
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  const cake = await bandSource(ui)
+  expect(cake).toContain('class="scene cake"')
+  expect(cake).toMatch(/class="clawd[^"]*\breaction level-up\b/)
+  expect(cake).not.toMatch(DONE_POSE)
+  expect(cake).not.toContain('class="activity-icon')
+  expect(cake).toContain('<title>Clawd Lv.2')
+  // 6 秒：5.6 秒时还在，6.6 秒时没了，回到空闲（不是完成姿势）
+  await clock.advance(5000)
+  expect(await bandSource(ui)).toContain('class="scene cake"')
+  await clock.advance(1000)
+  const after = await bandSource(ui)
+  expect(after).not.toContain('class="scene cake"')
+  expect(after).not.toMatch(DONE_POSE)
+
+  // 下一轮没有升级（Lv.2 → 还差很远）：完成姿势
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  const done = await bandSource(ui)
+  expect(done).not.toContain('class="scene cake"')
+  expect(done).toMatch(DONE_POSE)
+})
+
+test('蛋糕：中止的一轮即使涨了经验也不画蛋糕，回到空闲；子代理的回合不画', ZH, async ($, on) => {
+  const { clock } = await start($, on, CAKE_PET)
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+
+  await $.turn.complete({ ...turn(0, 0, 10), isAborted: true, reason: 'aborted' } as never)
+  await clock.advance(600)
+  const aborted = await bandSource(ui)
+  expect(aborted).not.toContain('class="scene cake"')
+  expect(aborted).not.toMatch(DONE_POSE)
+  expect(aborted).toContain('<title>Clawd Lv.2')
+
+  await $.turn.complete({ ...turn(0, 0, 10), agentId: 'sub-1' } as never)
+  await clock.advance(600)
+  const sub = await bandSource(ui)
+  expect(sub).not.toContain('class="scene cake"')
+  expect(sub).not.toMatch(DONE_POSE)
+})
+
+test('蛋糕：养成更新失败时这一轮照常是完成姿势', ZH, async ($, on) => {
+  const stored = new Map<string, unknown>([['pet', CAKE_PET.pet]])
+  const clock = mock.clock(on, { now: new Date(2026, 9, 15, 12).getTime() })
+  on('store.get', ($, e) => ({ value: stored.get(e.key) }))
+  on('store.set', ($, e) => {
+    if (e.key === 'pet') throw new Error('store is full')
+    stored.set(e.key, e.value)
+
+    return { value: undefined }
+  })
+  on('store.keys', () => ({ value: [...stored.keys()] }))
+  on('session.authorize', () => ({ value: null }))
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  on('command.register', ($, e) => ({ value: { command: e.name } }))
+  on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
+  await $.session.start(START as never)
+  const ui = await $.ui.mount(BAND)
+
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  const src = await bandSource(ui)
+  expect(src).not.toContain('class="scene cake"')
+  expect(src).toMatch(DONE_POSE)
+})
+
+test('蛋糕：万圣节（讨糖紧跟着这一轮）不画蛋糕，完成姿势照旧', ZH, async ($, on) => {
+  const { clock } = await start($, on, CAKE_PET, undefined, undefined, false, new Date(2026, 9, 26, 12).getTime())
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  const src = await bandSource(ui)
+  expect(src).not.toContain('class="scene cake"')
+  expect(src).toMatch(DONE_POSE)
+})
+
+test('蛋糕：万圣节期间 seasonal 关掉时没有讨糖，蛋糕照常画（蛋糕不受 seasonal 控制）', { options: { language: 'zh', seasonal: 'off' } }, async ($, on) => {
+  const { clock } = await start($, on, CAKE_PET, undefined, undefined, false, new Date(2026, 9, 26, 12).getTime())
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  expect(await bandSource(ui)).toContain('class="scene cake"')
+})
+
+test('蛋糕：凡是挡住完成姿势的状态也挡住蛋糕（测试失败的反应还在演）', ZH, async ($, on) => {
+  const next = { stdout: '2 failed', stderr: '', exitCode: 1 }
+  const { clock } = await start($, on, CAKE_PET, on => {
+    on('tool.call', () => ({ result: next as never }))
+  })
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+  await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+  await clock.advance(600)
+  expect(await bandSource(ui)).toMatch(/class="clawd[^"]*\breaction test-fail\b/)
+
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  const blocked = await bandSource(ui)
+  expect(blocked).toMatch(/class="clawd[^"]*\breaction test-fail\b/)
+  expect(blocked).not.toContain('class="scene cake"')
+  expect(blocked).not.toMatch(DONE_POSE)
+  expect(blocked).toContain('<title>Clawd Lv.2')
+})
+
+test('蛋糕：别的会话已经把这一级写进 store 时不画蛋糕', ZH, async ($, on) => {
+  const before = { xp: 95, turns: 9, streak: 1, lastDay: '2000-01-01', achievements: [] }
+  const concurrent = { xp: 130, turns: 50, streak: 1, lastDay: '2000-01-01', achievements: [] }
+  let petReads = 0
+  const clock = mock.clock(on, { now: new Date(2026, 9, 15, 12).getTime() })
+  on('store.get', ($, e) => {
+    if (e.key !== 'pet') return { value: undefined }
+    petReads++
+
+    return { value: petReads >= 2 ? concurrent : before }
+  })
+  on('store.set', () => ({ value: undefined }))
+  on('store.keys', () => ({ value: [] }))
+  on('session.authorize', () => ({ value: null }))
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  on('command.register', ($, e) => ({ value: { command: e.name } }))
+  on('turn.complete', ($, e) => ({ text: '', usage: e.usage }))
+  await $.session.start(START as never)
+  const ui = await $.ui.mount(BAND)
+
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  const src = await bandSource(ui)
+  expect(src).not.toContain('class="scene cake"')
+  expect(src).toMatch(DONE_POSE)
+})
+
+test('蛋糕：蛋糕期间来了新提示词，蛋糕和合并场景一样照旧演满 6 秒，工具调用也不打断', ZH, async ($, on) => {
+  const { clock } = await start($, on, CAKE_PET, on => on('tool.call', () => ({ result: {} as never })))
+  await clock.advance(600)
+  const ui = await $.ui.mount(BAND)
+  await $.turn.complete(turn(0, 0, 10))
+  await clock.advance(600)
+  expect(await bandSource(ui)).toContain('class="scene cake"')
+
+  await $.prompt.submit({ text: 'next', asUser: true } as never)
+  await $.tool.call({ tool: 'Bash', command: 'true' } as never)
+  await clock.advance(3000)
+  const during = await bandSource(ui)
+  expect(during).toContain('class="scene cake"')
+  expect(during).not.toContain('class="activity-icon terminal"')
+
+  await clock.advance(3000)
+  expect(await bandSource(ui)).not.toContain('class="scene cake"')
 })
 
 test('彩虹：失败的反应被更重要的状态盖住时仍然记得失败', ZH, async ($, on) => {

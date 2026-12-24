@@ -387,6 +387,82 @@ export const SNOWBOARD_STYLE =
   `@keyframes sbc{0%,100%{--ty:0}50%{--ty:-1}}` +
   `@keyframes sbs{0%{--o:0;--tx:0;--ty:0}10%{--o:1}70%,100%{--o:0;--tx:-3;--ty:-3}}`
 
+// ───────── 冲浪：夏天（非节日）干活时，小号 Clawd 站在冲浪板上，身后是卷起白浪的蓝色浪头 ─────────
+// 48 宽的场景，整张画布被 .pace 绕 x=24 镜像时浪也跟着翻：浪头在左（x 0–8），板在 x 9–39，右端是一级一级降下去的浪尖。
+// 一个循环 2 秒、四幅整图（水纹每幅往左走 3 像素，4 幅正好一个周期 12，首尾无缝）：浪、板、人一起 0、1、2、1 像素地起伏，
+// 所以板永远压在水面上、脚永远踩在板上。第 0 幅是浪的最高处：浪头和板尾的水花都看得见；减少动态就停在这一幅
+const SF_MS = 2000
+const SF_DY = [0, 1, 2, 1]
+const SF_PERIOD = 12
+const SF_PALETTE: Palette = { ...SMALL_PALETTE, B: 'sf-deep', b: 'sf-lite', w: 'sf-foam', Y: 'sf-y', R: 'sf-red' }
+// 浪头：宽 9、高 10，最下面一行（y = S）和水面齐；顶上的白沫往右卷成一个钩，钩下是深色的空腔
+const SF_CREST = [
+  '...www...',
+  '..wbbbww.',
+  '.wbbbbbw.',
+  '.wbbbBBBw',
+  'wbbbbBBB.',
+  'wbbbbBBB.',
+  'wbbbbbBB.',
+  'bbbbbbbb.',
+  'bbbbbbbbb',
+  'bbbbbbbbb',
+]
+// 板右边的浪尖：[起点列, 水面比 S 低几行]，每一级往下 1 行，顶上一行是白沫
+const SF_TIP: [number, number][] = [[40, 0], [43, 1], [45, 2], [47, 3]]
+// 板尾水花 [x, 相对 S 的 y, 宽]，每幅不同
+const SF_SPRAY: [number, number, number][][] = [
+  [[9, -3, 2], [11, -5, 1], [10, -7, 1]],
+  [[10, -4, 2], [9, -6, 1]],
+  [[9, -2, 2], [11, -4, 1]],
+  [[10, -3, 1], [9, -5, 2], [11, -7, 1]],
+]
+// 左右钳子的顶边行：一高一低轮流，张开保持平衡
+const SF_CLAWS = [[2, 4], [3, 3], [4, 2], [3, 3]] as const
+
+function sfFrame(i: number): string[] {
+  const dy = SF_DY[i]!
+  const S = 24 + dy // 板下沿那一行
+  const g = Array.from({ length: 30 }, () => Array<string>(48).fill('.'))
+  const put = (x: number, y: number, c: string) => {
+    if (x >= 0 && x < 48 && y >= 0 && y < 30) g[y]![x] = c
+  }
+  const stamp = (rows: string[], x0: number, y0: number) => rows.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && put(x0 + x, y0 + y, c)))
+  // 水：板下面和浪头下面是深蓝，浪尖是一级一级的白沫；左右下角削成台阶，不是一堵竖墙
+  for (let x = 0; x < 48; x++) {
+    const tip = SF_TIP.findLast(([x0]) => x >= x0)
+    const top = x >= 40 ? S + tip![1] : S + 1
+    for (let y = top; y < 30; y++) put(x, y, 'B')
+    if (x >= 40) put(x, top, 'w')
+  }
+  stamp(SF_CREST, 0, S - 9)
+  // 水纹：两行浅蓝短条，每幅往左 3 像素
+  for (const [y, off] of [[27, 0], [29, 6]] as const)
+    for (let x = 0; x < 48; x++) if (g[y]![x] === 'B' && (((x + 3 * i + off) % SF_PERIOD) + SF_PERIOD) % SF_PERIOD < 4) put(x, y, 'b')
+  for (const [y, cut] of [[29, 4], [28, 2], [27, 1]] as const)
+    for (let x = 0; x < 48; x++) if (x < cut || x >= 48 - cut) put(x, y, '.')
+  SF_SPRAY[i]!.forEach(([x, y, w]) => stamp([('w').repeat(w)], x, S + y))
+  // 板：2 行厚，上一行黄、下一行黄带红条，头翘起；人踩在上一行的上沿
+  stamp([`${'Y'.repeat(30)}`], 9, S - 1)
+  stamp(['YY'], 38, S - 2)
+  stamp([`${'Y'.repeat(8)}${'R'.repeat(14)}${'Y'.repeat(8)}`], 9, S)
+  const [l, r] = SF_CLAWS[i]!
+  stamp(SMALL_BODY, 12, 8 + dy)
+  stamp(SMALL_CLAW, 12, 8 + dy + l)
+  stamp(SMALL_CLAW, 33, 8 + dy + r)
+
+  return g.map(row => row.join(''))
+}
+
+export const SURF =
+  `<g class="scene surf" transform="${atPx(0, 0)}">` + framesSvg([0, 1, 2, 3].map(i => spritePath(sfFrame(i), SF_PALETTE)), SF_MS) + `</g>`
+
+export const SURF_STYLE =
+  `.clawd .surf{transform-box:view-box;transform-origin:0 0}.surf,.surf *{shape-rendering:crispEdges}` +
+  `.sf-deep{fill:#2F6FD8}.sf-lite{fill:#58AEEF}.sf-foam{fill:#F4FAFF}.sf-y{fill:#F2C14E}.sf-red{fill:#E5484D}` +
+  `@media (prefers-color-scheme:light){.sf-deep{fill:#1F58B8}.sf-lite{fill:#3C96DE}.sf-foam{fill:#8CC4F0}.sf-y{fill:#C98A0A}}` +
+  FRAMES_STYLE(4)
+
 // ───────── 彩虹：主对话的测试在失败之后通过时，小号 Clawd 在彩虹下庆祝 ─────────
 // 48 宽、从 y=0 起：五道 2 像素宽的色带，顶部是半椭圆（宽 24、高 15），往下是竖直的两条腿，每只脚踩一朵云。
 // 小号 Clawd（x 12–36）站在拱门里，钳子举着；内圈宽 28，顶在 y=10，他最高（跳起来时）到 y=14。彩虹一开始就是完整的，只有 Clawd 和几颗星星在动
@@ -931,3 +1007,92 @@ export const CHARGE_STYLE =
   [0, 1, 2, 3].map(i => `.cg${i}{animation:cg${i} ${CG_MS}ms steps(1,end) infinite}`).join('') +
   // 第 i 块在 1.5 秒时消失，在 2 + 0.5 i 秒回来
   [0, 1, 2, 3].map(i => `@keyframes cg${i}{0%{--o:1}${cgPct(1500)}%{--o:0}${cgPct(2000 + 500 * i)}%,100%{--o:1}}`).join('')
+
+// ───────── 夏天的冰淇淋：空闲时右钳子举着一支，上面的球一点点化掉，化成一滩再变回完整 ─────────
+// 11 宽的 sprite，粉球在上、薄荷球在下、华夫脆筒收成尖；脆筒中段落在右钳子（x 43–47，y 17–20）里。冰淇淋占 y 9–26，一滩落在 y 27–28（比 y=29 的地面线高一格，冰块里底边不露出线外），
+// 滩的 x 在 44–52：离影子（右缘 x=40）至少 4 格，右缘离冰块内壁（x=56）3 格
+const IC_ROWS = 20
+const IC_BLANK = '.'.repeat(11)
+const icFrame = (rows: string[], y = 0): string[] => {
+  const out = [...Array<string>(y).fill(IC_BLANK), ...rows]
+  return [...out, ...Array<string>(IC_ROWS - out.length).fill(IC_BLANK)]
+}
+const IC_TOP = ['...PPPPP...', '..PLPPPPP..', '.PLPPPPPPP.', '.PPPPPPPPP.']
+const IC_TOP_SAG = ['...PPPPP...', '.PLPPPPPPP.', 'PPPPPPPPPPP']
+const IC_MINT = ['.MMMMMMMMM.', 'MMLMMMMMMMM', 'MMMMMMMMMMM', '.MMMMMMMMM.']
+const IC_MINT_DRIP = ['.MMMMMMMPP.', 'MMLMMMMMPPM', 'MMMMMMMMPPM', '.MMMMMMPPM.']
+const IC_MINT_STUMP = ['...MMMMM...', '.MMMMMMMMM.']
+const IC_CONE = ['..WWWWWWW..', '..WDWDWDW..', '...DWDWD...', '...WDWDW...', '...DWDWD...', '...WDWDW...', '....DWD....', '....WDW....', '....DWD....', '.....W.....']
+const icPuddle = (rows: string[], r18: string, r19: string) => [...rows.slice(0, 18), r18, r19]
+const IC_FRAMES = [
+  icFrame([...IC_TOP, ...IC_MINT, ...IC_CONE]),
+  icFrame([...IC_TOP_SAG, ...IC_MINT_DRIP, ...IC_CONE], 1),
+  icPuddle(icFrame([...IC_MINT_DRIP, ...IC_CONE], 4), '.....P.....', '...PPPPP...'),
+  icPuddle(icFrame([...IC_MINT_STUMP, ...IC_CONE], 6), '....PMM....', '.PPPPMMMMM.'),
+]
+const IC_PALETTE: Palette = { P: 'ic-pink', L: 'ic-hi', M: 'ic-mint', W: 'ic-waffle', D: 'ic-waffle-dk' }
+/** 一个循环 8 秒、四幅整图各 2 秒：完整 → 上面的球塌下来淌一道 → 剩一个球和一小滩 → 只剩一截和一大滩；下一轮又是完整的 */
+const IC_MS = 8000
+
+export const ICE_CREAM =
+  `<g class="cone" transform="${atPx(43, 9)}">` + framesSvg(IC_FRAMES.map(rows => spritePath(rows, IC_PALETTE)), IC_MS) + `</g>`
+
+export const ICE_CREAM_STYLE =
+  `.cone{transform-box:view-box;transform-origin:0 0;shape-rendering:crispEdges}` +
+  `.ic-pink{fill:#FF8DB8}.ic-hi{fill:#FFC4DA}.ic-mint{fill:#6FE3B8}.ic-waffle{fill:#E0A34E}.ic-waffle-dk{fill:#A8702A}` +
+  `@media (prefers-color-scheme:light){.ic-pink{fill:#E8458A}.ic-hi{fill:#F58DB6}.ic-mint{fill:#1DAF80}.ic-waffle{fill:#C98A2E}.ic-waffle-dk{fill:#80501A}}` +
+  FRAMES_STYLE(4)
+
+// ───────── 升级的蛋糕：主对话这一轮让 Clawd 升了级，小号 Clawd 对着生日蛋糕吹蜡烛 ─────────
+// 48 宽、从 y=0 起：小号 Clawd 在左（x 0–23，笑眼，脚踩 y=29）；右边两层蛋糕（x 29–46，y 14–28）放在盘子上（x 28–47，盘面就是 y=29 的地面线），
+// 下层 18 × 5、上层 10 × 4（x 33–42），上层顶上三支 2 × 3 的蜡烛（x 34–35、37–38、40–41）各顶一朵 2 宽的火苗（y 14–16）。
+// 一个循环 3 秒、六幅整图各 0.5 秒：火苗高 → 火苗矮 → 凑过去（整个人往右挪 2 格，脚还在地上，右钳最右 x 25，离盘子 x 28 隔两格）→ 火灭冒烟 → 退回来、烟升高、彩纸往下落 → 火苗刚回来、彩纸落到最低。
+// 第 0 幅（也是减少动态时看到的）是三朵火苗都亮着，什么都不重叠；彩纸只在 Clawd 头顶和蛋糕顶上那一片空地（y < 14）落，从不碰人和蛋糕。6 秒正好两轮
+const CK_MS = 3000
+const CK_PALETTE: Palette = { ...SMALL_PALETTE, P: 'ck-p', C: 'ck-c', S: 'ck-s', T: 'ck-t', b: 'ck-b', r: '#E5484D', Y: 'ck-y', N: 'ck-n', Q: 'ck-q', g: 'ck-g' }
+const CK_BODY = [
+  'P'.repeat(18),
+  'C'.repeat(18),
+  'CrC'.repeat(6),
+  'C'.repeat(18),
+  'S'.repeat(18),
+]
+const CK_TOP = ['P'.repeat(10), 'C'.repeat(10), 'C'.repeat(10), 'S'.repeat(10)]
+// 蜡烛 [x, 颜色]；火苗站在烛顶（y 17）上
+const CK_CANDLES: [number, string][] = [[34, 'b'], [37, 'r'], [40, 'b']]
+const CK_FLAME_TALL = ['YY', 'YY', 'NN']
+const CK_FLAME_SHORT = ['YY', 'NN']
+// 烟的横向漂移：左边那朵往左、右边那朵往右，三朵之间永远隔 2 格以上
+const CK_DRIFT = [-1, 0, 1]
+// [x, 第 0 档的 y, 颜色]：每档往下 4 格，最低一档的底边是 y 11
+const CK_CONFETTI: [number, number, string][] = [[3, 1, 'r'], [10, 0, 'b'], [19, 2, 'g'], [26, 3, 'Y'], [31, 1, 'g'], [44, 0, 'b']]
+
+function ckFrame(i: number): string[] {
+  const g = Array.from({ length: 30 }, () => Array<string>(48).fill('.'))
+  const stamp = (rows: string[], x0: number, y0: number) => rows.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && (g[y0 + y]![x0 + x] = c)))
+  stamp(['T'.repeat(20)], 28, 29)
+  stamp(CK_BODY, 29, 24)
+  stamp(CK_TOP, 33, 20)
+  const lit = i < 3 || i === 5
+  CK_CANDLES.forEach(([x, c], k) => {
+    stamp([c.repeat(2), c.repeat(2), c.repeat(2)], x, 17)
+    if (lit) stamp(i === 1 || i === 5 ? CK_FLAME_SHORT : CK_FLAME_TALL, x, i === 1 || i === 5 ? 15 : 14)
+    if (i === 3 || i === 4) stamp(['QQ', 'QQ'], x + CK_DRIFT[k]! * (i - 3), i === 3 ? 14 : 11)
+  })
+  const dx = i === 2 || i === 3 ? 2 : 0
+  stamp(RB_BODY, dx, 15)
+  stamp(SMALL_CLAW, dx, 20)
+  stamp(SMALL_CLAW, dx + 21, 20)
+  if (i >= 3) CK_CONFETTI.forEach(([x, y, c], k) => stamp([c.repeat(2), c.repeat(2)], x + (k % 2 ? 1 : 0) * (i - 3), y + 4 * (i - 3)))
+
+  return g.map(row => row.join(''))
+}
+
+export const CAKE = `<g class="scene cake" transform="${atPx(0, 0)}">` + framesSvg([0, 1, 2, 3, 4, 5].map(i => spritePath(ckFrame(i), CK_PALETTE)), CK_MS) + `</g>`
+
+export const CAKE_STYLE =
+  `.clawd .cake{transform-box:view-box;transform-origin:0 0}.cake,.cake *{shape-rendering:crispEdges}` +
+  // 奶油色在白底上太淡：浅色模式换成自己的深一档；烟和盘子是灰的，也各有浅色配色
+  `.ck-p{fill:#FF8DB8}.ck-c{fill:#F6E7C8}.ck-s{fill:#D9BE8A}.ck-t{fill:#E9E5DA}.ck-b{fill:#3B8EEA}.ck-y{fill:#F2C14E}.ck-n{fill:#F28C28}.ck-q{fill:#C9C5BC}.ck-g{fill:#3DBE7A}` +
+  `@media (prefers-color-scheme:light){.ck-p{fill:#E8458A}.ck-c{fill:#E6C98C}.ck-s{fill:#B8935A}.ck-t{fill:#8A877F}.ck-b{fill:#2B6FC4}.ck-y{fill:#C98A0A}.ck-n{fill:#E0720F}.ck-q{fill:#8F8C84}.ck-g{fill:#2E9E62}}` +
+  FRAMES_STYLE(6)

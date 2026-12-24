@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { isAutumnDay, isWinterDay, moodAt, type Mood } from './mood'
+import { isAutumnDay, isSummerDay, isWinterDay, moodAt, type Mood } from './mood'
 
 const local = (year: number, month: number, day: number, hour = 12, minute = 0) => new Date(year, month - 1, day, hour, minute)
 
@@ -75,4 +75,13 @@ test('isAutumnDay：秋季且不是节日', () => {
   expect(isAutumnDay(moodAt(local(2027, 1, 15)))).toBe(false)
   expect(isAutumnDay(moodAt(local(2026, 7, 1)))).toBe(false)
   expect(isAutumnDay(undefined)).toBe(false)
+})
+
+test('isSummerDay：夏季且不是节日', () => {
+  expect(isSummerDay(moodAt(local(2027, 6, 2)))).toBe(true)
+  expect(isSummerDay(moodAt(local(2027, 6, 9)))).toBe(false)
+  expect(moodAt(local(2027, 6, 9))?.holiday).toBe('dragon-boat')
+  expect(isSummerDay(moodAt(local(2027, 5, 31)))).toBe(false)
+  expect(isSummerDay(moodAt(local(2027, 9, 1)))).toBe(false)
+  expect(isSummerDay(undefined)).toBe(false)
 })

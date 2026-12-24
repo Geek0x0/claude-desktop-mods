@@ -2143,6 +2143,37 @@ test('冬日雪人：非节日冬天的白天空闲时站在右边，其余时�
   expect(at(2027, 1, 15, 12, { kind: 'idle' }, true)).not.toContain(snowman)
 })
 
+test('夏日冰淇淋：非节日夏天 10:00–22:00 空闲时手里拿一支，其余时候不出现', () => {
+  const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], noMood = false) =>
+    bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
+  const cone = 'class="cone"'
+
+  for (const [y, m, d, hour] of [[2027, 7, 2, 10], [2027, 7, 2, 12], [2027, 7, 2, 21], [2027, 6, 1, 12], [2027, 8, 31, 12]] as const) {
+    const out = at(y, m, d, hour, { kind: 'idle' })
+    expect(out).toContain(cone)
+    expect(out).toContain('.ic-pink{')
+    expect(out).not.toContain('class="mood-cocoa"')
+  }
+  expect(at(2027, 7, 2, 12)).toContain(cone)
+  expect(at(2027, 7, 2, 8, { kind: 'idle' })).not.toContain(cone)
+  expect(at(2027, 7, 2, 8, { kind: 'idle' })).toContain('class="mood-coffee"')
+  expect(at(2027, 7, 2, 22, { kind: 'idle' })).not.toContain(cone)
+  expect(at(2027, 7, 2, 22, { kind: 'idle' })).toContain('class="mood-hat nightcap"')
+
+  for (const activity of [{ kind: 'sleep' }, { kind: 'working', icon: 'terminal' }, { kind: 'done' }, { kind: 'needs-you' }, { kind: 'compacting' }, { kind: 'reaction', reaction: 'test-fail' }] as Parameters<typeof bandSvg>[6][]) {
+    const out = at(2027, 7, 2, 12, activity)
+    expect(out).not.toContain(cone)
+    expect(out).not.toContain('.ic-pink{')
+  }
+
+  // Dragon Boat day keeps the zongzi; the last hour of May 31 and the first of September 1 have no summer look
+  expect(at(2027, 6, 9, 12, { kind: 'idle' })).not.toContain(cone)
+  expect(at(2027, 6, 9, 12, { kind: 'idle' })).toContain('class="mood-zongzi"')
+  expect(at(2027, 5, 31, 23, { kind: 'idle' })).not.toContain(cone)
+  expect(at(2027, 9, 1, 0, { kind: 'idle' })).not.toContain(cone)
+  expect(at(2027, 7, 2, 12, { kind: 'idle' }, true)).not.toContain(cone)
+})
+
 test('春日花丛：非节日春天 10:00–22:00 空闲时两边长花，其余时候不出现', () => {
   const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], noMood = false) =>
     bandSvg(EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
@@ -2397,6 +2428,45 @@ test('winter even days: snowboarding while working; odd days skate, 90%+ skates 
   expect(even.clawd.length).toBeLessThan(45000)
 })
 
+test('summer days: surfing while working, any hour; holidays, 90%+ and the other scenes keep their place', () => {
+  const at = (y: number, m: number, d: number, h = 12) => ({ level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(y, m - 1, d, h))! })
+  const working = { kind: 'working', icon: 'terminal' } as Activity
+  const parts = (pet: ReturnType<typeof at> | undefined, agents = 0, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS, activity: Activity | undefined = working, isWorking = true) =>
+    bandSvgParts(bars, isWorking, 1100, 'zh', pet, undefined, activity, Date.now(), agents, false)
+  const surf = 'class="scene surf"'
+
+  for (const h of [0, 3, 12, 23]) expect(workingScene(true, false, at(2027, 7, 2, h), 0)).toBe('surf')
+  for (const [m, d] of [[6, 1], [8, 31]] as const) expect(workingScene(true, false, at(2027, m, d, 23), 0)).toBe('surf')
+  // the last hour of May 31 and the first of September 1, and the Dragon Boat day, are not summer looks
+  for (const p of [at(2027, 5, 31, 23), at(2027, 9, 1, 0), at(2027, 6, 9), at(2027, 4, 10), at(2027, 10, 10), at(2027, 1, 16), at(2027, 1, 15), at(2026, 12, 24), undefined]) {
+    expect(workingScene(true, false, p, 0)).not.toBe('surf')
+    expect(parts(p).clawd).not.toContain(surf)
+    expect(parts(p).clawd).not.toContain('.sf-deep{')
+  }
+  expect(workingScene(true, true, at(2027, 7, 2), 0)).toBeUndefined()
+  expect(workingScene(false, false, at(2027, 7, 2), 0)).toBeUndefined()
+
+  const p = parts(at(2027, 7, 2))
+  expect(p.clawd).toContain(surf)
+  expect(p.clawd).toContain('.sf-deep{')
+  expect(p.clawd).toContain('class="activity-icon terminal"')
+  expect(p.clawd).toContain('.clawd .pace{transform-box:view-box}')
+  for (const gone of ['skates', 'class="shadow', 'class="scene snowboard"', 'class="scene sleigh"']) expect(p.clawd).not.toContain(gone)
+  expect(p.clawd.length).toBeLessThan(45000)
+
+  // juggling, the pen and the hourglass win; 90%+ is the plain stressed Clawd
+  expect(parts(at(2027, 7, 2), 3).clawd).toContain('class="scene juggle"')
+  expect(parts(at(2027, 7, 2), 3).clawd).not.toContain(surf)
+  expect(workingScene(true, false, { ...at(2027, 7, 2), reviewing: true } as never, 0)).toBe('review')
+  expect(workingScene(true, false, { ...at(2027, 7, 2), waiting: true } as never, 0)).toBe('hourglass')
+  const hot = parts(at(2027, 7, 2), 0, { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00.000Z' } } } as never)
+  expect(hot.clawd).toContain('class="sweat"')
+  expect(hot.clawd).not.toContain(surf)
+
+  // idle: no surfing
+  expect(parts(at(2027, 7, 2), 0, EMPTY_BARS, { kind: 'idle' }, false).clawd).not.toContain(surf)
+})
+
 test('the ice shatter plays over the snowboard scene', () => {
   const pet = { level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(2027, 0, 16, 12))! }
   const p = bandSvgParts(EMPTY_BARS, true, 1100, 'zh', pet, { remainMs: -5000, ttlMs: 3600000, thawedMs: 200 }, { kind: 'working', icon: 'terminal' }, Date.now(), 0, true)
@@ -2569,6 +2639,39 @@ test('合并：merged 反应画半尺寸合并标志和对勾，自带彩纸；9
   expect(hot).toBe(draw('test-pass', { percent: 95 }))
 })
 
+test('升级：level-up 反应画半尺寸的蛋糕，没有图标；90%+ 画成普通的 test-pass，不串别的场景', () => {
+  const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
+  const draw = (reaction: 'merged' | 'level-up' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number; icon?: boolean } = {}) =>
+    bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
+      { level: 5, title: 'Clawd Lv.5', halloween: opts.halloween, mood: opts.mood ? moodAt(opts.mood)! : undefined },
+      undefined, { kind: 'reaction', reaction, ...(opts.icon ? { icon: 'check' as const } : {}) }, Date.now(), opts.agents ?? 0, false).clawd
+
+  for (const opts of [{}, { mood: new Date(2027, 6, 2, 12) }, { mood: new Date(2027, 11, 25, 12) }, { mood: new Date(2027, 9, 31, 12), halloween: true }, { agents: 2 }]) {
+    const out = draw('level-up', opts)
+    expect(out).toContain('class="scene cake"')
+    expect(out).toContain('@keyframes fr')
+    expect(out).not.toContain('class="scene merged"')
+    expect(out).not.toContain('class="activity-icon')
+    expect(out).not.toContain('class="reaction-confetti"')
+    expect(out).not.toContain('class="breath"')
+    expect(out).not.toContain('class="shadow')
+    expect(out).not.toContain('class="mood-')
+    expect(out).toMatch(/class="clawd[^"]*\breaction level-up\b/)
+    expect(out.length).toBeLessThan(45000)
+  }
+  for (const other of ['merged', 'test-pass'] as const) {
+    expect(draw(other, { icon: true })).not.toContain('class="scene cake"')
+    expect(draw(other, { icon: true })).not.toContain('.clawd .cake{')
+  }
+
+  const hot = draw('level-up', { percent: 95 })
+  expect(hot).not.toContain('class="scene cake"')
+  expect(hot).not.toContain('.clawd .cake{')
+  expect(hot).toContain('class="reaction-confetti"')
+  expect(hot).toMatch(/class="clawd[^"]*\breaction test-pass\b/)
+  expect(hot).toBe(draw('test-pass', { percent: 95 }))
+})
+
 test('红笔：只有 workingScene 决定；排在万圣节之后、杂耍之前，不穿冰鞋没有影子，.pace 只在这个场景里不走', () => {
   const mood = (y: number, m: number, d: number) => moodAt(new Date(y, m - 1, d, 12))!
   const pet = (m = mood(2027, 7, 2), extra: object = {}) => ({ level: 5, title: 'Clawd Lv.5', mood: m, reviewing: true as const, ...extra })
@@ -2580,7 +2683,7 @@ test('红笔：只有 workingScene 决定；排在万圣节之后、杂耍之前
   expect(workingScene(true, false, pet(), 3)).toBe('review')
   expect(workingScene(true, false, pet(mood(2027, 12, 25)), 0)).toBe('review')
   expect(workingScene(true, false, pet(mood(2027, 1, 4)), 0)).toBe('review')
-  expect(workingScene(true, false, pet(mood(2027, 7, 2), { halloween: true }), 0)).toBeUndefined()
+  expect(workingScene(true, false, pet(mood(2027, 10, 31), { halloween: true }), 0)).toBeUndefined()
   expect(workingScene(true, true, pet(), 0)).toBeUndefined()
   expect(workingScene(false, false, pet(), 0)).toBeUndefined()
   expect(workingScene(true, false, { ...pet(), reviewing: undefined }, 2)).toBe('juggle')
@@ -2621,7 +2724,7 @@ test('沙漏：排在红笔之后、杂耍之前（万圣节的幽灵最优先�
   expect(workingScene(true, false, pet(mood(2027, 12, 25)), 0)).toBe('hourglass')
   expect(workingScene(true, false, pet(mood(2027, 1, 4)), 0)).toBe('hourglass')
   expect(workingScene(true, false, pet(mood(2027, 7, 2), { reviewing: true }), 0)).toBe('review')
-  expect(workingScene(true, false, pet(mood(2027, 7, 2), { halloween: true }), 0)).toBeUndefined()
+  expect(workingScene(true, false, pet(mood(2027, 10, 31), { halloween: true }), 0)).toBeUndefined()
   expect(workingScene(true, true, pet(), 0)).toBeUndefined()
   expect(workingScene(false, false, pet(), 0)).toBeUndefined()
   expect(workingScene(true, false, { ...pet(), waiting: undefined }, 2)).toBe('juggle')

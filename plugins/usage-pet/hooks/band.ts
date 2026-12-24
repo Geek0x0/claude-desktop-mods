@@ -1,8 +1,8 @@
 import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
-import { isAutumnDay, isSpringDay, isWinterDay, type Mood } from './mood'
+import { isAutumnDay, isSpringDay, isSummerDay, isWinterDay, type Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
-import { BELL, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_STYLE, fireUntilIce, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, HOURGLASS, HOURGLASS_STYLE, ICE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, REVIEW, REVIEW_STYLE, ROCKET, ROCKET_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, skateSvg } from './scenes'
+import { BELL, CAKE, CAKE_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_STYLE, fireUntilIce, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, HOURGLASS, HOURGLASS_STYLE, ICE, ICE_CREAM, ICE_CREAM_STYLE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, REVIEW, REVIEW_STYLE, ROCKET, ROCKET_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, SURF, SURF_STYLE, skateSvg } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -261,7 +261,10 @@ function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind'], kite = 
   // 春天：10:00–22:00 空闲时两边长花；早上的咖啡和夜里的睡帽不在这个时段
   const flowers = isSpringDay(mood) && (mood.timeOfDay === 'day' || mood.timeOfDay === 'evening') && (pose === undefined || pose === 'idle') ? FLOWERS : ''
 
-  return (mood.holiday && HOLIDAY_ITEMS[mood.holiday]) || coffee || cocoa || snowman || flowers
+  // 夏天：10:00–22:00 空闲时手里拿一支会化的冰淇淋
+  const iceCream = isSummerDay(mood) && (mood.timeOfDay === 'day' || mood.timeOfDay === 'evening') && (pose === undefined || pose === 'idle') ? ICE_CREAM : ''
+
+  return (mood.holiday && HOLIDAY_ITEMS[mood.holiday]) || coffee || cocoa || snowman || flowers || iceCream
 }
 // 背景透明。小窗口的配色方案和 App 不一致时，浏览器会给它垫一块不透明的底，
 // 所以声明 color-scheme: light dark：小窗口跟着 App 的外观走（浅色 / 深色 / 跟随系统），
@@ -738,12 +741,12 @@ function isClawdWorking(isWorking: boolean, activity?: Activity): boolean {
 // 画了小场景时 Clawd 不穿冰鞋
 const hasSkates = (clawdWorking: boolean, pet?: PetView, scene?: WorkingScene) => clawdWorking && !scene && isWinterDay(pet?.mood)
 
-export type WorkingScene = 'review' | 'hourglass' | 'juggle' | 'sleigh' | 'snowboard'
+export type WorkingScene = 'review' | 'hourglass' | 'juggle' | 'sleigh' | 'snowboard' | 'surf'
 
-const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, hourglass: HOURGLASS, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD }
-const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, hourglass: HOURGLASS_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE }
+const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, hourglass: HOURGLASS, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD, surf: SURF }
+const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, hourglass: HOURGLASS_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE, surf: SURF_STYLE }
 
-// 干活时的半尺寸场景，身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时守着沙漏，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板；额度告急（出汗）时仍是普通 Clawd
+// 干活时的半尺寸场景，身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时守着沙漏，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
 export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: PetView | undefined, agents: number): WorkingScene | undefined =>
   !clawdWorking || isStressed
     ? undefined
@@ -757,7 +760,9 @@ export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: Pe
             ? 'sleigh'
             : isWinterDay(pet?.mood) && pet?.mood?.snowboard
               ? 'snowboard'
-              : undefined
+              : isSummerDay(pet?.mood)
+                ? 'surf'
+                : undefined
 
 // freezeMs：冰块几毫秒后出现（≤ 0 = 已经在冰里）；shatterMs：碎开已经播了多久
 type IceView = { freezeMs?: number; shatterMs?: number }
@@ -780,6 +785,7 @@ const REACTION_SCENES: Partial<Record<ReactionKind, { svg: string; style: string
   comeback: { svg: RAINBOW, style: RAINBOW_STYLE },
   pushed: { svg: ROCKET, style: ROCKET_STYLE },
   merged: { svg: MERGED, style: MERGED_STYLE },
+  'level-up': { svg: CAKE, style: CAKE_STYLE },
 }
 
 function clawd(
@@ -1525,6 +1531,7 @@ export function bandSvgParts(
     (mood && !charging || mug ? MOOD_STYLE : '') +
     (moodFx === SNOWMAN ? SNOWMAN_STYLE : '') +
     (moodFx === FLOWERS ? FLOWERS_STYLE : '') +
+    (moodFx === ICE_CREAM ? ICE_CREAM_STYLE : '') +
     (onFire ? FIRE_STYLE : '') +
     (charging ? CHARGE_STYLE : '') +
     (hasSkates(working, pet, scene) ? SKATES_STYLE : '') +

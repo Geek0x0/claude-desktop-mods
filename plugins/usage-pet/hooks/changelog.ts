@@ -6,6 +6,23 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.13.0',
+    notes: {
+      zh: [
+        '新增冰淇淋：夏天（6 月到 8 月、非节日）的 10:00–22:00，Clawd 空闲时手里拿一支两球冰淇淋，一步步化成一滩，再恢复成完整的甜筒，8 秒一轮；在冰块里时他连冰淇淋一起冻住，起火时改捧马克杯，充电时手里什么都不拿；受 `seasonal` 控制',
+        '新增冲浪：同样的夏天，不分时段，Claude 干活时半尺寸的 Clawd 踩着冲浪板冲浪；红笔、沙漏和杂耍优先，额度到 90% 以上时不出现；受 `seasonal` 控制',
+        '新增蛋糕：主对话的一轮让等级升了一级时，半尺寸的 Clawd 对着双层蛋糕吹灭三支蜡烛，持续 6 秒，取代完成的姿势；全年有效，不受 `seasonal` 控制。中止的一轮、子代理的一轮、测试失败等其他反应还在显示时、以及开着 `seasonal` 的万圣节（紧接着要讨糖）都没有蛋糕；额度到 90% 以上时改为照常撒彩纸',
+        '点子来自风花叶的 Clawd 400（CC BY 4.0），像素为本插件重新绘制',
+      ],
+      en: [
+        'New ice cream: on summer days (June to August, no holiday) from 10:00 to 22:00, an idle Clawd holds a two-scoop ice cream that melts in steps into a puddle and then is a whole cone again, an 8 second loop; in the ice block it is frozen in with him, on fire he holds the mug instead, and while charging he holds nothing; `seasonal` controls it',
+        'New surfing: on the same summer days, at any hour, a half-size Clawd rides a wave while Claude works; the red pen, hourglass and juggling come first, and it does not show at 90%+ of a limit; `seasonal` controls it',
+        'New cake: when a turn of the main conversation raises the level, a half-size Clawd blows out three candles on a two-tier cake for 6 seconds, in place of the done pose; it applies all year and `seasonal` does not control it. No cake for an aborted turn, for a subagent\'s turn, while another reaction such as a failed test still shows, or on Halloween with `seasonal` on, when the trick or treat follows; at 90%+ of a limit the usual confetti shows instead',
+        'The ideas come from Clawd 400 by 风花叶 (CC BY 4.0); the pixels are drawn for this plugin',
+      ],
+    },
+  },
+  {
     version: '2.12.0',
     notes: {
       zh: [

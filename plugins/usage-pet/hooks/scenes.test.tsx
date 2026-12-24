@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BELL, HOURGLASS, HOURGLASS_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
+import { BELL, CAKE, CAKE_STYLE, HOURGLASS, HOURGLASS_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE_CREAM, ICE_CREAM_STYLE, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SURF, SURF_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
 
 test('spritePath merges runs and groups by colour', () => {
   const svg = spritePath(['AA.B', 'A..B'], { A: '#111111', B: 'mood-gold' })
@@ -44,6 +44,18 @@ test('SNOWMAN is a view-box rooted scene right of the claw and shows only the fi
   expect((SNOWMAN.match(/--o:1/g) ?? []).length).toBe(5)
   expect((SNOWMAN.match(/--o:0/g) ?? []).length).toBe(1)
   for (const name of SNOWMAN.match(/animation-name:(\w+)/g) ?? []) expect(SNOWMAN_STYLE).toContain(`@keyframes ${name.slice(15)}{`)
+})
+
+test('ICE_CREAM is four whole pictures, rests on the whole cone, and stays inside the ice block', () => {
+  expect(ICE_CREAM.startsWith('<g class="cone" transform="')).toBe(true)
+  expect((ICE_CREAM.match(/class="fr"/g) ?? []).length).toBe(4)
+  expect((ICE_CREAM.match(/--o:1/g) ?? []).length).toBe(1)
+  expect(ICE_CREAM_STYLE).toContain(FRAMES_STYLE(4))
+  expect(ICE_CREAM_STYLE).toContain('@media (prefers-color-scheme:light)')
+  // placed at x=43, 11 wide: the right edge (54) is inside the ice wall (56) and clear of Clawd's shadow (right edge 40)
+  expect(ICE_CREAM).toContain('translate(14.333 3)')
+  // origin y=9: the lowest painted row of every frame (row 19) is y=28, so the puddle stays inside the ice block's bottom edge
+  for (const d of ICE_CREAM.matchAll(/d="([^"]+)"/g)) for (const y of d[1]!.matchAll(/M\d+ (\d+)h/g)) expect(9 + +y[1]!).toBeLessThanOrEqual(28)
 })
 
 test('冰鞋：每个动画名都有关键帧，刀刃和冰线不低于细条下沿', () => {
@@ -181,6 +193,54 @@ test('SNOWBOARD stays inside x 0–48 and y 0–30 at every moment, spray and ju
   for (const name of SNOWBOARD_STYLE.match(/animation:(\w+)/g) ?? []) expect(SNOWBOARD_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
 })
 
+test('SURF: four whole pictures inside x 0–48 and y 0–30, he stands on the board and the board lies on the water in every one, the loop closes', () => {
+  expect(SURF.startsWith('<g class="scene surf" transform="')).toBe(true)
+  expect(SURF_STYLE).toContain('.clawd .surf{transform-box:view-box;transform-origin:0 0}')
+  expect(SURF_STYLE).toContain(FRAMES_STYLE(4))
+  expect((SURF.match(/class="fr"/g) ?? []).length).toBe(4)
+  expect((SURF.match(/--o:1/g) ?? []).length).toBe(1)
+  expect(SURF.length).toBeLessThan(16000)
+  const box = measure(SURF, SURF_STYLE)
+  expect([box.x0, box.x1, box.y1]).toEqual([0, 47, 30])
+  expect(box.y0).toBeGreaterThanOrEqual(0)
+  // paint every frame into a grid of colour keys
+  const grids = SURF.split('<g class="fr"').slice(1).map(frame => {
+    const g = new Map<string, string>()
+    for (const [, fill, cls, d] of frame.matchAll(/<path (?:fill="(#\w+)"|class="([\w-]+)") d="([^"]*)"/g))
+      for (const [, x, y, w] of d!.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) for (let i = 0; i < +w!; i++) g.set(`${+x! + i},${y}`, cls ?? fill!)
+    return g
+  })
+  const feet: number[] = []
+  for (const g of grids) {
+    const at = (x: number, y: number) => g.get(`${x},${y}`)
+    const foot = Math.max(...[...g.keys()].filter(k => g.get(k) === '#A8553C').map(k => +k.split(',')[1]!))
+    feet.push(foot)
+    for (const x of [17, 18, 20, 21, 26, 27, 29, 30]) {
+      // legs end on the board's top row, the board's second row is on the water, the water goes on down
+      expect(at(x, foot)).toBeDefined()
+      expect(at(x, foot + 1)).toBe('sf-y')
+      expect(['sf-y', 'sf-red']).toContain(at(x, foot + 2)!)
+      expect(['sf-deep', 'sf-lite']).toContain(at(x, foot + 3)!)
+    }
+    // no sprite pixel in the water, and the crest rises above his feet at the back
+    for (const [k, c] of g) if (c.startsWith('#')) expect(+k.split(',')[1]!).toBeLessThanOrEqual(foot)
+    expect(Math.min(...[...g.keys()].filter(k => g.get(k) === 'sf-lite' && +k.split(',')[0]! < 9).map(k => +k.split(',')[1]!))).toBeLessThan(foot - 5)
+    // the water ends in steps, not a wall: the bottom rows stop short of both edges
+    const wet = (x: number, y: number) => ['sf-deep', 'sf-lite', 'sf-foam'].includes(at(x, y) ?? '')
+    expect([wet(0, 29), wet(47, 29), wet(0, 27), wet(46, 28), wet(47, 27)]).toEqual([false, false, false, false, false])
+    expect([wet(0, 26), wet(45, 28), wet(3, 28), wet(4, 29), wet(43, 29)]).toEqual([true, true, true, true, true])
+  }
+  // 0, 1, 2, 1 px down from the top of the wave
+  expect(feet.map(f => f - feet[0]!)).toEqual([0, 1, 2, 1])
+  // first frame: spray above the board tail, foam on the crest
+  const first = grids[0]!
+  expect([...first.entries()].some(([k, c]) => c === 'sf-foam' && +k.split(',')[0]! >= 9 && +k.split(',')[0]! <= 11 && +k.split(',')[1]! < feet[0]! - 1)).toBe(true)
+  // the ripples shift by 3 each frame, 4 frames = one period of 12, so the loop closes
+  expect(SURF_STYLE).not.toContain('--tx')
+  expect(SURF_STYLE).toContain('@media (prefers-color-scheme:light){.sf-deep{')
+  expect(SURF_STYLE).toContain('.sf-foam{fill:#8CC4F0}')
+})
+
 test('RAINBOW stays inside x 0–48 and y 0–30 at every moment, hop and claws included, and the arch starts at the top of the strip', () => {
   const box = measure(RAINBOW, RAINBOW_STYLE)
   expect(box.x0).toBe(0)
@@ -278,6 +338,73 @@ test('MERGED stays inside x 0–48 and y 0–30 at every moment, the plate insid
   expect(MERGED_STYLE).toContain('.clawd .merged{transform-box:view-box;transform-origin:0 0}')
   for (const name of MERGED_STYLE.match(/animation:(\w+)/g) ?? []) expect(MERGED_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
   expect(MERGED_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+})
+
+test('CAKE: six whole pictures inside x 0–48 and y 0–30, the plate on the ground line, his feet on it, and he never touches the cake', () => {
+  expect(CAKE.startsWith('<g class="scene cake" transform="')).toBe(true)
+  expect(CAKE_STYLE).toContain('.clawd .cake{transform-box:view-box;transform-origin:0 0}')
+  expect(CAKE_STYLE).toContain(FRAMES_STYLE(6))
+  expect((CAKE.match(/class="fr"/g) ?? []).length).toBe(6)
+  expect((CAKE.match(/--o:1/g) ?? []).length).toBe(1)
+  expect(CAKE).toContain('animation-duration:3000ms')
+  expect(CAKE.length).toBeLessThan(12000)
+  const box = measure(CAKE, CAKE_STYLE)
+  expect([box.x0, box.x1, box.y1]).toEqual([0, 48, 30])
+  expect(box.y0).toBeGreaterThanOrEqual(0)
+  const CLAWD = ['#D97757', '#E99B80', '#BC6448', '#231511', '#B9644A', '#A8553C']
+  const grids = CAKE.split('<g class="fr"').slice(1).map(frame => {
+    const g = new Map<string, string>()
+    for (const [, fill, cls, d] of frame.matchAll(/<path (?:fill="(#\w+)"|class="([\w-]+)") d="([^"]*)"/g))
+      for (const [, x, y, w] of d!.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) for (let i = 0; i < +w!; i++) {
+        const key = `${+x! + i},${y}`
+        // nothing is painted twice
+        expect(g.has(key)).toBe(false)
+        g.set(key, cls ?? fill!)
+      }
+    return g
+  })
+  const cellsOf = (g: Map<string, string>, test: (c: string) => boolean) => [...g].filter(([, c]) => test(c)).map(([k]) => k.split(',').map(Number) as [number, number])
+  const lit = (g: Map<string, string>) => cellsOf(g, c => c === 'ck-y' || c === 'ck-n').filter(([x, y]) => y >= 14 && x >= 34).length
+  grids.forEach((g, i) => {
+    const clawd = cellsOf(g, c => CLAWD.includes(c))
+    const cake = cellsOf(g, c => ['ck-p', 'ck-c', 'ck-s', 'ck-t'].includes(c))
+    // feet and plate on the ground line y=29, nothing below it
+    expect(Math.max(...clawd.map(([, y]) => y))).toBe(29)
+    expect(cellsOf(g, c => c === '#A8553C').every(([, y]) => y === 29)).toBe(true)
+    expect(cellsOf(g, c => c === 'ck-t').map(([x, y]) => `${x},${y}`).sort()).toEqual(Array.from({ length: 20 }, (_, k) => `${28 + k},29`).sort())
+    expect(Math.max(...[...g.keys()].map(k => +k.split(',')[1]!))).toBe(29)
+    // two tiers: 18 wide at the bottom, 10 wide above, three 2px candles on top
+    expect(cellsOf(g, c => c === 'ck-p').filter(([, y]) => y === 24).length).toBe(18)
+    expect(cellsOf(g, c => c === 'ck-p').filter(([, y]) => y === 20).length).toBe(10)
+    expect(cellsOf(g, c => c === 'ck-b' || c === '#E5484D').filter(([x, y]) => y === 18 && x >= 34 && x <= 41).map(([x]) => x).sort((a, b) => a - b)).toEqual([34, 35, 37, 38, 40, 41])
+    expect(Math.min(...cake.map(([x]) => x))).toBe(28)
+    expect(Math.max(...cake.map(([x]) => x))).toBe(47)
+    // he leans in by two pixels in frames 2 and 3; his right claw stays two pixels clear of the plate (x 28)
+    const lean = i === 2 || i === 3
+    expect(Math.min(...clawd.map(([x]) => x))).toBe(lean ? 2 : 0)
+    expect(28 - Math.max(...clawd.map(([x]) => x)) - 1).toBeGreaterThanOrEqual(2)
+    // confetti only in the open space above him and above the cake, from frame 3 on
+    const confetti = [...g].filter(([k, c]) => ['ck-g', 'ck-b', '#E5484D', 'ck-y'].includes(c) && +k.split(',')[1]! < 14 && !(c === 'ck-y' && +k.split(',')[0]! >= 34 && +k.split(',')[0]! <= 41 && +k.split(',')[1]! >= 11))
+    expect(confetti.length > 0).toBe(i >= 3)
+  })
+  // first frame and reduced motion: three lit 2px flames, no smoke, nothing out of place
+  const first = grids[0]!
+  expect(cellsOf(first, c => c === 'ck-y').filter(([, y]) => y === 14).map(([x]) => x).sort((a, b) => a - b)).toEqual([34, 35, 37, 38, 40, 41])
+  expect(cellsOf(first, c => c === 'ck-q')).toEqual([])
+  expect(grids.map(lit)).toEqual([18, 12, 18, 0, 0, 12])
+  // the flames go out with a puff (frames 3 and 4), the puffs are 2 wide and drift apart
+  for (const i of [3, 4]) {
+    const puffs = cellsOf(grids[i]!, c => c === 'ck-q')
+    expect(puffs.length).toBe(12)
+    expect(new Set(puffs.map(([x]) => x)).size).toBe(6)
+  }
+  // every colour that is pale on white has its own light-mode value
+  for (const cls of ['ck-p', 'ck-c', 'ck-s', 'ck-t', 'ck-b', 'ck-y', 'ck-n', 'ck-q', 'ck-g']) expect(CAKE_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
+  expect(CAKE_STYLE).toContain('@media (prefers-color-scheme:light){.ck-p{')
+  expect(CAKE_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+  // flames, smoke and confetti are never narrower than 2px
+  for (const [, , d] of CAKE.matchAll(/<path class="(ck-y|ck-n|ck-q|ck-g)" d="([^"]*)"/g))
+    for (const [, w] of d!.matchAll(/h(\d+)v1/g)) expect(+w!).toBeGreaterThanOrEqual(2)
 })
 
 test('MERGED rests with a symmetric plate held at its lower corners, a margin round the sign, and confetti that touches nothing', () => {

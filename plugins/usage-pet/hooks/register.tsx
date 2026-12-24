@@ -84,7 +84,7 @@ let toolCallOwner = 0
 let toolBurst: ToolBurst | undefined
 const SLEEP_AFTER_MS = 10 * 60000
 const DONE_MS = 6000
-const REACTION_MS: Record<ReactionKind, number> = { 'test-pass': 6000, comeback: 6000, pushed: 6000, merged: 6000, 'test-fail': 6000, oops: 3000, tantrum: 8000 }
+const REACTION_MS: Record<ReactionKind, number> = { 'test-pass': 6000, comeback: 6000, pushed: 6000, merged: 6000, 'level-up': 6000, 'test-fail': 6000, oops: 3000, tantrum: 8000 }
 const TANTRUM_WINDOW_MS = 20 * 60000
 // The last main-conversation test run failed (kept even when a more important state hid its reaction); a pass after it is a comeback
 let lastTestFailed = false
@@ -392,7 +392,8 @@ async function showReaction($: EngineInterface, reaction: ReactionKind) {
   }
 }
 
-async function completeActivity($: EngineInterface, aborted: boolean) {
+// A level-up cake is a reaction frame in place of the done pose: same previous, same 6 seconds, no icon
+async function completeActivity($: EngineInterface, aborted: boolean, cake = false) {
   clearSettledToolBurst()
   if (aborted) {
     const previous = previousActivity(activityFrame)
@@ -407,16 +408,17 @@ async function completeActivity($: EngineInterface, aborted: boolean) {
     activeActivityOwners.delete(owner)
     return
   }
-  await setActivityFrame($, { kind: 'done', owner, previous: restoreActivity(previous) })
+  const kind = cake ? 'reaction' : 'done'
+  await setActivityFrame($, { kind, ...(cake ? { reaction: 'level-up' as const } : {}), owner, previous: restoreActivity(previous) })
 
   try {
-    $.clock.after(DONE_MS, () => {
+    $.clock.after(cake ? REACTION_MS['level-up'] : DONE_MS, () => {
       activeActivityOwners.delete(owner)
-      if (activityFrame.kind === 'done' && activityFrame.owner === owner) void setActivityFrame($, restoreActivity(activityFrame.previous))
+      if (activityFrame.kind === kind && activityFrame.owner === owner) void setActivityFrame($, restoreActivity(activityFrame.previous))
     })
   } catch {
     activeActivityOwners.delete(owner)
-    if (activityFrame.kind === 'done' && activityFrame.owner === owner) await setActivityFrame($, restoreActivity(activityFrame.previous))
+    if (activityFrame.kind === kind && activityFrame.owner === owner) await setActivityFrame($, restoreActivity(activityFrame.previous))
   }
 }
 
@@ -1196,7 +1198,8 @@ function truncateAgentDescription(description: string): string {
 }
 
 // 每答完一轮：从 store 读最新的（别的会话可能也在涨经验），算完写回，升级 / 成就弹提示
-async function growPet($: EngineInterface, rate: number | undefined) {
+// 返回这一轮是否真的升了级（别的会话已经写进 store 的那一级不算）
+async function growPet($: EngineInterface, rate: number | undefined): Promise<boolean> {
   const bars = await read($, barsAtom)
   const maxLimit = Math.max(bars.to?.session?.percent ?? 0, bars.to?.weekly?.percent ?? 0)
   const { pet: updated, events } = onTurn(normalize(await $.store.get(PET_KEY)), { now: new Date(await clockNow($)), turnRate: rate, maxLimit })
@@ -1204,11 +1207,15 @@ async function growPet($: EngineInterface, rate: number | undefined) {
   const pet = mergePetProgress(updated, latest)
   await $.store.set(PET_KEY, pet)
   await updateIfChanged($, petAtom, () => pet)
+  let leveled = false
   for (const ev of events) {
     if (ev.kind === 'achievement' && !latest.achievements.includes(ev.id)) {
       await updateIfChanged($, reportAtom, r => ({ ...r, earned: [...r.earned, ev.id] }))
     }
+    if (ev.kind === 'level' && ev.level > levelOf(latest.xp)) leveled = true
   }
+
+  return leveled
 }
 
 async function cardData($: EngineInterface, seasonal: boolean, lang: Lang): Promise<CardData> {
@@ -1567,12 +1574,14 @@ export const register: Register = (on, options) => {
         if (seasonal && isHalloween(new Date(now)) && !e.isAborted) {
           await updateIfChanged($, askAtom, () => now)
         }
+        let leveled = false
         try {
-          await growPet($, u ? turnRate(u) : undefined)
+          leveled = await growPet($, u ? turnRate(u) : undefined)
         } catch (err) {
           $.ui.log(`usage-pet: 养成更新失败：${String(err)}`, { to: 'debug' })
         }
-        await completeActivity($, e.isAborted || e.reason === 'aborted')
+        // No cake on Halloween: the trick or treat follows the turn
+        await completeActivity($, e.isAborted || e.reason === 'aborted', leveled && !(seasonal && isHalloween(new Date(now))))
         await noteActivity($)
         sleepTimerArmed = true
       }
