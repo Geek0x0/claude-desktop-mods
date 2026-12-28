@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.15.0',
+    notes: {
+      zh: ['推送火箭场景重画：中号的 Clawd 按下发射钮，和细条差不多高的火箭升空，对勾图标右移让出位置；出现的时机、时长和优先级不变', '升级蛋糕场景重画：中号的 Clawd 对着放大的蛋糕吹灭三支蜡烛；出现的时机、时长和优先级不变', '红笔场景重画：中号的 Clawd 举着红笔批改旁边的一页代码，工具图标右移让出位置；出现的时机和优先级不变', '风筝场景重画：中号的 Clawd 举着钳子放风筝；出现的时机和优先级不变', '充电场景重画：中号的 Clawd 接着和他差不多高的电池，电量改为三格，一轮 3 秒；睡着时闭眼；出现的时机和优先级不变'],
+      en: ['The push rocket redrawn: a medium-size Clawd presses the button and a rocket nearly as tall as the strip takes off, and the check icon moves right to make room; when it shows, for how long and what it takes priority over are unchanged', 'The level-up cake redrawn: a medium-size Clawd blows out three candles on a bigger cake; when it shows, for how long and what it takes priority over are unchanged', 'The red pen redrawn: a medium-size Clawd marks the sheet of code beside him, and the tool icon moves right to make room; when it shows and what it takes priority over are unchanged', 'The kite redrawn: a medium-size Clawd flies it from his raised claw; when it shows and what it takes priority over are unchanged', 'Charging redrawn: a medium-size Clawd is plugged into a battery about as tall as he is, which now fills in three blocks on a 3 second loop, with his eyes closed when asleep; when it shows and what it takes priority over are unchanged'],
+    },
+  },
+  {
     version: '2.14.0',
     notes: {
       zh: ['沙漏换成钓鱼：主对话里的 Bash 或 PowerShell 命令运行满 1 分钟时，中号的 Clawd 开始钓鱼，浮漂点几下，鱼咬钩，他把鱼提起来，直到命令结束；工具图标右移让出位置。出现的时机和优先级不变', '滑雪板场景重画：中号的 Clawd 戴毛线帽和雪镜，身后有松树经过、雪花飘落；出现的时机和优先级不变', '细条里的帽子立到头顶上：戴帽子时 Clawd 的头低一点、帽子盖住头顶，不再像贴在额头上；万圣节巫师帽改为全紫；没戴帽子时不变', '冲浪场景重画：中号的 Clawd 戴墨镜，身后是和他一样高的浪头和经过的棕榈树小岛；出现的时机和优先级不变'],

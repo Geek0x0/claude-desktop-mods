@@ -279,7 +279,7 @@ export const smallClawd = (lTop = 5, rTop = 5, lClaw = SMALL_CLAW, rClaw = SMALL
 
 export const SMALL_CLAWD = smallClawd()
 
-// ───────── 中号 Clawd（钓鱼、滑雪板和冲浪用） ─────────
+// ───────── 中号 Clawd（红笔、钓鱼、风筝、充电、滑雪板和冲浪等用） ─────────
 // 32 × 20 个 sprite 像素：身子 24 宽，两侧钳子各 4 宽，四条 3 宽的腿踩在最后一行；配色和小号一样
 const MEDIUM_LEGS = '......LLL.LLL......LLL.LLL......'
 /** 不带钳子的身子；两侧各 4 列（x 0–3 和 28–31）留给钳子。眼睛 3 × 5，带 2 × 2 的高光 */
@@ -300,6 +300,14 @@ export const MEDIUM_CLAW = ['HHHH', 'OOOO', 'OOOO', 'DDDD', 'DDDD']
 /** 把钳子（顶边在第 lTop / rTop 行）贴在中号身子两侧 */
 export const mediumClawd = (lTop = 6, rTop = 6, lClaw = MEDIUM_CLAW, rClaw = MEDIUM_CLAW): string[] =>
   MEDIUM_BODY.map((row, y) => (lClaw[y - lTop] ?? '....') + row.slice(4, 28) + (rClaw[y - rTop] ?? '....'))
+
+// 笑眼落在哪几列（按行）
+const MEDIUM_HAPPY_EYES: Record<number, number[]> = { 4: [8, 9, 10, 21, 22, 23], 5: [7, 8, 10, 11, 20, 21, 23, 24], 6: [7, 11, 20, 24] }
+/** 中号 Clawd，眼睛是弯弯的笑眼；参数同 mediumClawd */
+export const happyMediumClawd = (...args: Parameters<typeof mediumClawd>): string[] =>
+  mediumClawd(...args).map((row, y) =>
+    y < 3 || y > 7 ? row : [...row.replace(/[WE]/g, 'O')].map((c, x) => (MEDIUM_HAPPY_EYES[y]?.includes(x) ? 'E' : c)).join(''),
+  )
 
 // 一个循环 1.2 秒：三个球在两只钳子间交替抛接，每 0.2 秒有一次抛出，每只钳子每 0.4 秒抛一次
 const JG_MS = 1200
@@ -619,56 +627,54 @@ export const RAINBOW_STYLE =
   // 起点都是静止的样子：站在地上，钳子举高，星星全亮（也是减少动态时看到的画面）
   `@keyframes rbh{0%{--ty:0}50%,100%{--ty:-1}}@keyframes rbc{from{--ty:0}to{--ty:1}}@keyframes rbs{0%{--o:1}50%,100%{--o:.25}}`
 
-// ───────── 火箭：主对话 git push 真的推出去之后，小号 Clawd 按下发射钮，火箭升空 ─────────
-// 48 宽、从 y=0 起：小号 Clawd 在左（x 0–24，脚在 y=29），右钳子按在红色发射钮上；火箭 9 × 17 站在右边的发射台上（x 32–40，台 x 30–42，台顶 y=28）。
-// 一个循环 3 秒：静止点着火 → 抖一下 → 加速冲出上沿（只有火箭可以飞出上沿）→ 台上冒烟，Clawd 举起双钳 → 火箭淡入回到台上。
+// ───────── 火箭：主对话 git push 真的推出去之后，中号 Clawd 按下发射钮，火箭升空 ─────────
+// 61 宽、从 y=0 起：中号 Clawd 在左（x 0–31，身子 y 10–29），右钳子按在红色发射钮上（x 30–33、y 26–27）；火箭 11 × 23（x 40–50、y 2–24）站在发射台上
+// （x 37–53，台顶 y=28）。翻身时以 x=24 为轴镜像，右缘不超过 63 就不会出细条左缘。
+// 一个循环 3 秒：静止点着火 → 抖一下 → 加速冲出上沿（只有火箭可以飞出上沿）→ 台两侧冒烟，Clawd 举起双钳 → 火箭淡入回到台上。
 // 起点和减少动态时看到的都是火箭站在台上、火苗亮着、钳子按着钮，没有烟
 const RK_MS = 3000
-const RK_X = 32
-const RK_Y = 8
-const RK_PALETTE: Palette = { R: '#E5484D', W: 'rk-w', S: 'rk-s', L: 'rk-l', B: '#3B8EEA', b: '#9ACBFF', D: 'rk-p2', F: '#F28C28', Y: '#F2C14E', P: 'rk-p', Q: 'rk-sm', K: '#E5484D' }
+const RK_X = 40
+const RK_Y = 2
+const RK_PALETTE: Palette = { R: '#E5484D', W: 'rk-w', S: 'rk-s', L: 'rk-l', B: '#3B8EEA', b: '#9ACBFF', D: 'rk-p2', F: '#F28C28', Y: '#F2C14E', P: 'rk-p', Q: 'rk-sm' }
 const RK_BODY = [
-  '....R....',
-  '...RRR...',
-  '...RRR...',
-  '..RRRRR..',
-  '..RRRRR..',
-  '.LWWWWSL.',
-  '.LWWWWSL.',
-  '.LWbBBSL.',
-  '.LWBBBSL.',
-  '.LWWWWSL.',
-  '.LWWWWSL.',
-  '.LWWWWSL.',
-  '.LWWWWSL.',
-  'RLWWWWSLR',
-  'RRWWWWSRR',
-  'RRLLLLLRR',
-  '...DDD...',
+  '.....R.....',
+  ...Array<string>(2).fill('....RRR....'),
+  ...Array<string>(2).fill('...RRRRR...'),
+  ...Array<string>(2).fill('..RRRRRRR..'),
+  ...Array<string>(2).fill('.LWWWWWWSL.'),
+  '.LWWBBBWSL.',
+  '.LWBbbBBSL.',
+  '.LWBbBBBSL.',
+  '.LWWBBBWSL.',
+  ...Array<string>(6).fill('.LWWWWWWSL.'),
+  ...Array<string>(2).fill('RLWWWWWWSLR'),
+  'RRWWWWWWSRR',
+  'RRLLLLLLLRR',
+  '....DDD....',
 ]
-const RK_FLAME = [['FYF', 'FYF', '.F.'], ['FYF', '.Y.', '...']]
-// 起飞后火苗拉长
-const RK_FLAME_LONG = ['FYF', 'FYF', 'FYF', '.F.', '.F.']
-const RK_PUFF = ['.QQ.', 'QQQQ']
+// 火苗 5 宽，贴在喷口下面
+const RK_FLAME = [['.FYF.', '.FYF.', '..F..'], ['.FYF.', '..Y..']]
+// 起飞后火苗拉长；起飞那一刻还在台上，最长到细条下沿
+const RK_FLAME_LONG = ['.FFF.', 'FYYYF', 'FYYYF', '.FYF.', '..F..']
+const RK_PUFF = ['.QQQ.', 'QQQQQ']
 // [x, y, 往哪边飘, 延迟]
-const RK_PUFFS: [number, number, 1 | 2, number][] = [[29, 26, 1, 0], [30, 24, 1, 250], [40, 26, 2, 0], [39, 24, 2, 250]]
+const RK_PUFFS: [number, number, 1 | 2, number][] = [[33, 24, 1, 0], [34, 21, 1, 250], [51, 24, 2, 0], [52, 21, 2, 250]]
 
 export const ROCKET =
   `<g class="scene rocket" transform="${atPx(0, 0)}">` +
-  // 发射钮和线：钮帽 x 22–25，座和线在 y=29，一直连到台
-  `<g transform="translate(22 28)">${spritePath(['KKKK'], RK_PALETTE)}</g>` +
-  `<g transform="translate(21 29)">${spritePath(['D'.repeat(22)], RK_PALETTE)}</g>` +
-  `<g transform="translate(30 28)">${spritePath(['P'.repeat(13)], RK_PALETTE)}</g>` +
+  // 发射钮（红帽 x 30–33，灰座 x 29–34）、线和发射台
+  `<g transform="translate(30 26)">${spritePath(['RRRR', 'RRRR'], RK_PALETTE)}</g>` +
+  `<g transform="translate(29 28)">${spritePath(['PPPPPP'], RK_PALETTE)}</g>` +
+  `<g transform="translate(31 29)">${spritePath(['D'.repeat(30)], RK_PALETTE)}</g>` +
+  `<g transform="translate(37 28)">${spritePath(['P'.repeat(17)], RK_PALETTE)}</g>` +
   RK_PUFFS.map(([x, y, side, d]) => `<g class="rks${side}" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath(RK_PUFF, RK_PALETTE)}</g></g>`).join('') +
-  `<g transform="translate(0 15)">${spritePath(RB_BODY, SMALL_PALETTE)}` +
-  [['rkc', 0, 5], ['rkd', 21, 9]].map(([cls, x, y], i) =>
-    `<g class="${cls}" style="animation-delay:-${i * 80}ms"><g transform="translate(${x} ${y})">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g>`,
-  ).join('') +
-  `</g>` +
+  `<g transform="translate(0 10)">${spritePath(happyMediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>` +
+  mediumClawAt('class="rkc" style="animation-delay:-0ms"', 0, 16) +
+  mediumClawAt('class="rkd" style="animation-delay:-80ms"', 28, 21) +
   `<g class="rkr"><g transform="translate(${RK_X} ${RK_Y})">${spritePath(RK_BODY, RK_PALETTE)}` +
-  `<g class="rkfa" transform="translate(3 17)">${spritePath(RK_FLAME[0]!, RK_PALETTE)}</g>` +
-  `<g class="rkfb" transform="translate(3 17)">${spritePath(RK_FLAME[1]!, RK_PALETTE)}</g>` +
-  `<g class="rkfl" transform="translate(3 17)">${spritePath(RK_FLAME_LONG, RK_PALETTE)}</g></g></g>` +
+  `<g class="rkfa" transform="translate(3 23)">${spritePath(RK_FLAME[0]!, RK_PALETTE)}</g>` +
+  `<g class="rkfb" transform="translate(3 23)">${spritePath(RK_FLAME[1]!, RK_PALETTE)}</g>` +
+  `<g class="rkfl" transform="translate(3 23)">${spritePath(RK_FLAME_LONG, RK_PALETTE)}</g></g></g>` +
   `</g>`
 
 export const ROCKET_STYLE =
@@ -684,8 +690,8 @@ export const ROCKET_STYLE =
   `@keyframes rkr{0%,18%{--tx:0;--ty:0;--o:1}21%{--tx:1}24%{--tx:-1}27%{--tx:1}30%{--tx:0;--ty:0;animation-timing-function:cubic-bezier(.55,0,1,.6)}62%{--tx:0;--ty:-40;--o:1}62.1%,90%{--tx:0;--ty:0;--o:0}100%{--tx:0;--ty:0;--o:1}}` +
   `@keyframes rkfa{0%{--o:1}50%,100%{--o:0}}@keyframes rkfb{0%{--o:0}50%,100%{--o:1}}` +
   `@keyframes rkfl{0%,29.9%{--o:0}30%,62%{--o:1}62.1%,100%{--o:0}}` +
-  // 钳子：按着钮 → 发射时举起 → 回来按钮；右钳从按钮上起步，要多抬 4 格，两只钳子才一样高（顶都在身子的第 1 行）
-  `@keyframes rkc{0%,28%{--ty:0}36%,86%{--ty:-4}100%{--ty:0}}@keyframes rkd{0%,28%{--ty:0}36%,86%{--ty:-8}100%{--ty:0}}` +
+  // 钳子：按着钮 → 发射时举起 → 回来按钮；右钳从按钮上起步，要多抬 5 格，两只钳子才一样高（顶都在 y=12）
+  `@keyframes rkc{0%,28%{--ty:0}36%,86%{--ty:-4}100%{--ty:0}}@keyframes rkd{0%,28%{--ty:0}36%,86%{--ty:-9}100%{--ty:0}}` +
   `@keyframes rks1{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:-3;--ty:-3}}@keyframes rks2{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:3;--ty:-3}}`
 
 // ───────── PR 已合并：主对话 gh pr merge 成功后，小号 Clawd 举着 GitHub 紫色的「已合并」牌子 ─────────
@@ -732,15 +738,15 @@ export const MERGED_STYLE =
   `@keyframes mgh{0%{--ty:0}50%,100%{--ty:-1}}` +
   `@keyframes mgf{0%{--ty:0;--tx:0;--o:1}35%{--tx:1}70%{--tx:-1;--ty:9;--o:1}100%{--tx:0;--ty:13;--o:0}}`
 
-// ───────── 红笔：主对话在审代码时，小号 Clawd 拿红笔批一张写满代码的纸 ─────────
-// 48 宽、从 y=0 起：小号 Clawd 在左（x 0–24，身子 y 15–29），右钳子举起（x 21–23、y 15–18）握着笔；纸在右边（外框 x 30–47、y 2–29）。
-// 笔 2 格粗：红色笔身从钳子斜着伸到 x 29，深色笔尖 x 30–31 落在纸上，顶着红线的起点（x 32）。
-// 纸上的灰条是代码，每条 2 格高、间隔 1 格：第 4 条（y 13–14）被红线划掉（红线 y 14–15，比灰条右边多出一格），红线下面隔一行（y 17–18）冒出一条绿条。
+// ───────── 红笔：主对话在审代码时，中号 Clawd 拿红笔批一张写满代码的纸 ─────────
+// 56 宽、从 y=0 起：中号 Clawd 在左（x 0–31，身子 y 10–29），右钳子举起（x 28–31、y 13–17）握着笔；纸在右边（外框 x 38–55、y 4–28）。
+// 笔 2 格粗：红色笔身从钳子斜着伸到 x 37，深色笔尖 x 38–39 落在纸上，顶着红线的起点（x 40）。
+// 纸上的灰条是代码，每条 2 格高：第 2 条（y 11–12）被红线划掉（红线 y 12–13，比灰条右边多出一格），红线下面隔一行（y 15–16）冒出一条绿条。
 // 一个循环 4 秒：起点（和减少动态时）红线、绿条都在；1.8 秒时两样一起消失，2 秒起笔，红线一段一段划出来，2.8 秒绿条出现，之后停着看。Clawd 站着不动（.pace 不走也不翻）
 const RV_MS = 4000
 const RV_PALETTE: Palette = { ...SMALL_PALETTE, e: 'rv-e', P: 'rv-p', G: 'rv-g', R: 'rv-r', T: '#2A211F', N: 'rv-n' }
 const RV_W = 18
-const RV_H = 28
+const RV_H = 25
 const RV_SHEET = Array.from({ length: RV_H }, (_, y) =>
   Array.from({ length: RV_W }, (_, x) => {
     const edgeX = x === 0 || x === RV_W - 1
@@ -749,23 +755,23 @@ const RV_SHEET = Array.from({ length: RV_H }, (_, y) =>
     return edgeX && edgeY ? '.' : edgeX || edgeY ? 'e' : 'P'
   }).join(''),
 )
-// [左缘 x, 顶边 y, 长度]：灰条，第 4 条是被划掉的
-const RV_BARS: [number, number, number][] = [[32, 4, 8], [34, 7, 10], [34, 10, 7], [32, 13, 12], [34, 21, 9], [32, 24, 6]]
+// [左缘 x, 顶边 y, 长度]：灰条，第 2 条是被划掉的
+const RV_BARS: [number, number, number][] = [[40, 7, 8], [40, 11, 11], [42, 19, 9], [40, 23, 6]]
 const rvBar = (len: number, ch: string) => spritePath([ch.repeat(len), ch.repeat(len)], RV_PALETTE)
-// 笔：左上角在 (23, 14)；笔身 2 格粗、每 2 列升 1 行，最右两列是深色笔尖
+// 笔：左上角在 (31, 12)；笔身 2 格粗、每 2 列升 1 行，最右两列是深色笔尖
 const RV_PEN = ['....RRRTT', '..RRRRRTT', 'RRRR.....', 'RR.......']
 
 export const REVIEW =
   `<g class="scene review" transform="${atPx(0, 0)}">` +
-  `<g transform="translate(30 2)">${spritePath(RV_SHEET, RV_PALETTE)}</g>` +
+  `<g transform="translate(38 4)">${spritePath(RV_SHEET, RV_PALETTE)}</g>` +
   RV_BARS.map(([x, y, len]) => `<g transform="translate(${x} ${y})">${rvBar(len, 'G')}</g>`).join('') +
   // 动画用的 CSS transform 会盖掉 transform 属性，所以位置放在里面一层
-  `<g class="rvl"><g transform="translate(32 14)">${rvBar(13, 'R')}</g></g>` +
-  `<g class="rvg"><g transform="translate(34 17)">${rvBar(10, 'N')}</g></g>` +
-  `<g transform="translate(0 15)">${spritePath(smallClawd(5, 5, SMALL_CLAW, []), SMALL_PALETTE)}</g>` +
+  `<g class="rvl"><g transform="translate(40 12)">${rvBar(12, 'R')}</g></g>` +
+  `<g class="rvg"><g transform="translate(42 15)">${rvBar(9, 'N')}</g></g>` +
+  `<g transform="translate(0 10)">${spritePath(mediumClawd(6, 3, MEDIUM_CLAW, []), SMALL_PALETTE)}</g>` +
   // 举起的右钳子和笔一起动：划线时上下抖一格
-  `<g class="rvp"><g transform="translate(21 15)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g>` +
-  `<g transform="translate(23 14)">${spritePath(RV_PEN, RV_PALETTE)}</g></g>` +
+  `<g class="rvp">${mediumClawAt('class="rv-claw"', 28, 13)}` +
+  `<g transform="translate(31 12)">${spritePath(RV_PEN, RV_PALETTE)}</g></g>` +
   `</g>`
 
 export const REVIEW_STYLE =
@@ -856,20 +862,20 @@ export const FISHING_STYLE =
     return `.fs${i}{animation-name:fs${i}}@keyframes fs${i}{${from === 0 ? '0%' : `0%{--o:0}${pct(from)}%`}{--o:1}${to === FS_MS ? '100%{--o:1}' : `${pct(to)}%,100%{--o:0}`}}`
   }).join('')
 
-// ───────── 风筝：秋天（非节日）白天空闲时，小号 Clawd 站在地上放风筝 ─────────
-// 单位是 sprite 像素，原点是 Clawd 左缘；小号 Clawd 在 x 12–36，右钳子举在头旁（x 33–35、y 15–18），线从钳子顶端拉到右上方 x=70 的风筝尖。
+// ───────── 风筝：秋天（非节日）白天空闲时，中号 Clawd 站在地上放风筝 ─────────
+// 单位是 sprite 像素，原点是 Clawd 左缘；中号 Clawd 在 x 8–39，右钳子举在头旁（x 36–39、y 12–16），线从钳子顶端拉到右边 x=70 的风筝尖。
 // 风筝在 x 63–77，细条左边的冰块墙在 57.25，所以冰块不会盖到风筝，只有线从墙里穿出去
 // 眼神光换到右上角：他抬头看着风筝。
 // 线和风筝尖在同一个转动的组里：整组绕钳子转（钳子不动），线始终两头连着；风筝再绕自己的尖摆，尾巴再绕尖甩
-const KT_CLAW = [34.5, 15] as const // 线的起点：钳子顶边中点
-const KT_TIP = [35.5, -3] as const // 风筝尖，相对钳子
+const KT_CLAW = [38, 12] as const // 线的起点：钳子顶边中点
+const KT_TIP = [32, 0] as const // 风筝尖，相对钳子
 export const KITE_CLAWD =
-  `<g class="kite-clawd" transform="${atPx(0, 0)}"><g transform="translate(12 15)">${spritePath(smallClawd(5, 0).map(r => r.replaceAll('WE', 'EW')), SMALL_PALETTE)}</g></g>`
+  `<g class="kite-clawd" transform="${atPx(0, 0)}"><g transform="translate(8 10)">${spritePath(mediumClawd(6, 2).map(r => r.replaceAll('WWE', 'EWW')), SMALL_PALETTE)}</g></g>`
 
 const KT_BOW = (y: number, cls: string) => `<path class="${cls}" d="M-1.5 ${y}L0 ${y - 1}L1.5 ${y}L0 ${y + 1}Z"/>`
 export const KITE =
   `<g class="mood-kite" transform="${atPx(0, 0)}"><g transform="translate(${KT_CLAW[0]} ${KT_CLAW[1]})"><g class="kt">` +
-  `<path class="kt-string" d="M0 0Q${KT_TIP[0] / 2} 1.5 ${KT_TIP[0]} ${KT_TIP[1]}"/>` +
+  `<path class="kt-string" d="M0 0Q${KT_TIP[0] / 2} 3.5 ${KT_TIP[0]} ${KT_TIP[1]}"/>` +
   `<g transform="translate(${KT_TIP[0]} ${KT_TIP[1]})"><g class="kk">` +
   // 四块：左上红、右上金、左下金、右下红；十字骨架和外框
   `<path class="kt-red" d="M0-10 -4.5-6 0-6ZM0-6 4.5-6 0 0Z"/><path class="kt-gold" d="M0-10 4.5-6 0-6ZM0-6-4.5-6 0 0Z"/>` +
@@ -1080,39 +1086,42 @@ export const FIRE_STYLE =
   `@media (prefers-color-scheme:light){.fire-r{fill:#C92A12}.fire-o{fill:#F26A0A}.fire-y{fill:#F7B500}}` +
   FRAMES_STYLE(3)
 
-// ───────── 充电：5 小时窗口重置之后，小号 Clawd 插着电池充电 ─────────
-// 单位是 sprite 像素，原点是 Clawd 的左缘。小号 Clawd 在 x 0–24（脚踩 y=29），右钳子在 x 21–23、y 20–23，电缆从钳子右边（x 24）拉到电池：
-// 2 格粗，y 21–22，到 x 51。电池 14 宽（x 52–65）、23 高（y 7–29，顶上 2 行是帽），实心 2 格粗的外框，里面四块 8 × 3 的绿块（块间留 1 格，上下各留 1 格）。
-// 闪电在电池右边（x 67–74、y 11–22）。睡着时 Zs 在 x 40–53、y 4–10 一带飘，电池的帽（x 56–61）在它们右边，所以电池放在这么远。电池、电缆和闪电画在 .clawd 外面：睡着时 .clawd 整组半透明，电池要保持原来的浓度
+// ───────── 充电：5 小时窗口重置之后，中号 Clawd 插着电池充电 ─────────
+// 单位是 sprite 像素，原点是 Clawd 的左缘。中号 Clawd 在 x 0–31（脚踩 y=29），右钳子在 x 28–31、y 16–20，电缆从钳子右边（x 32）拉到电池：
+// 2 格粗，y 18–19，到 x 51。电池 13 宽（x 52–64）、和他一样高（y 10–29，顶上 2 行是帽），2 格粗的外框，里面三块 7 × 3 的绿块（块间留 1 格）。
+// 闪电在电池右边（x 67–74、y 14–21）。睡着时 Zs 在 x 40–51、y 10 以上飘，电池的左缘在它们右边。电池、电缆和闪电画在 .clawd 外面：睡着时 .clawd 整组半透明，电池要保持原来的浓度
 const CG_PALETTE: Palette = { ...SMALL_PALETTE, K: 'cg-k', G: 'cg-g', Y: 'cg-y' }
 const CG_BATTERY_X = 52
-const CG_BATTERY_Y = 7
-const CG_BLOCK_TOPS = [17, 13, 9, 5] // 相对电池顶边，从下往上
-const CG_MS = 3500
+const CG_BATTERY_Y = 10
+const CG_BLOCK_TOPS = [14, 10, 6] // 相对电池顶边，从下往上
+const CG_MS = 3000
 const cgPct = (ms: number) => +((ms / CG_MS) * 100).toFixed(3)
-// 睡着的眼睛：两条 4 × 2 的横线；醒着用笑眼（RB_BODY）
-const CG_SLEEP_BODY = RB_BODY.map((row, y) => (y === 4 ? rbEyes([]) : y === 5 || y === 6 ? rbEyes([5, 6, 7, 8, 15, 16, 17, 18]) : row))
+// 睡着的眼睛：两条 5 × 2 的横线；醒着用笑眼
+const CG_SLEEP_BODY = mediumClawd().map((row, y) => {
+  const open = row.replace(/[WE]/g, 'O')
+
+  return y === 5 || y === 6 ? [...open].map((c, x) => ((x >= 7 && x <= 11) || (x >= 20 && x <= 24) ? 'E' : c)).join('') : open
+})
 const CG_BATTERY = [
-  ...Array<string>(2).fill('....KKKKKK....'),
-  ...Array<string>(2).fill('K'.repeat(14)),
-  ...Array<string>(17).fill('KK' + '.'.repeat(10) + 'KK'),
-  ...Array<string>(2).fill('K'.repeat(14)),
+  ...Array<string>(2).fill('....KKKKK....'),
+  ...Array<string>(2).fill('K'.repeat(13)),
+  ...Array<string>(14).fill('KK' + '.'.repeat(9) + 'KK'),
+  ...Array<string>(2).fill('K'.repeat(13)),
 ]
 const CG_BOLT = ['.....YYY', '....YYY.', '...YYY..', '..YYYYYY', '.....YY.', '....YY..', '...YY...', '...Y....']
 
-/** 小号 Clawd（放在 .clawd 里面，睡着时跟着变淡） */
+/** 中号 Clawd（放在 .clawd 里面，睡着时跟着变淡） */
 export const chargeClawd = (asleep: boolean) =>
-  `<g class="charge-clawd" transform="${atPx(0, 0)}"><g transform="translate(0 15)">${spritePath(asleep ? CG_SLEEP_BODY : RB_BODY, SMALL_PALETTE)}` +
-  `<g transform="translate(0 5)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g><g transform="translate(21 5)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g></g>`
+  `<g class="charge-clawd" transform="${atPx(0, 0)}"><g transform="translate(0 10)">${spritePath(asleep ? CG_SLEEP_BODY : happyMediumClawd(), SMALL_PALETTE)}</g></g>`
 
-/** 电缆、电池和闪电；第 0 块在最下面。一个循环 3.5 秒：起点（和减少动态时）四块都在，保持 1.5 秒，然后清空，每半秒多一块 */
+/** 电缆、电池和闪电；第 0 块在最下面。一个循环 3 秒：起点（和减少动态时）三块都在，保持 1.5 秒，然后清空，每半秒多一块 */
 export const CHARGE =
   `<g class="scene charge" transform="${atPx(0, 0)}">` +
-  `<g transform="translate(24 21)">${spritePath(['K'.repeat(28), 'K'.repeat(28)], CG_PALETTE)}</g>` +
+  `<g transform="translate(32 18)">${spritePath(['K'.repeat(20), 'K'.repeat(20)], CG_PALETTE)}</g>` +
   `<g transform="translate(${CG_BATTERY_X} ${CG_BATTERY_Y})">${spritePath(CG_BATTERY, CG_PALETTE)}` +
-  CG_BLOCK_TOPS.map((top, i) => `<g class="cgb cg${i}"><g transform="translate(3 ${top})">${spritePath(Array<string>(3).fill('G'.repeat(8)), CG_PALETTE)}</g></g>`).join('') +
+  CG_BLOCK_TOPS.map((top, i) => `<g class="cgb cg${i}"><g transform="translate(3 ${top})">${spritePath(Array<string>(3).fill('G'.repeat(7)), CG_PALETTE)}</g></g>`).join('') +
   `</g>` +
-  `<g transform="translate(67 11)">${spritePath(CG_BOLT, CG_PALETTE)}</g>` +
+  `<g transform="translate(67 14)">${spritePath(CG_BOLT, CG_PALETTE)}</g>` +
   `</g>`
 
 export const CHARGE_STYLE =
@@ -1120,9 +1129,9 @@ export const CHARGE_STYLE =
   `.cg-k{fill:#D9D4C7}.cg-g{fill:#4CD27A}.cg-y{fill:#FFD43B}` +
   `@media (prefers-color-scheme:light){.cg-k{fill:#3F3B36}.cg-g{fill:#1F9D55}.cg-y{fill:#D99A00}}` +
   `.cgb{opacity:var(--o,1)}` +
-  [0, 1, 2, 3].map(i => `.cg${i}{animation:cg${i} ${CG_MS}ms steps(1,end) infinite}`).join('') +
+  CG_BLOCK_TOPS.map((_, i) => `.cg${i}{animation:cg${i} ${CG_MS}ms steps(1,end) infinite}`).join('') +
   // 第 i 块在 1.5 秒时消失，在 2 + 0.5 i 秒回来
-  [0, 1, 2, 3].map(i => `@keyframes cg${i}{0%{--o:1}${cgPct(1500)}%{--o:0}${cgPct(2000 + 500 * i)}%,100%{--o:1}}`).join('')
+  CG_BLOCK_TOPS.map((_, i) => `@keyframes cg${i}{0%{--o:1}${cgPct(1500)}%{--o:0}${cgPct(2000 + 500 * i)}%,100%{--o:1}}`).join('')
 
 // ───────── 夏天的冰淇淋：空闲时右钳子举着一支，上面的球一点点化掉，化成一滩再变回完整 ─────────
 // 11 宽的 sprite，粉球在上、薄荷球在下、华夫脆筒收成尖；脆筒中段落在右钳子（x 43–47，y 17–20）里。冰淇淋占 y 9–26，一滩落在 y 27–28（比 y=29 的地面线高一格，冰块里底边不露出线外），
@@ -1162,52 +1171,59 @@ export const ICE_CREAM_STYLE =
   `@media (prefers-color-scheme:light){.ic-pink{fill:#E8458A}.ic-hi{fill:#F58DB6}.ic-mint{fill:#1DAF80}.ic-waffle{fill:#C98A2E}.ic-waffle-dk{fill:#80501A}}` +
   FRAMES_STYLE(4)
 
-// ───────── 升级的蛋糕：主对话这一轮让 Clawd 升了级，小号 Clawd 对着生日蛋糕吹蜡烛 ─────────
-// 48 宽、从 y=0 起：小号 Clawd 在左（x 0–23，笑眼，脚踩 y=29）；右边两层蛋糕（x 29–46，y 14–28）放在盘子上（x 28–47，盘面就是 y=29 的地面线），
-// 下层 18 × 5、上层 10 × 4（x 33–42），上层顶上三支 2 × 3 的蜡烛（x 34–35、37–38、40–41）各顶一朵 2 宽的火苗（y 14–16）。
-// 一个循环 3 秒、六幅整图各 0.5 秒：火苗高 → 火苗矮 → 凑过去（整个人往右挪 2 格，脚还在地上，右钳最右 x 25，离盘子 x 28 隔两格）→ 火灭冒烟 → 退回来、烟升高、彩纸往下落 → 火苗刚回来、彩纸落到最低。
-// 第 0 幅（也是减少动态时看到的）是三朵火苗都亮着，什么都不重叠；彩纸只在 Clawd 头顶和蛋糕顶上那一片空地（y < 14）落，从不碰人和蛋糕。6 秒正好两轮
+// ───────── 升级的蛋糕：主对话这一轮让 Clawd 升了级，中号 Clawd 对着生日蛋糕吹蜡烛 ─────────
+// 63 宽、从 y=0 起：中号 Clawd 在左（x 0–31，笑眼，身子 y 10–29）；右边两层蛋糕（x 37–60，y 17–28）放在盘子上（x 36–61，盘面就是 y=29 的地面线），
+// 下层 24 × 7、上层 14 × 5（x 42–55），上层顶上三支 2 × 4 的蜡烛（x 44–45、48–49、52–53）各顶一朵 2 宽的火苗（y 10–12）。
+// 盘子、蛋糕和蜡烛画一次，其余一个循环 3 秒、六幅各 0.5 秒：火苗高 → 火苗矮 → 凑过去（整个人往右挪 2 格，脚还在地上，右钳最右 x 33，离盘子 x 36 隔两格）→ 火灭冒烟 → 退回来、烟升高、彩纸往下落 → 火苗刚回来、彩纸落到最低。
+// 第 0 幅（也是减少动态时看到的）是三朵火苗都亮着、彩纸停在最低处；彩纸只在 y < 9 落，从不碰人和蛋糕。6 秒正好两轮。翻身时右缘不超过 63 就不出细条
 const CK_MS = 3000
 const CK_PALETTE: Palette = { ...SMALL_PALETTE, P: 'ck-p', C: 'ck-c', S: 'ck-s', T: 'ck-t', b: 'ck-b', r: '#E5484D', Y: 'ck-y', N: 'ck-n', Q: 'ck-q', g: 'ck-g' }
 const CK_BODY = [
-  'P'.repeat(18),
-  'C'.repeat(18),
-  'CrC'.repeat(6),
-  'C'.repeat(18),
-  'S'.repeat(18),
+  'P'.repeat(24),
+  'C'.repeat(24),
+  'CrCC'.repeat(6),
+  ...Array<string>(2).fill('C'.repeat(24)),
+  ...Array<string>(2).fill('S'.repeat(24)),
 ]
-const CK_TOP = ['P'.repeat(10), 'C'.repeat(10), 'C'.repeat(10), 'S'.repeat(10)]
-// 蜡烛 [x, 颜色]；火苗站在烛顶（y 17）上
-const CK_CANDLES: [number, string][] = [[34, 'b'], [37, 'r'], [40, 'b']]
+const CK_TOP = ['P'.repeat(14), ...Array<string>(3).fill('C'.repeat(14)), 'S'.repeat(14)]
+// 蜡烛 [x, 颜色]；火苗站在烛顶（y 13）上
+const CK_CANDLES: [number, string][] = [[44, 'b'], [48, 'r'], [52, 'b']]
 const CK_FLAME_TALL = ['YY', 'YY', 'NN']
 const CK_FLAME_SHORT = ['YY', 'NN']
 // 烟的横向漂移：左边那朵往左、右边那朵往右，三朵之间永远隔 2 格以上
 const CK_DRIFT = [-1, 0, 1]
-// [x, 第 0 档的 y, 颜色]：每档往下 4 格，最低一档的底边是 y 11
-const CK_CONFETTI: [number, number, string][] = [[3, 1, 'r'], [10, 0, 'b'], [19, 2, 'g'], [26, 3, 'Y'], [31, 1, 'g'], [44, 0, 'b']]
+// [x, 第 0 档的 y, 颜色]：每档往下 3 格，最低一档的底边是 y 8
+const CK_CONFETTI: [number, number, string][] = [[3, 1, 'r'], [10, 0, 'b'], [19, 1, 'g'], [28, 1, 'Y'], [38, 0, 'g'], [59, 1, 'b']]
 
-function ckFrame(i: number): string[] {
-  const g = Array.from({ length: 30 }, () => Array<string>(48).fill('.'))
-  const stamp = (rows: string[], x0: number, y0: number) => rows.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && (g[y0 + y]![x0 + x] = c)))
-  stamp(['T'.repeat(20)], 28, 29)
-  stamp(CK_BODY, 29, 24)
-  stamp(CK_TOP, 33, 20)
-  const lit = i < 3 || i === 5
-  CK_CANDLES.forEach(([x, c], k) => {
-    stamp([c.repeat(2), c.repeat(2), c.repeat(2)], x, 17)
-    if (lit) stamp(i === 1 || i === 5 ? CK_FLAME_SHORT : CK_FLAME_TALL, x, i === 1 || i === 5 ? 15 : 14)
-    if (i === 3 || i === 4) stamp(['QQ', 'QQ'], x + CK_DRIFT[k]! * (i - 3), i === 3 ? 14 : 11)
-  })
-  const dx = i === 2 || i === 3 ? 2 : 0
-  stamp(RB_BODY, dx, 15)
-  stamp(SMALL_CLAW, dx, 20)
-  stamp(SMALL_CLAW, dx + 21, 20)
-  if (i >= 3) CK_CONFETTI.forEach(([x, y, c], k) => stamp([c.repeat(2), c.repeat(2)], x + (k % 2 ? 1 : 0) * (i - 3), y + 4 * (i - 3)))
+/** 63 列的一层画：draw 里用 stamp 往上盖 */
+function ckLayer(draw: (stamp: (rows: string[], x0: number, y0: number) => void) => void): string {
+  const g = Array.from({ length: 30 }, () => Array<string>(63).fill('.'))
+  draw((rows, x0, y0) => rows.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && (g[y0 + y]![x0 + x] = c))))
 
-  return g.map(row => row.join(''))
+  return spritePath(g.map(row => row.join('')), CK_PALETTE)
 }
 
-export const CAKE = `<g class="scene cake" transform="${atPx(0, 0)}">` + framesSvg([0, 1, 2, 3, 4, 5].map(i => spritePath(ckFrame(i), CK_PALETTE)), CK_MS) + `</g>`
+// 盘子、蛋糕和蜡烛不动，只画一次
+const CK_STILL = ckLayer(stamp => {
+  stamp(['T'.repeat(26)], 36, 29)
+  stamp(CK_BODY, 37, 22)
+  stamp(CK_TOP, 42, 17)
+  for (const [x, c] of CK_CANDLES) stamp(Array<string>(4).fill(c.repeat(2)), x, 13)
+})
+
+const ckFrame = (i: number) => ckLayer(stamp => {
+  const lit = i < 3 || i === 5
+  CK_CANDLES.forEach(([x], k) => {
+    if (lit) stamp(i === 1 || i === 5 ? CK_FLAME_SHORT : CK_FLAME_TALL, x, i === 1 || i === 5 ? 11 : 10)
+    if (i === 3 || i === 4) stamp(['QQ', 'QQ'], x + CK_DRIFT[k]! * (i - 3), i === 3 ? 10 : 7)
+  })
+  stamp(happyMediumClawd(), i === 2 || i === 3 ? 2 : 0, 10)
+  // 彩纸分三档落下；第 0 幅接着第 5 幅，停在最低一档
+  const fall = i === 0 ? 2 : i - 3
+  if (fall >= 0) CK_CONFETTI.forEach(([x, y, c], k) => stamp([c.repeat(2), c.repeat(2)], x + (k % 2) * fall, y + 3 * fall))
+})
+
+export const CAKE = `<g class="scene cake" transform="${atPx(0, 0)}">` + CK_STILL + framesSvg([0, 1, 2, 3, 4, 5].map(ckFrame), CK_MS) + `</g>`
 
 export const CAKE_STYLE =
   `.clawd .cake{transform-box:view-box;transform-origin:0 0}.cake,.cake *{shape-rendering:crispEdges}` +

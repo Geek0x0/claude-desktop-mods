@@ -42,6 +42,8 @@ const MINI_LAYOUT_W = MINI_W + MINI_WALK_X * MINI_U // 细条里 Clawd 最多向
 // X 取 17：离钳子一格
 const ACTIVITY_ICON_X = 17
 const FISHING_ICON_X = 19 // 钓鱼场景比别的宽：图标右移到它的右边
+const REVIEW_ICON_X = 20 // 红笔的纸到 x 56（sprite 像素）：图标移到纸右边，仍在子代理徽章左边
+const ROCKET_ICON_X = 21 // 火箭场景宽到 x 61（sprite 像素）：图标移到它右边，仍在子代理徽章左边
 const ACTIVITY_ICON_Y = 1 / 3
 const ACTIVITY_ICON_SIZE = 7
 const ACTIVITY_ICON_CELL = 2 / 3
@@ -203,7 +205,7 @@ export const isOnFire = (session: { percent: number; resetsAt?: string } | undef
 // 充电：5 小时额度读到 ≥90% 而这个窗口已经重置（读数要等下一次回复才更新），没有别的额度告急，万圣节不算。冰块和碎冰都只看这一处
 export const isChargeReading = (session: { percent: number; resetsAt?: string } | undefined, now: number, isStressed: boolean, isHalloween: boolean) =>
   (session?.percent ?? 0) >= 90 && isWindowOver(session, now) && !isStressed && !isHalloween
-// 充电：Clawd 空闲或睡着（不干活、没有别的姿势）时是插着电池的小号 Clawd。身子、影子、效果和样式都只看这一处
+// 充电：Clawd 空闲或睡着（不干活、没有别的姿势）时是插着电池的中号 Clawd。身子、影子、效果和样式都只看这一处
 export const isCharging = (session: { percent: number; resetsAt?: string } | undefined, now: number, isStressed: boolean, clawdWorking: boolean, pose: Activity['kind'] | undefined, isHalloween: boolean) =>
   isChargeReading(session, now, isStressed, isHalloween) && !clawdWorking && (pose === undefined || pose === 'idle' || pose === 'sleep')
 
@@ -242,7 +244,7 @@ const HOLIDAY_ITEMS: Partial<Record<NonNullable<Mood['holiday']>, string>> = {
     `<rect x="1.1" y=".1" width=".4" height=".5" class="mood-string-fill"/></g>`,
 }
 
-// 秋天（非节日）10:00–16:00 空闲时放风筝：小号 Clawd、风筝、影子和样式都只看这一处。额度告急（出汗）和万圣节不放
+// 秋天（非节日）10:00–16:00 空闲时放风筝：中号 Clawd、风筝、影子和样式都只看这一处。额度告急（出汗）和万圣节不放
 const hasKite = (mood: Mood | undefined, pose: Activity['kind'] | undefined, isStressed: boolean, isHalloween: boolean, charging = false) =>
   isAutumnDay(mood) && mood?.timeOfDay === 'day' && (pose === undefined || pose === 'idle') && !isStressed && !isHalloween && !charging
 
@@ -755,7 +757,7 @@ export type WorkingScene = 'review' | 'fishing' | 'juggle' | 'sleigh' | 'snowboa
 const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, fishing: FISHING, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD, surf: SURF }
 const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, fishing: FISHING_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE, surf: SURF_STYLE }
 
-// 干活时换掉 Clawd 的场景（钓鱼、滑雪板和冲浪是中号，其余半尺寸），身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时钓鱼，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
+// 干活时换掉 Clawd 的场景（红笔、钓鱼、滑雪板和冲浪是中号，其余半尺寸），身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时钓鱼，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
 export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: PetView | undefined, agents: number): WorkingScene | undefined =>
   !clawdWorking || isStressed
     ? undefined
@@ -789,12 +791,12 @@ function iceView(clawdWorking: boolean, pose: Activity['kind'] | undefined, pet:
   return { freezeMs: timer.remainMs }
 }
 
-// Reactions drawn as a half-size scene instead of the plain Clawd (no shadow, no confetti)
-const REACTION_SCENES: Partial<Record<ReactionKind, { svg: string; style: string }>> = {
+// Reactions drawn as a scene instead of the plain Clawd (no shadow, no confetti): pushed and level-up at medium size, the rest half-size
+const REACTION_SCENES: Partial<Record<ReactionKind, { svg: string; style: string; wide?: true }>> = {
   comeback: { svg: RAINBOW, style: RAINBOW_STYLE },
-  pushed: { svg: ROCKET, style: ROCKET_STYLE },
+  pushed: { svg: ROCKET, style: ROCKET_STYLE, wide: true },
   merged: { svg: MERGED, style: MERGED_STYLE },
-  'level-up': { svg: CAKE, style: CAKE_STYLE },
+  'level-up': { svg: CAKE, style: CAKE_STYLE, wide: true },
 }
 
 function clawd(
@@ -828,7 +830,7 @@ function clawd(
   const calm = onFire
   const body = clawdBody(isStressed && !calm, pet?.level, isHalloween, candy?.pail, mood, true, skating)
   const kite = hasKite(mood, pose, isStressed, isHalloween, charging)
-  // 身子换成场景、小号 Clawd 时没有帽子，脸和手里的东西都不下移
+  // 身子换成场景、中号或小号 Clawd 时没有帽子，脸和手里的东西都不下移
   const drop = reactionScene || charging || kite || scene ? 0 : headDrop(pet?.level, isHalloween, mood)
   const sleepEyes = isSleeping ? lower(`<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>`, drop) : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
@@ -864,6 +866,8 @@ function clawd(
     [16.6, 6.2, '.45s', 0.8],
     [18.6, 4.4, '.9s', 0.3],
   ]
+    // 中号的反应场景、红笔的纸和充电的电池占住了右边那两颗心的位置：只留左边一颗
+    .filter(([x]) => !(reactionScene?.wide || charging || scene === 'review') || (x as number) < 0)
     .map(
       ([x, y, delay, dx]) =>
         `<g transform="translate(${x} ${y}) scale(.75)"><path class="heart" d="${HEART}" fill="#FF7A93" style="animation-delay:${delay};--dx:${dx}"/></g>`,
@@ -912,7 +916,7 @@ function clawd(
     `</g>` +
     (frozen ? '' : sweat) +
     held +
-    (activityIcon ? activityIconSvg(activityIcon, scene === 'fishing' ? FISHING_ICON_X : undefined) : '') +
+    (activityIcon ? activityIconSvg(activityIcon, scene === 'fishing' ? FISHING_ICON_X : scene === 'review' ? REVIEW_ICON_X : reaction === 'pushed' ? ROCKET_ICON_X : undefined) : '') +
     `</g>` +
     (isDone ? doneSparklesSvg(moodEffects === GIFT) : '') +
     (isSleeping ? sleepZSvg() : '') +
