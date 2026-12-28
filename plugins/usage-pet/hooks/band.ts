@@ -836,6 +836,7 @@ function clawd(
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
   // 讨糖时：第一下点击是给糖，第二下才空翻
   const flipOn = candy ? 'hit2.click' : 'hit.click'
+  const turn = charging ? +(32 / 3).toFixed(4) : 16
 
   const drops = (isStressed || reaction === 'test-fail') && !isSleeping && !calm
     ? `<path class="sweat" d="M14.9-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` +
@@ -861,13 +862,15 @@ function clawd(
   // The battery sits outside .clawd for the same reason
   const chargeSvg = charging ? `<g pointer-events="none" transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">${CHARGE}</g>` : ''
 
+  // These reach into the space of the right two hearts (the sheet, the battery, the string, fishing's moved icon, the wide reaction scenes)
+  const rightTaken = reactionScene?.wide || charging || kite || scene === 'review' || scene === 'fishing'
+
   const hearts = [
     [-2.4, 5.6, '0s', -0.8],
     [16.6, 6.2, '.45s', 0.8],
     [18.6, 4.4, '.9s', 0.3],
   ]
-    // 中号的反应场景、红笔的纸和充电的电池占住了右边那两颗心的位置：只留左边一颗
-    .filter(([x]) => !(reactionScene?.wide || charging || scene === 'review') || (x as number) < 0)
+    .filter(([x]) => !rightTaken || (x as number) < 0)
     .map(
       ([x, y, delay, dx]) =>
         `<g transform="translate(${x} ${y}) scale(.75)"><path class="heart" d="${HEART}" fill="#FF7A93" style="animation-delay:${delay};--dx:${dx}"/></g>`,
@@ -908,7 +911,8 @@ function clawd(
     `<g class="pace">` +
     (skating ? SKATE_ICE + SKATE_CHIPS : scene || kite || charging || reactionScene ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
     // 绕 x=8 镜像 = 平移 16 再水平翻转；两个动画叠加，discrete 让朝向瞬间切换
-    `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
+    // (the charging Clawd is centred on x 16px, not 24px, so his shift is 32px)
+    `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;${turn} 0;0 0;${turn} 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
     (reactionScene ? reactionScene.svg : charging ? chargeClawd(isSleeping) : kite ? KITE_CLAWD : scene ? SCENE_SVG[scene] : `<g class="${hopClass}"><g class="breath">${body}${lower(reactionFace, drop)}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${lower(candy?.face ?? '', drop)}</g></g>`) +
@@ -950,6 +954,8 @@ const STYLE =
   BASE_STYLE +
   // Clawd
   `.clawd *{transform-box:fill-box}` +
+  // The click flip mirrors about a fixed axis, not about the drawing's own left edge, which differs from scene to scene
+  `.clawd .spin{transform-box:view-box;transform-origin:0 0}` +
   // 像素矩形不做抗锯齿：呼吸、跳这些非整数缩放时边缘不发虚，相邻矩形之间也不露缝（圆角矩形除外）
   `.breath rect:not([rx]),.shadow rect{shape-rendering:crispEdges}` +
   // 动画不直接改 transform / opacity，而是改已注册的自定义属性（--tx/--ty 位移、--sx/--sy 缩放，单位是格；--r 旋转角度；--o 不透明度）：
@@ -1013,9 +1019,10 @@ const GAUGE_BASE_STYLE =
 
 const MINI_CLAWD_STYLE =
   // 转身绕 Clawd 自己的中心（离这一组左缘 8 格），不是连工具图标在内的整组中心：否则每次转身都会横跳一下，还会压到子代理徽章
+  // The walk back turns round 1 unit short of x 0, or the mirrored tool icon would be cut off at the strip's left edge
   `.pace{transform-origin:8px 50%;transform:translateX(calc(var(--tx,0)*1px)) scaleX(var(--face,1))}.unflip{transform-origin:center;transform:scaleX(var(--face,1))}.mini.working .pace{animation:pace 3.2s ease-in-out infinite}` +
   `.mini.working .legA,.mini.working .legB{opacity:1}.mini.working .legA{animation:step .3s ease-in-out infinite alternate}.mini.working .legB{animation:step .3s ease-in-out .15s infinite alternate}` +
-  `@keyframes pace{0%{--tx:0;--face:1}46%{--tx:${MINI_WALK_X};--face:1;animation-timing-function:steps(1,end)}50%{--tx:${MINI_WALK_X};--face:-1}96%{--tx:0;--face:-1;animation-timing-function:steps(1,end)}100%{--tx:0;--face:1}}` +
+  `@keyframes pace{0%{--tx:0;--face:1}46%{--tx:${MINI_WALK_X};--face:1;animation-timing-function:steps(1,end)}50%{--tx:${MINI_WALK_X};--face:-1}96%{--tx:1;--face:-1;animation-timing-function:steps(1,end)}100%{--tx:0;--face:1}}` +
   `@keyframes step{from{--ty:0}to{--ty:-.9}}`
 
 const MINI_GAUGE_STYLE =

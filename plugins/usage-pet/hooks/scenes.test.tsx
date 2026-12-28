@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BELL, CAKE, CAKE_STYLE, happyMediumClawd, MEDIUM_CLAW, FISHING, FISHING_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SMALL_PALETTE, mediumClawd, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SURF, SURF_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
+import { BELL, CAKE, CAKE_STYLE, happyMediumClawd, MEDIUM_CLAW, FISHING, FISHING_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_BODY, SMALL_PALETTE, mediumClawd, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SURF, SURF_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
 
 test('spritePath merges runs and groups by colour', () => {
   const svg = spritePath(['AA.B', 'A..B'], { A: '#111111', B: 'mood-gold' })
@@ -149,15 +149,12 @@ test('JUGGLE stays inside x 0–48 and y 0–30 at every moment of the loop, and
   expect(JUGGLE_STYLE).toContain('.clawd .juggle{transform-box:view-box;transform-origin:0 0}')
 })
 
-test('SMALL_CLAWD is a plain front-facing Clawd of at most 24 × 16 with a claw on each side', () => {
-  expect(SMALL_CLAWD.length).toBeLessThanOrEqual(16)
-  expect(Math.max(...SMALL_CLAWD.map(r => r.length))).toBeLessThanOrEqual(24)
-  const mid = SMALL_CLAWD[8]!
-  expect(mid.slice(0, 3)).not.toBe('...')
-  expect(mid.slice(21)).not.toBe('...')
-  expect(SMALL_CLAWD.filter(r => r.includes('E')).length).toBeGreaterThan(0)
+test('SMALL_BODY is a plain front-facing Clawd of at most 24 × 16', () => {
+  expect(SMALL_BODY.length).toBeLessThanOrEqual(16)
+  expect(Math.max(...SMALL_BODY.map(r => r.length))).toBeLessThanOrEqual(24)
+  expect(SMALL_BODY.filter(r => r.includes('E')).length).toBeGreaterThan(0)
   // four legs on the last row
-  expect((SMALL_CLAWD[SMALL_CLAWD.length - 1]!.match(/F+/g) ?? []).length).toBe(4)
+  expect((SMALL_BODY[SMALL_BODY.length - 1]!.match(/F+/g) ?? []).length).toBe(4)
 })
 
 test('JUGGLE rests with three balls at three separate points and one claw pose', () => {
@@ -1031,7 +1028,7 @@ test('FISHING: the medium Clawd stands on y=29, the rod leaves his right claw an
   const rows = mediumClawd()
   expect(rows.length).toBe(20)
   expect(rows.every(r => r.length === 32)).toBe(true)
-  // claw positions are parameters, as for smallClawd
+  // claw positions are parameters
   expect(mediumClawd(0, 6)[0]!.slice(0, 4)).toBe('HHHH')
   expect(mediumClawd(6, 0)[0]!.slice(28)).toBe('HHHH')
   expect(FISHING).toContain(`<g transform="translate(0 10)">${spritePath(rows, SMALL_PALETTE)}</g>`)

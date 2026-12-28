@@ -2627,8 +2627,8 @@ test('秋日风筝：非节日的秋天 10:00–16:00 空闲时中号 Clawd 放�
     expect(out.indexOf(kite)).toBeGreaterThan(out.indexOf('</g></g></g>', out.indexOf('class="spin"')))
     expect(out.slice(out.indexOf('class="spin"'), out.indexOf(kite))).toContain(flyer)
     expect(out).toContain('<rect id="hit"')
-    // the hearts cross only the string, as before: all three stay
-    expect(out.match(/class="heart"/g)!.length).toBe(3)
+    // the right two hearts would cross the string: only the left one is drawn
+    expect(out.match(/class="heart"/g)!.length).toBe(1)
   }
   expect(at(2027, 10, 10, 10, { kind: 'idle' })).toContain(kite)
   expect(at(2027, 10, 10, 15, { kind: 'idle' })).toContain(kite)
@@ -3217,4 +3217,57 @@ test('This is fine: with a warm cache two renders seconds apart reuse the same C
   await ui.redraw()
   const [second] = await svgSourcesOf(ui)
   expect(second).toBe(first)
+})
+
+// The clawd SVG for one state of the strip, for the geometry checks below
+const stripClawd = ({ pet = {}, activity = { kind: 'idle' } as Activity, percent = 35, past = false, agents = 0, date }: { pet?: object; activity?: Activity; percent?: number; past?: boolean; agents?: number; date?: Date } = {}) => {
+  const usage = { contextPercent: 42, contextTokens: 1, contextWindow: 200000, session: { percent, resetsAt: past ? new Date(Date.now() - 60000).toISOString() : '2099-01-01T00:00:00Z' } }
+
+  return bandSvgParts({ from: usage, to: usage } as Bars, activity.kind === 'working', 560, 'en', { level: 12, title: 'x', mood: date ? moodAt(date) : undefined, ...pet }, undefined, activity, Date.now(), agents, false).clawd
+}
+const WORKING: Activity = { kind: 'working', icon: 'terminal' }
+const KITE_DAY = new Date(2027, 9, 6, 12)
+const SUMMER_DAY = new Date(2027, 6, 7, 12)
+const CHRISTMAS_EVE = new Date(2027, 11, 24, 12)
+const SNOWBOARD_DAY = Array.from({ length: 28 }, (_, i) => new Date(2027, 0, i + 2, 12)).find(date => moodAt(date)?.snowboard)!
+
+test('click flip: the mirror has a fixed axis, so every drawing turns in place', () => {
+  const shift = (svg: string) => +svg.match(/<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;([\d.]+) 0;/)![1]!
+  // translate 16 and scale -1 about the origin mirror about x 8 whatever is drawn; a fill-box would take the axis from the drawing's left edge
+  for (const svg of [stripClawd(), stripClawd({ date: KITE_DAY }), stripClawd({ activity: WORKING, agents: 3 }), stripClawd({ activity: { kind: 'reaction', reaction: 'pushed' } })]) {
+    expect(svg).toContain('.clawd .spin{transform-box:view-box;transform-origin:0 0}')
+    expect(shift(svg)).toBe(16)
+  }
+  // the charging Clawd stands on x 0–32px, centred on x 16px: he mirrors about that
+  for (const svg of [stripClawd({ percent: 95, past: true }), stripClawd({ percent: 95, past: true, activity: { kind: 'sleep' } })])
+    expect(Math.abs(shift(svg) - 32 / 3) * 3).toBeLessThan(1)
+})
+
+test('hover hearts: only the left one while fishing or flying the kite', () => {
+  const hearts = (svg: string) => [...svg.matchAll(/<g transform="translate\((-?[\d.]+) [\d.]+\) scale\(\.75\)"><path class="heart"/g)].map(m => +m[1]!)
+  for (const svg of [
+    stripClawd({ activity: WORKING, pet: { waiting: true } }),
+    stripClawd({ date: KITE_DAY }),
+  ]) expect(hearts(svg)).toEqual([-2.4])
+  for (const svg of [
+    stripClawd(),
+    stripClawd({ activity: WORKING, agents: 3 }),
+    stripClawd({ activity: WORKING, date: SNOWBOARD_DAY }),
+    stripClawd({ activity: WORKING, date: SUMMER_DAY }),
+    stripClawd({ activity: WORKING, date: CHRISTMAS_EVE }),
+    stripClawd({ activity: { kind: 'reaction', reaction: 'comeback' } }),
+    stripClawd({ activity: { kind: 'reaction', reaction: 'merged' } }),
+  ]) expect(hearts(svg).length).toBe(3)
+})
+
+test('pace: the tool icon stays inside the strip when he turns round at the left end', () => {
+  const svg = stripClawd({ activity: WORKING })
+  const [, x, scale] = svg.match(/class="activity-icon terminal" transform="translate\(([\d.]+) [\d.]+\) scale\(([\d.]+)\)"/)!
+  const back = +svg.match(/96%\{--tx:([\d.]+);--face:-1/)![1]!
+  // mirrored about x 8, the icon's right edge (7 icon pixels) becomes its left edge; 1px spare for the ice line, which moves the axis
+  const left = MINI_X + 3 * (16 - (+x! + 7 * +scale!) + back)
+  expect(left).toBeGreaterThan(0.9)
+  // the resting picture and the right end are where they were
+  expect(svg).toContain('@keyframes pace{0%{--tx:0;--face:1}46%{--tx:10;--face:1;animation-timing-function:steps(1,end)}50%{--tx:10;--face:-1}')
+  expect(svg).toContain('100%{--tx:0;--face:1}}')
 })

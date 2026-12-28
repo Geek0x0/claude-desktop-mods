@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.15.1',
+    notes: {
+      zh: ['点 Clawd 时他原地转身：放风筝、充电、杂耍等场景不再横着跳开，风筝线和充电线也不会横在身上', '钓鱼和放风筝时悬停只冒左边一颗爱心，右边两颗不再盖住工具图标和风筝线', '干活时 Clawd 走回左端，工具图标不再被细条左缘切掉一截'],
+      en: ['Clicking Clawd now turns him on the spot: while juggling, flying the kite, charging and in other scenes he no longer jumps sideways, and the string or cable no longer runs across him', 'While he fishes or flies the kite, hovering shows only the left heart, so the right two no longer cover the tool icon or the string', 'When Clawd walks back to the left end while working, the tool icon is no longer cut off at the edge of the strip'],
+    },
+  },
+  {
     version: '2.15.0',
     notes: {
       zh: ['推送火箭场景重画：中号的 Clawd 按下发射钮，和细条差不多高的火箭升空，对勾图标右移让出位置；出现的时机、时长和优先级不变', '升级蛋糕场景重画：中号的 Clawd 对着放大的蛋糕吹灭三支蜡烛；出现的时机、时长和优先级不变', '红笔场景重画：中号的 Clawd 举着红笔批改旁边的一页代码，工具图标右移让出位置；出现的时机和优先级不变', '风筝场景重画：中号的 Clawd 举着钳子放风筝；出现的时机和优先级不变', '充电场景重画：中号的 Clawd 接着和他差不多高的电池，电量改为三格，一轮 3 秒；睡着时闭眼；出现的时机和优先级不变'],

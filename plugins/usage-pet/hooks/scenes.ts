@@ -273,12 +273,6 @@ export const SMALL_BODY = [
 /** 一只钳子（3 宽 4 高）；每个场景可以换成别的样子 */
 export const SMALL_CLAW = ['HHH', 'OOO', 'OOO', 'DDD']
 
-/** 把钳子（顶边在第 lTop / rTop 行）贴在身子两侧 */
-export const smallClawd = (lTop = 5, rTop = 5, lClaw = SMALL_CLAW, rClaw = SMALL_CLAW): string[] =>
-  SMALL_BODY.map((row, y) => (lClaw[y - lTop] ?? '...') + row.slice(3, 21) + (rClaw[y - rTop] ?? '...'))
-
-export const SMALL_CLAWD = smallClawd()
-
 // ───────── 中号 Clawd（红笔、钓鱼、风筝、充电、滑雪板和冲浪等用） ─────────
 // 32 × 20 个 sprite 像素：身子 24 宽，两侧钳子各 4 宽，四条 3 宽的腿踩在最后一行；配色和小号一样
 const MEDIUM_LEGS = '......LLL.LLL......LLL.LLL......'
