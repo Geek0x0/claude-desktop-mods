@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.13.0**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.13.1**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -42,7 +42,7 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
 
 ### Report card and growth
 
-- **Growth**: Clawd earns 10 XP per turn (+5 at 90%+ cache hit, +20 for the first turn of the day), with a sprout at Lv.2, bow tie at Lv.3, cap at Lv.5 and crown at Lv.10. Hover Clawd for level, XP and streak. Of 8 achievements (Cache master, Night owl, Close call, Full week…), only those newly unlocked this session appear on `/clawd-card`; there are no pop-ups, and progress persists across sessions.
+- **Growth**: Clawd earns 10 XP per turn (+5 at 90%+ cache hit, +20 for the first turn of the day), with a sprout at Lv.2, a bow tie at Lv.3 and a cap at Lv.5; from Lv.10 on he wears no level hat (seasonal hats still show). Hover Clawd for level, XP and streak. Of 8 achievements (Cache master, Night owl, Close call, Full week…), only those newly unlocked this session appear on `/clawd-card`; there are no pop-ups, and progress persists across sessions.
 - **Level-up cake**: when a turn of the main conversation raises the level, a half-size Clawd blows out three candles on a two-tier cake for 6 seconds, in place of the done pose (all year, not part of `seasonal`). No cake for an aborted turn, for a subagent's turn, while another reaction such as a failed test still shows, or on Halloween with `seasonal` on, when the trick or treat follows; at 90%+ of a limit the usual confetti shows instead.
 - **Report card**: `/clawd-card` makes a card of this session (duration, turns, tool calls, files edited, tokens, cache hit, cost when available, level, achievements unlocked this session), copies it to the clipboard and saves it to Pictures/Clawd Reports (keeps the latest 20; older ones go to the Trash), ready to paste into X (exported with Quick Look on macOS; on Windows with Edge, or Chrome, and older cards go to the Recycle Bin; on Linux with Chrome, Chromium or Edge, to the clipboard with wl-copy or xclip, and older cards go to the Trash).
 - **Last 7 days**: the report card (`/clawd-card`) shows how many tokens you used in the last 7 days (the past 7×24 hours), all sessions together, subagents included. The plugin keeps its own hourly tally (Claude only reports the current session), so counting starts when you install 1.9.0, and until a full week has passed it says since when. Other sessions' counts are re-read at most once every five minutes; this session's turns count right away.
@@ -173,7 +173,7 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
 
 #### 战报卡与养成
 
-- **养成**：Claude 每答完一轮 Clawd 涨 10 点经验（缓存命中 ≥90% 再 +5，每天第一轮 +20）。Lv.2 长出小芽、Lv.3 戴红领结、Lv.5 戴帽子、Lv.10 戴皇冠。悬停可看等级、经验和连续天数。8 个成就中，缓存大师、夜猫子、极限操作、一周不停等只在 `/clawd-card` 列出本会话新解锁项，不弹出提示；数据跨会话保存
+- **养成**：Claude 每答完一轮 Clawd 涨 10 点经验（缓存命中 ≥90% 再 +5，每天第一轮 +20）。Lv.2 长出小芽、Lv.3 戴红领结、Lv.5 戴帽子，Lv.10 起不再戴等级帽子（时段与节日帽子照常出现）。悬停可看等级、经验和连续天数。8 个成就中，缓存大师、夜猫子、极限操作、一周不停等只在 `/clawd-card` 列出本会话新解锁项，不弹出提示；数据跨会话保存
 - **升级蛋糕**：主对话的一轮让等级升了一级时，半尺寸的 Clawd 对着双层蛋糕吹灭三支蜡烛，持续 6 秒，取代完成的姿势（全年有效，不受 `seasonal` 控制）。中止的一轮、子代理的一轮、测试失败等其他反应还在显示时、以及开着 `seasonal` 的万圣节（紧接着要讨糖）都没有蛋糕；额度到 90% 以上时改为照常撒彩纸
 - **战报卡**：输入 `/clawd-card`，生成本次会话的战报（时长、回合、工具调用、改动文件、Tokens、缓存命中、费用、等级、本次解锁的成就），复制到剪贴板、存到「图片/Clawd Reports」（只留最近 20 张，更早的自动移进废纸篓），直接粘贴到 X（macOS 用系统自带的 Quick Look 导出；Windows 用系统自带的 Edge，没有 Edge 时用 Chrome，旧图移进回收站；Linux 用 Chrome、Chromium 或 Edge，有 wl-copy 或 xclip 才复制到剪贴板，旧图移进回收站）
 - **近 7 天用量**：战报卡（`/clawd-card`）上显示最近 7 天（从现在往回 7×24 小时）用了多少 tokens，所有会话合计、含子代理。插件自己按小时记账（Claude 只给当前会话的用量），所以从装上 1.9.0 起才开始记，不满 7 天时会写明从哪天开始；别的会话的用量最多每 5 分钟重读一次，本会话照常即时计入

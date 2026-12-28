@@ -497,12 +497,6 @@ const CAP =
   px(4.2, -1.45, 2.2, 0.35, '#7FA3EC') +
   `<rect x="10.6" y="-.45" width="4.4" height=".6" rx=".25" fill="#2B57B3"/>` +
   `<rect x="7.6" y="-2.15" width=".8" height=".45" rx=".2" fill="#2B57B3"/>`
-const CROWN =
-  `<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>` +
-  px(4.2, -0.55, 7.6, 0.55, '#D9A23A') +
-  px(7.6, -1.5, 0.8, 0.8, '#E5484D') +
-  px(5.1, -1, 0.6, 0.6, '#5FB0F0') +
-  px(10.3, -1, 0.6, 0.6, '#5FB0F0')
 // 细条里的版本：和 MINI_* 节日帽同一高度范围（顶端不高于 y=-.3），不被细条上沿裁掉
 const MINI_SPROUT = c3(19, 2, 4, 2, '#7BC163') + c3(25, 0, 5, 2, '#8ED073') + c3(23, 1, 2, 4, '#5E9E4B')
 const MINI_CAP =
@@ -512,13 +506,6 @@ const MINI_CAP =
   c3(12, 4, 24, 1, '#3260C4') +
   c3(31, 3, 13, 2, '#2B57B3') +
   c3(43, 3, 1, 2, '#234A9C')
-const MINI_CROWN =
-  c3(14, 0, 2, 2, '#F2C14E') + c3(19, 0, 2, 2, '#F2C14E') + c3(23, 0, 2, 2, '#F7D774') + c3(27, 0, 2, 2, '#F2C14E') + c3(32, 0, 2, 2, '#F2C14E') +
-  c3(14, 2, 20, 2, '#F2C14E') +
-  c3(14, 4, 20, 1, '#D9A23A') +
-  c3(23, 2, 2, 2, '#E5484D') +
-  c3(17, 2, 2, 2, '#5FB0F0') +
-  c3(29, 2, 2, 2, '#5FB0F0')
 const MINI_WITCH_HAT =
   c3(20, 0, 7, 1, '#3B2A55') +
   c3(27, 0, 3, 1, '#2A1E3D') +
@@ -586,8 +573,8 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
             ? MINI_BEANIE
             : ''
   const levelHat = mini
-    ? head === 'sprout' ? MINI_SPROUT : head === 'cap' ? MINI_CAP : head === 'crown' ? MINI_CROWN : ''
-    : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : head === 'crown' ? CROWN : ''
+    ? head === 'sprout' ? MINI_SPROUT : head === 'cap' ? MINI_CAP : ''
+    : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : ''
   const hat = halloween ? (mini ? MINI_WITCH_HAT : WITCH_HAT) : moodHat || levelHat
   const tie = bowtie
     ? c3(20, 15, 2, 4, '#E5484D') + c3(22, 16, 1, 2, '#E5484D') + c3(26, 15, 2, 4, '#E5484D') + c3(25, 16, 1, 2, '#E5484D') +

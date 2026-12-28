@@ -8,15 +8,14 @@ export type { Pet }
 
 export const NEW_PET: Pet = { xp: 0, turns: 0, streak: 0, achievements: [] }
 
-export type Head = 'sprout' | 'cap' | 'crown'
+export type Head = 'sprout' | 'cap'
 export type Gear = Head | 'bowtie'
 
-// 解锁表：头上的东西后来的换掉先来的，领结一直戴着
+// 解锁表：头上的东西后来的换掉先来的，领结一直戴着；10 级起头上不戴等级装扮
 export const UNLOCKS: { level: number; gear: Gear }[] = [
   { level: 2, gear: 'sprout' },
   { level: 3, gear: 'bowtie' },
   { level: 5, gear: 'cap' },
-  { level: 10, gear: 'crown' },
 ]
 
 export const ACHIEVEMENTS = ['cache-99', 'streak-3', 'streak-7', 'streak-30', 'turns-100', 'turns-1000', 'night-owl', 'close-call'] as const
@@ -45,7 +44,7 @@ export function levelOf(xp: number): number {
 }
 
 export function gearOf(level: number): { head?: Head; bowtie: boolean } {
-  const head = level >= 10 ? 'crown' : level >= 5 ? 'cap' : level >= 2 ? 'sprout' : undefined
+  const head = level >= 10 ? undefined : level >= 5 ? 'cap' : level >= 2 ? 'sprout' : undefined
 
   return { head, bowtie: level >= 3 }
 }

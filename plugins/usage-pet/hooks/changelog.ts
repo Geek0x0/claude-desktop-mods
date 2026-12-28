@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.13.1',
+    notes: {
+      zh: ['去掉皇冠：从 Lv.10 起 Clawd 头上不再戴等级帽子（领结保留），时段、节日和万圣节帽子照常出现'],
+      en: ['The crown is gone: from Lv.10 on Clawd wears no level hat (the bow tie stays), and seasonal and Halloween hats still show'],
+    },
+  },
+  {
     version: '2.13.0',
     notes: {
       zh: [

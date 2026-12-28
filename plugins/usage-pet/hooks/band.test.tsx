@@ -19,6 +19,7 @@ import {
   paceWarningAt,
 } from './band'
 import { T } from './i18n'
+import { gearOf, NEW_PET, onTurn } from './pet'
 
 // 原有用例都按中文界面断言：显式指定 /config 的 language = zh
 const ZH = { options: { language: 'zh' } }
@@ -73,6 +74,12 @@ const svgSourcesOf = async (ui: { findAll: (q: { type: 'Svg' }) => Promise<{ pro
   (await ui.findAll({ type: 'Svg' })).map(node => String(node.props?.source))
 
 const EMPTY_BARS = { from: null, to: null }
+
+// colours that only one drawing uses: the strip cap, the full-size cap, a sprout leaf (also the zongzi) and the bow tie knot
+const MINI_CAP_FILL = 'fill="#4F7FE4"'
+const CAP_FILL = 'fill="#7FA3EC"'
+const SPROUT_FILL = 'fill="#7BC163"'
+const BOWTIE_FILL = 'fill="#B83238"'
 
 const ALL_GAUGES_BARS = {
   from: null,
@@ -653,16 +660,35 @@ test('反应：测试通过、失败、普通错误和发火在细条上都有�
   }
 })
 
+test('level hats: sprout for 2 to 4, cap for 5 to 9, none from 10 on; the bow tie and seasonal hats stay', () => {
+  const strip = (level: number, date?: Date) =>
+    bandSvg(EMPTY_BARS, false, 1100, 'zh', { level, title: 'Clawd', mood: date && moodAt(date)! }, undefined, undefined, 0)
+
+  expect([1, 2, 4, 5, 9, 10, 25].map(level => gearOf(level).head)).toEqual([undefined, 'sprout', 'sprout', 'cap', 'cap', undefined, undefined])
+  expect(strip(4)).toContain(SPROUT_FILL)
+  expect(clawdBody(false, 4)).toContain(SPROUT_FILL)
+  expect(strip(9)).toContain(MINI_CAP_FILL)
+  expect(clawdBody(false, 9)).toContain(CAP_FILL)
+  for (const level of [10, 25]) {
+    for (const src of [strip(level), clawdBody(false, level)]) {
+      for (const hat of [SPROUT_FILL, MINI_CAP_FILL, CAP_FILL]) expect(src).not.toContain(hat)
+      expect(src).toContain(BOWTIE_FILL)
+    }
+  }
+  expect(strip(10, new Date(2026, 11, 25, 12))).toContain('class="mood-hat santa"')
+  expect(onTurn({ ...NEW_PET, xp: 4490, lastDay: '2026-10-05' }, { now: new Date(2026, 9, 5, 14), maxLimit: 0 }).events)
+    .toEqual([{ kind: 'level', level: 10, gear: undefined }])
+})
+
 test('农历节日装扮：春节红帽加灯笼，端午粽子，中秋月饼，并替换早晨咖啡', () => {
-  const at = (y: number, m: number, d: number, h: number, level = 10) =>
+  const at = (y: number, m: number, d: number, h: number, level = 9) =>
     bandSvg(EMPTY_BARS, false, 1100, 'zh', { level, title: `Clawd Lv.${level}`, mood: moodAt(new Date(y, m - 1, d, h))! })
-  const crown = '<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>'
 
   const spring = at(2026, 2, 16, 23)
   expect(spring).toContain('class="mood-hat spring-festival"')
   expect(spring).toContain('class="mood-lantern"')
   expect(spring).not.toContain('class="mood-hat nightcap"')
-  expect(spring).not.toContain(crown)
+  expect(spring).not.toContain(MINI_CAP_FILL)
 
   const zongzi = at(2026, 6, 19, 8, 1)
   expect(zongzi).toContain('class="mood-zongzi"')
@@ -676,28 +702,28 @@ test('农历节日装扮：春节红帽加灯笼，端午粽子，中秋月饼�
 
   expect(at(2026, 2, 17, 8, 1)).not.toContain('class="mood-coffee"')
   expect(at(2026, 6, 1, 8, 1)).toContain('class="mood-coffee"')
+  expect(at(2026, 6, 1, 8)).toContain(MINI_CAP_FILL)
 })
 
 test('时段和节日装扮：帽子优先级正确，细条保留帽子与咖啡但不画粒子', () => {
-  const crown = '<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>'
-  const christmas = { level: 10, title: 'Clawd Lv.10', mood: moodAt(new Date(2026, 11, 25, 23))! }
+  const christmas = { level: 9, title: 'Clawd Lv.9', mood: moodAt(new Date(2026, 11, 25, 23))! }
   const christmasMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', christmas)
   expect(christmasMini).toContain('class="mood-hat santa"')
   expect(christmasMini).not.toContain('class="mood-hat nightcap"')
-  expect(christmasMini).not.toContain(crown)
+  expect(christmasMini).not.toContain(MINI_CAP_FILL)
   expect(christmasMini).not.toContain('class="mood-particles')
 
-  const newYear = { level: 10, title: 'Clawd Lv.10', mood: moodAt(new Date(2026, 11, 31, 23))! }
+  const newYear = { level: 9, title: 'Clawd Lv.9', mood: moodAt(new Date(2026, 11, 31, 23))! }
   const newYearMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', newYear)
   expect(newYearMini).toContain('class="mood-hat party"')
   expect(newYearMini).not.toContain('class="mood-hat nightcap"')
-  expect(newYearMini).not.toContain(crown)
+  expect(newYearMini).not.toContain(MINI_CAP_FILL)
   expect(newYearMini).not.toContain('class="mood-fireworks"')
 
-  const night = { level: 10, title: 'Clawd Lv.10', mood: moodAt(new Date(2026, 5, 1, 23))! }
+  const night = { level: 9, title: 'Clawd Lv.9', mood: moodAt(new Date(2026, 5, 1, 23))! }
   const nightMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', night)
   expect(nightMini).toContain('class="mood-hat nightcap"')
-  expect(nightMini).not.toContain(crown)
+  expect(nightMini).not.toContain(MINI_CAP_FILL)
 
   const morning = { level: 1, title: 'Clawd Lv.1', mood: moodAt(new Date(2026, 5, 1, 8))! }
   const morningMini = bandSvg(EMPTY_BARS, false, 1100, 'zh', morning)
@@ -1752,7 +1778,7 @@ test('细条里的等级帽子和万圣节巫师帽：顶端不高于节日迷�
   const moods = [new Date(2026, 11, 25, 12), new Date(2026, 11, 31, 12), new Date(2026, 1, 16, 12), new Date(2026, 5, 1, 23)]
   const bound = Math.min(...moods.map((d) => topY(clawdBody(false, 1, false, '', moodAt(d), true).slice(base.length))))
   expect(bound).toBeLessThan(0.1)
-  for (const [level, halloween] of [[2, false], [5, false], [10, false], [1, true]] as const) {
+  for (const [level, halloween] of [[2, false], [5, false], [1, true]] as const) {
     const hat = clawdBody(false, level, halloween, '', undefined, true).slice(base.length).split('<g class="hw-pail"')[0]!
     expect(topY(hat)).toBeGreaterThanOrEqual(bound)
     expect(topY(hat)).toBeLessThan(1)
@@ -2012,9 +2038,8 @@ test('战报卡用的全尺寸装扮不变', () => {
   const full = (level: number, halloween = false) => clawdBody(false, level, halloween)
   expect(full(2)).toContain('<rect x="7.75" y="-1.7" width="0.5" height="1.7" fill="#5E9E4B"/>')
   expect(full(5)).toContain('<rect x="3.4" y="-1.8" width="9" height="1.9" rx=".8" fill="#3E6FD8"/>')
-  expect(full(10)).toContain('<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>')
   expect(full(1, true)).toContain('<path d="M5.4-.6 10.6-.6 9.5-3 11.3-3.8 8.7-3.4Z" fill="#3B2A55"/>')
-  expect(topY(full(10))).toBeLessThan(-2.9)
+  expect(topY(full(1, true))).toBeLessThan(-2.9)
 })
 
 test('节日手持物件：在细条内（y 0..10 格），不压到活动图标框；春节帽是黑色', () => {
@@ -2071,17 +2096,16 @@ test('圣诞节干活坐雪橇；额度告急、其他状态和其他日子都�
 test('冬日装扮：毛线帽和热可可只在非节日的冬天出现，夜里戴睡帽', () => {
   const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const at = (y: number, m: number, d: number, h: number, activity?: Parameters<typeof bandSvg>[6], percent = 0, noMood = false) =>
-    bandSvg(percent ? bars(percent) : EMPTY_BARS, false, 1100, 'zh', { level: 10, title: 'Clawd Lv.10', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
+    bandSvg(percent ? bars(percent) : EMPTY_BARS, false, 1100, 'zh', { level: 9, title: 'Clawd Lv.9', mood: noMood ? undefined : moodAt(new Date(y, m - 1, d, h))! }, undefined, activity)
   const beanie = 'class="mood-hat beanie"'
   const cocoa = 'class="mood-cocoa"'
   const coffee = 'class="mood-coffee"'
-  const crown = '<path d="M4.2 0V-2.4L6.1-1.2 8-3 9.9-1.2 11.8-2.4V0Z" fill="#F2C14E"/>'
 
   const noon = at(2027, 1, 15, 12, { kind: 'idle' })
   expect(noon).toContain(beanie)
   expect(noon).not.toContain(cocoa)
   expect(noon).not.toContain('class="mood-hat nightcap"')
-  expect(noon).not.toContain(crown)
+  expect(noon).not.toContain(MINI_CAP_FILL)
 
   const evening = at(2027, 1, 15, 18, { kind: 'idle' })
   expect(evening).toContain(beanie)
