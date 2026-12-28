@@ -62,11 +62,16 @@ export const toShifts = (entries: Rec[], now: number): Shift[] =>
       end: e.end ? String(e.end) : null,
     }))
 
-// The shift covering `now` (end may be null), lowest escalation level first.
-const pick = (shifts: Shift[], now: number): Shift | null =>
-  shifts
-    .filter(s => (!s.start || Date.parse(s.start) <= now) && (!s.end || now < Date.parse(s.end)))
-    .sort((a, b) => a.level - b.level)[0] ?? null
+// Shifts covering `now` (end may be null), soonest end first; one per schedule, at its lowest level.
+const liveShifts = (shifts: Shift[], now: number): Shift[] => {
+  const endAt = (s: Shift) => (s.end ? Date.parse(s.end) : Infinity)
+
+  return shifts
+    .filter(s => (!s.start || Date.parse(s.start) <= now) && now < endAt(s))
+    .sort((a, b) => a.level - b.level)
+    .filter((s, i, all) => all.findIndex(x => x.name === s.name) === i)
+    .sort((a, b) => endAt(a) - endAt(b))
+}
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -110,30 +115,22 @@ export const progress = (s: Shift, now: number) => {
 // A shift that has ended is not on call.
 const ended = (s: Shift, now: number) => !!s.end && Date.parse(s.end) <= now
 // Stored shifts have run out: one ended and none is live, so on-call needs a refetch.
-const lapsed = (shifts: Shift[], now: number) => !pick(shifts, now) && shifts.some(s => ended(s, now))
-const liveShift = (d: Data) => pick(d.shifts, d.at ?? 0)
-
-const trimName = (n: string) => n.replace(/\s+on[- ]call$/i, '')
+const lapsed = (shifts: Shift[], now: number) => !liveShifts(shifts, now).length && shifts.some(s => ended(s, now))
+// "Linux Agent Team On-call" -> "Linux"; the first word always stays.
+const shortName = (n: string) => n.replace(/(\s+(agent|team|on[- ]call))+$/i, '')
 
 const shiftText = (s: Shift, now: number) =>
   `${s.name}${s.level > 1 ? ` · L${s.level}` : ''}${s.end ? ` · ${timeLeft(s.end, now)}, ends ${fmtEnd(s.end, now)}` : ''}`
 
-// " ⣿⣿⡇⣀⣀" (5 braille cells, 10 steps: full ⣿, half ⡇, empty ⣀; elapsed filled), or '' without both ends.
-const textBar = (s: Shift, now: number) => {
-  const f = progress(s, now)
-  if (f === null) return ''
-  const n = Math.round(f * 10)
-
-  return ` ${'⣿'.repeat(n >> 1)}${n & 1 ? '⡇' : ''}`.padEnd(6, '⣀')
-}
-
-// Footer line: "🚨 Linux Agent Team L2 ⣿⣿⣿⣿⡇ 11h  2 triggered  1 acked" (☎️ with no incidents); undefined when idle.
+// Footer line: "🚨 Windows 3d · Linux L2 6d  2 triggered  1 acked" (☎️ with no incidents); undefined when idle.
 export const statusText = (d: Data) => {
   const trig = d.incidents.filter(i => i.status === 'triggered').length
   const ack = d.incidents.length - trig
-  const sh = liveShift(d)
+  const shifts = liveShifts(d.shifts, d.at ?? 0).map(
+    s => `${shortName(s.name)}${s.level > 1 ? ` L${s.level}` : ''}${s.end ? ` ${timeLeft(s.end, d.at ?? 0).replace(' left', '')}` : ''}`,
+  )
   const parts = [
-    sh && `${trimName(sh.name)}${sh.level > 1 ? ` L${sh.level}` : ''}${textBar(sh, d.at ?? 0)}${sh.end ? ` ${timeLeft(sh.end, d.at ?? 0).replace(' left', '')}` : ''}`,
+    shifts.join(' · '),
     d.incidents.length > 0 && `${trig} triggered`,
     ack > 0 && `${ack} acked`,
   ].filter(Boolean)
@@ -300,8 +297,8 @@ export const register: Register = (on, options) => {
     const { Box, Button, Text } = tbl
     const trig = d.incidents.filter(i => i.status === 'triggered').length
     const ack = d.incidents.filter(i => i.status === 'acknowledged').length
-    const sh = liveShift(d)
     const now = d.at ?? 0
+    const [sh, ...more] = liveShifts(d.shifts, now)
     // Width tiers: >=80 all, 60-79 no bar, <60 no end time; counts and Open stay.
     const cols = e.props.bodyColumns
     const frac = sh && cols >= 80 ? progress(sh, now) : null
@@ -319,7 +316,7 @@ export const register: Register = (on, options) => {
                 <Text color={trig ? 'error' : undefined} size="body">☎</Text>
               )}
               <Box flexShrink={1} minWidth={0}>
-                <Text size="body" wrap="truncate-end">{`${trimName(sh.name)}${level > 1 ? `  L${level}` : ''}`}</Text>
+                <Text size="body" wrap="truncate-end">{`${shortName(sh.name)}${level > 1 ? `  L${level}` : ''}${more.length ? ` +${more.length}` : ''}`}</Text>
               </Box>
             </Box>
           )}
@@ -348,12 +345,12 @@ export const register: Register = (on, options) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
     const d: Data = await read($, data)
     const trig = d.incidents.filter(i => i.status === 'triggered').length
-    const shift = liveShift(d)
+    const shifts = liveShifts(d.shifts, d.at ?? 0)
 
     if (e.props.placement === 'widget') {
       return (
         <Text wrap="truncate-end">
-          {`${shift ? 'On call' : 'Off call'}: ${trig} triggered, ${d.incidents.length - trig} acknowledged`}
+          {`${shifts.length ? 'On call' : 'Off call'}: ${trig} triggered, ${d.incidents.length - trig} acknowledged`}
         </Text>
       )
     }
@@ -391,7 +388,10 @@ export const register: Register = (on, options) => {
             </Box>
           </Box>
         ))}
-        <Text color="subtle">{shift ? `On call: ${shiftText(shift, d.at ?? 0)}` : 'Not on call.'}</Text>
+        {shifts.length === 0 && <Text color="subtle">Not on call.</Text>}
+        {shifts.map(s => (
+          <Text color="subtle">{`On call: ${shiftText(s, d.at ?? 0)}`}</Text>
+        ))}
         {errors.map(t => (
           <Text color="error">{String(t)}</Text>
         ))}

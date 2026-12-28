@@ -16,7 +16,7 @@ export type Shift = {
 }
 
 export type Data = {
-  // Current and upcoming shifts; the live one is picked against `at` when read.
+  // Current and upcoming shifts; the live ones are picked against `at` when read.
   shifts: Shift[]
   incidents: Incident[]
   // Plugin clock at the last poll: the base for incident ages, time left and shift progress.
