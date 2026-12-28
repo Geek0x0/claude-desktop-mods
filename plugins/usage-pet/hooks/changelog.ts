@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.14.0',
+    notes: {
+      zh: ['沙漏换成钓鱼：主对话里的 Bash 或 PowerShell 命令运行满 1 分钟时，中号的 Clawd 开始钓鱼，浮漂点几下，鱼咬钩，他把鱼提起来，直到命令结束；工具图标右移让出位置。出现的时机和优先级不变', '滑雪板场景重画：中号的 Clawd 戴毛线帽和雪镜，身后有松树经过、雪花飘落；出现的时机和优先级不变', '细条里的帽子立到头顶上：戴帽子时 Clawd 的头低一点、帽子盖住头顶，不再像贴在额头上；万圣节巫师帽改为全紫；没戴帽子时不变', '冲浪场景重画：中号的 Clawd 戴墨镜，身后是和他一样高的浪头和经过的棕榈树小岛；出现的时机和优先级不变'],
+      en: ['Fishing replaces the hourglass: when a Bash or PowerShell command of the main conversation has run for 1 minute, a medium-size Clawd goes fishing until it ends; the float bobs, a fish bites and he holds it up, and the tool icon moves right to make room. When it shows and what it takes priority over are unchanged', 'Snowboarding redrawn: a medium-size Clawd in a beanie and ski goggles, with a pine tree passing by behind him and snow falling; when it shows and what it takes priority over are unchanged', 'Hats in the strip now stand on top of his head: with one on, Clawd\'s head sits lower and the hat covers it instead of sitting on his forehead; the Halloween witch hat is all purple; without a hat nothing changes', 'Surfing redrawn: a medium-size Clawd in sunglasses, with a wave as tall as he is behind him and a palm island passing by; when it shows and what it takes priority over are unchanged'],
+    },
+  },
+  {
     version: '2.13.1',
     notes: {
       zh: ['去掉皇冠：从 Lv.10 起 Clawd 头上不再戴等级帽子（领结保留），时段、节日和万圣节帽子照常出现'],

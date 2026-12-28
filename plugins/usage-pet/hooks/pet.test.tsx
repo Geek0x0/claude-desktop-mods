@@ -1678,11 +1678,11 @@ test('红笔：提示被丢弃时，它开始的审代码也收回', ZH, async (
   expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)).not.toContain('class="scene review"')
 })
 
-// ───────── Hourglass: a main-conversation Bash / PowerShell call that has run for a minute ─────────
+// ───────── Fishing: a main-conversation Bash / PowerShell call that has run for a minute ─────────
 
 type Hold = { release: () => void; fail: () => void }
 
-async function hourglassHarness($: Parameters<TestBody>[0], on: Parameters<TestBody>[1]) {
+async function fishingHarness($: Parameters<TestBody>[0], on: Parameters<TestBody>[1]) {
   const holds = new Map<string, Hold>()
   const writes: boolean[] = []
   const { clock } = await start($, on, {}, on => {
@@ -1710,7 +1710,7 @@ async function hourglassHarness($: Parameters<TestBody>[0], on: Parameters<TestB
 
     return String((await ui.findAll({ type: 'Svg' }))[0]!.props?.source)
   }
-  const glass = async () => (await source()).includes('class="scene hourglass"')
+  const fishing = async () => (await source()).includes('class="scene fishing"')
   // Starts a held call; the promise settles with the call
   const hold = (name: string, extra: Record<string, unknown> = {}) => {
     const command = String(extra.command ?? `wait:${name}`)
@@ -1727,11 +1727,11 @@ async function hourglassHarness($: Parameters<TestBody>[0], on: Parameters<TestB
     return { call, release, fail }
   }
 
-  return { clock, writes, glass, source, hold }
+  return { clock, writes, fishing, source, hold }
 }
 
-test('沙漏：59 秒没有，60 秒出现，命令结束就收回；不到 60 秒的命令不写状态、画面不变', ZH, async ($, on) => {
-  const { clock, writes, glass, source, hold } = await hourglassHarness($, on)
+test('钓鱼：59 秒没有，60 秒出现，命令结束就收回；不到 60 秒的命令不写状态、画面不变', ZH, async ($, on) => {
+  const { clock, writes, fishing, source, hold } = await fishingHarness($, on)
   const before = await source()
   await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
   await $.tool.call({ tool: 'PowerShell', command: 'dir' } as never)
@@ -1740,7 +1740,7 @@ test('沙漏：59 秒没有，60 秒出现，命令结束就收回；不到 60 �
 
   const slow = hold('a')
   await clock.advance(58_000)
-  expect(await glass()).toBe(false) // +600 ms: 58.6 s
+  expect(await fishing()).toBe(false) // +600 ms: 58.6 s
   await clock.advance(399)
   expect(writes).toEqual([])
   await clock.advance(1)
@@ -1749,21 +1749,21 @@ test('沙漏：59 秒没有，60 秒出现，命令结束就收回；不到 60 �
   expect(writes).toEqual([])
   await clock.advance(1)
   expect(writes).toEqual([true])
-  expect(await glass()).toBe(true)
+  expect(await fishing()).toBe(true)
   await slow.release()
   expect(writes).toEqual([true, false])
-  expect(await glass()).toBe(false)
+  expect(await fishing()).toBe(false)
   expect(await source()).toBe(before)
 })
 
-test('沙漏：命令失败、被拒绝或抛错（满一分钟之后）都收回，timer 也不再触发', ZH, async ($, on) => {
-  const { clock, writes, glass, hold } = await hourglassHarness($, on)
+test('钓鱼：命令失败、被拒绝或抛错（满一分钟之后）都收回，timer 也不再触发', ZH, async ($, on) => {
+  const { clock, writes, fishing, hold } = await fishingHarness($, on)
   const failing = hold('f')
   await clock.advance(60_000)
-  expect(await glass()).toBe(true)
+  expect(await fishing()).toBe(true)
   await failing.fail()
   expect(writes).toEqual([true, false])
-  expect(await glass()).toBe(false)
+  expect(await fishing()).toBe(false)
 
   // denied at once: never counted, however long we wait afterwards
   await $.tool.call({ tool: 'Bash', command: 'deny' } as never)
@@ -1776,33 +1776,33 @@ test('沙漏：命令失败、被拒绝或抛错（满一分钟之后）都收�
   await edge.release()
   await clock.advance(5_000)
   expect(writes).toEqual([true, false])
-  expect(await glass()).toBe(false)
+  expect(await fishing()).toBe(false)
 })
 
-test('沙漏：两条长命令并行，一条结束后仍在，最后一条结束才收回', ZH, async ($, on) => {
-  const { clock, writes, glass, hold } = await hourglassHarness($, on)
+test('钓鱼：两条长命令并行，一条结束后仍在，最后一条结束才收回', ZH, async ($, on) => {
+  const { clock, writes, fishing, hold } = await fishingHarness($, on)
   const a = hold('a')
   await clock.advance(30_000)
   const b = hold('b', { tool: 'PowerShell' })
   await clock.advance(30_000)
   expect(writes).toEqual([true])
   await clock.advance(30_000)
-  expect(await glass()).toBe(true)
+  expect(await fishing()).toBe(true)
   await a.release()
   expect(writes).toEqual([true])
-  expect(await glass()).toBe(true)
+  expect(await fishing()).toBe(true)
   await b.release()
   expect(writes).toEqual([true, false])
-  expect(await glass()).toBe(false)
+  expect(await fishing()).toBe(false)
 })
 
-test('沙漏：子代理的命令、别的工具、一闪而过的后台命令都不算；审代码的命令显示红笔而不是沙漏', ZH, async ($, on) => {
-  const { clock, writes, glass, hold, source } = await hourglassHarness($, on)
+test('钓鱼：子代理的命令、别的工具、一闪而过的后台命令都不算；审代码的命令显示红笔而不是钓鱼', ZH, async ($, on) => {
+  const { clock, writes, fishing, hold, source } = await fishingHarness($, on)
   const sub = hold('s', { agentId: 'sub-1' })
   const read = hold('r', { tool: 'Read' })
   await clock.advance(120_000)
   expect(writes).toEqual([])
-  expect(await glass()).toBe(false)
+  expect(await fishing()).toBe(false)
   await sub.release()
   await read.release()
   // a command that returns at once (sent to the background) never reaches a minute
@@ -1815,13 +1815,13 @@ test('沙漏：子代理的命令、别的工具、一闪而过的后台命令�
   expect(writes).toEqual([true])
   const svg = await source()
   expect(svg).toContain('class="scene review"')
-  expect(svg).not.toContain('class="scene hourglass"')
+  expect(svg).not.toContain('class="scene fishing"')
   await review.release()
   expect(writes).toEqual([true, false])
 })
 
-test('沙漏：新会话清掉一切；会话前开始的命令在会话后结束也不再点亮', ZH, async ($, on) => {
-  const { clock, writes, glass, hold } = await hourglassHarness($, on)
+test('钓鱼：新会话清掉一切；会话前开始的命令在会话后结束也不再点亮', ZH, async ($, on) => {
+  const { clock, writes, fishing, hold } = await fishingHarness($, on)
   const old = hold('old')
   await clock.advance(60_000)
   expect(writes).toEqual([true])
@@ -1829,7 +1829,7 @@ test('沙漏：新会话清掉一切；会话前开始的命令在会话后结�
   expect(writes).toEqual([true, false])
   await old.release()
   expect(writes).toEqual([true, false])
-  expect(await glass()).toBe(false)
+  expect(await fishing()).toBe(false)
 
   // its timer was dropped with the session: waiting a minute after the new session starts does nothing
   const early = hold('early')

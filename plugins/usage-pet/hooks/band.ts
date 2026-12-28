@@ -2,7 +2,7 @@ import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
 import { isAutumnDay, isSpringDay, isSummerDay, isWinterDay, type Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
-import { BELL, CAKE, CAKE_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_STYLE, fireUntilIce, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, HOURGLASS, HOURGLASS_STYLE, ICE, ICE_CREAM, ICE_CREAM_STYLE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, REVIEW, REVIEW_STYLE, ROCKET, ROCKET_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, SURF, SURF_STYLE, skateSvg } from './scenes'
+import { BELL, CAKE, CAKE_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_STYLE, fireUntilIce, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, FISHING, FISHING_STYLE, ICE, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, REVIEW, REVIEW_STYLE, ROCKET, ROCKET_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, SURF, SURF_STYLE, skateSvg } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -41,6 +41,7 @@ const MINI_LAYOUT_W = MINI_W + MINI_WALK_X * MINI_U // 细条里 Clawd 最多向
 // 工具图标：每个像素 2/3 格（2 个屏幕像素），像素之间不留缝；离上沿 1/3 格。
 // X 取 17：离钳子一格
 const ACTIVITY_ICON_X = 17
+const FISHING_ICON_X = 19 // 钓鱼场景比别的宽：图标右移到它的右边
 const ACTIVITY_ICON_Y = 1 / 3
 const ACTIVITY_ICON_SIZE = 7
 const ACTIVITY_ICON_CELL = 2 / 3
@@ -102,7 +103,7 @@ const ACTIVITY_COLORS: Record<string, string> = {
 
 const SLEEP_Z_PIXELS = ['ZZZZ', '...Z', '..Z.', '.Z..', 'ZZZZ']
 
-function activityIconSvg(icon: ToolIcon): string {
+function activityIconSvg(icon: ToolIcon, x = ACTIVITY_ICON_X): string {
   const pixels = ACTIVITY_PIXELS[icon]
     .map((row, y) =>
       [...row]
@@ -117,7 +118,7 @@ function activityIconSvg(icon: ToolIcon): string {
   const spinner = icon === 'spinner' ? '<g class="activity-spinner">' + pixels + '</g>' : pixels
 
   // 外面包一层 .unflip：Clawd 往回走时整组会水平翻转，图标自己再翻回来，不镜像
-  return `<g class="unflip"><g class="activity-icon ${icon}" transform="translate(${ACTIVITY_ICON_X} ${+ACTIVITY_ICON_Y.toFixed(4)}) scale(${+ACTIVITY_ICON_CELL.toFixed(4)})">${spinner}</g></g>`
+  return `<g class="unflip"><g class="activity-icon ${icon}" transform="translate(${x} ${+ACTIVITY_ICON_Y.toFixed(4)}) scale(${+ACTIVITY_ICON_CELL.toFixed(4)})">${spinner}</g></g>`
 }
 
 function sleepZSvg(): string {
@@ -497,22 +498,14 @@ const CAP =
   px(4.2, -1.45, 2.2, 0.35, '#7FA3EC') +
   `<rect x="10.6" y="-.45" width="4.4" height=".6" rx=".25" fill="#2B57B3"/>` +
   `<rect x="7.6" y="-2.15" width=".8" height=".45" rx=".2" fill="#2B57B3"/>`
-// 细条里的版本：和 MINI_* 节日帽同一高度范围（顶端不高于 y=-.3），不被细条上沿裁掉
+// 细条里的版本（1/3 格 = 1 个屏幕像素）。小芽长在光头顶上；其余七顶帽子立在头上，戴着时头下移 HEAD_DROP（见 headDrop）
 const MINI_SPROUT = c3(19, 2, 4, 2, '#7BC163') + c3(25, 0, 5, 2, '#8ED073') + c3(23, 1, 2, 4, '#5E9E4B')
 const MINI_CAP =
-  c3(14, 0, 20, 1, '#4F7FE4') +
-  c3(12, 1, 24, 3, '#3E6FD8') +
-  c3(15, 1, 5, 1, '#8FB0F2') +
-  c3(12, 4, 24, 1, '#3260C4') +
-  c3(31, 3, 13, 2, '#2B57B3') +
-  c3(43, 3, 1, 2, '#234A9C')
+  `<g class="mood-hat cap">${c3(21, 0, 5, 1, '#2B57B3')}${c3(15, 1, 18, 1, '#6C97EE')}${c3(11, 2, 26, 1, '#3E6FD8')}` +
+  `${c3(8, 3, 32, 3, '#3E6FD8')}${c3(13, 3, 5, 1, '#8FB0F2')}${c3(6, 6, 36, 2, '#3260C4')}${c3(32, 6, 16, 2, '#234A9C')}</g>`
 const MINI_WITCH_HAT =
-  c3(20, 0, 7, 1, '#3B2A55') +
-  c3(27, 0, 3, 1, '#2A1E3D') +
-  c3(18, 1, 12, 1, '#3B2A55') +
-  c3(16, 2, 16, 1, '#F28C28') +
-  c3(23, 2, 2, 1, '#F2C14E') +
-  c3(10, 3, 28, 2, '#2A1E3D')
+  `<g class="mood-hat witch">${c3(26, 0, 7, 1, '#9B78D3')}${c3(22, 1, 8, 1, '#7E5BB8')}${c3(19, 2, 11, 1, '#7E5BB8')}${c3(17, 3, 14, 1, '#7E5BB8')}` +
+  `${c3(20, 2, 2, 1, '#9B78D3')}${c3(18, 3, 3, 1, '#9B78D3')}${c3(15, 4, 18, 2, '#4B3372')}${c3(1, 6, 46, 1, '#7E5BB8')}${c3(1, 7, 46, 1, '#5F4292')}</g>`
 const SANTA_HAT =
   `<g class="mood-hat santa"><path d="M4.4-.25H12L10.5-2.1Q8.5-3.1 6.5-1.55Z" fill="#D94343"/>` +
   `<rect x="3.7" y="-.65" width="9.2" height=".75" class="mood-paper-white"/>` +
@@ -534,20 +527,24 @@ const SPRING_HAT =
   `<path d="M8-2.5V-.65" stroke="#55504C" stroke-width=".15" fill="none"/>` +
   `<circle cx="8" cy="-2.75" r=".5" fill="#E5484D"/></g>`
 const MINI_SPRING_HAT =
-  `<g class="mood-hat spring-festival">${c3(17, 0, 14, 1, '#1E1B1A')}${c3(14, 1, 20, 2, '#1E1B1A')}${c3(14, 3, 20, 2, '#322E2C')}${c3(22, 0, 4, 1, '#E5484D')}</g>`
+  `<g class="mood-hat spring-festival">${c3(21, 0, 6, 2, '#E5484D')}${c3(15, 2, 18, 1, '#5A5068')}${c3(11, 3, 26, 1, '#4A4258')}${c3(8, 4, 32, 2, '#4A4258')}` +
+  `${c3(17, 3, 1, 3, '#6D6280')}${c3(30, 3, 1, 3, '#6D6280')}${c3(5, 6, 38, 3, '#2F2A3A')}${c3(22, 5, 4, 3, '#F2C14E')}</g>`
+// 露在背景上的白绒球用 hat-fur：浅色模式下换深一档，不然在近白的细条上看不见
 const MINI_SANTA_HAT =
-  `<g class="mood-hat santa">${c3(17, 0, 14, 1, '#D94343')}${c3(14, 1, 19, 2, '#D94343')}${c3(18, 0, 5, 1, '#E86A6A')}` +
-  `${c3(12, 3, 24, 2, '#F4F2EC')}${c3(31, 0, 3, 3, '#F4F2EC')}</g>`
+  `<g class="mood-hat santa">${c3(18, 0, 16, 1, '#E86A6A')}${c3(13, 1, 25, 1, '#D94343')}${c3(9, 2, 33, 2, '#D94343')}${c3(7, 4, 38, 2, '#D94343')}` +
+  `${c3(41, 3, 5, 5, '#B83238')}${c3(42, 8, 5, 4, 'hat-fur')}${c3(5, 6, 38, 3, '#F4F2EC')}${c3(5, 8, 38, 1, '#D8D4CA')}</g>`
+// 圆锥帽故意比头窄
 const MINI_PARTY_HAT =
-  `<g class="mood-hat party">${c3(21, 1, 6, 1, '#8F63CE')}${c3(19, 2, 10, 1, '#8F63CE')}${c3(17, 3, 14, 1, '#8F63CE')}${c3(15, 4, 18, 1, '#7A4FBA')}` +
-  `${c3(23, 0, 2, 1, '#F2C14E')}${c3(20, 2, 2, 1, '#69A9D0')}${c3(26, 3, 2, 1, '#E5484D')}` +
-  `${c3(17, 4, 2, 1, '#F2C14E')}${c3(23, 4, 2, 1, '#F2C14E')}${c3(29, 4, 2, 1, '#F2C14E')}</g>`
+  `<g class="mood-hat party">${c3(22, 0, 4, 2, '#F2C14E')}${c3(22, 2, 4, 1, '#8F63CE')}${c3(20, 3, 8, 1, '#8F63CE')}${c3(19, 4, 10, 1, '#8F63CE')}` +
+  `${c3(17, 5, 14, 1, '#8F63CE')}${c3(16, 6, 16, 1, '#8F63CE')}${c3(21, 3, 2, 1, '#69A9D0')}${c3(25, 4, 2, 1, '#E5484D')}${c3(19, 5, 2, 1, '#F2C14E')}` +
+  `${c3(27, 6, 2, 1, '#69A9D0')}${c3(14, 7, 20, 2, '#F2C14E')}${c3(14, 8, 20, 1, '#D9A32E')}</g>`
 const MINI_NIGHTCAP =
-  `<g class="mood-hat nightcap">${c3(17, 0, 14, 1, '#4766B2')}${c3(18, 0, 6, 1, '#5B7BC8')}${c3(13, 1, 23, 2, '#4766B2')}${c3(12, 3, 24, 2, '#293F79')}${c3(36, 1, 2, 2, '#354F91')}` +
-  `${c3(38, 2, 3, 3, '#F4F2EC')}</g>`
+  `<g class="mood-hat nightcap">${c3(16, 0, 18, 1, '#5B7BC8')}${c3(12, 1, 27, 1, '#4766B2')}${c3(9, 2, 34, 2, '#4766B2')}${c3(7, 4, 38, 2, '#4766B2')}` +
+  `${c3(41, 4, 5, 4, '#354F91')}${c3(42, 8, 5, 4, 'hat-fur')}${c3(15, 2, 2, 2, '#F2C14E')}${c3(24, 3, 2, 2, '#F2C14E')}${c3(32, 2, 2, 2, '#F2C14E')}` +
+  `${c3(5, 6, 38, 3, '#C9D6F5')}${c3(5, 8, 38, 1, '#A9BCE8')}</g>`
 const MINI_BEANIE =
-  `<g class="mood-hat beanie">${c3(14, 0, 20, 1, '#2E9E7E')}${c3(12, 1, 24, 2, '#2E9E7E')}${c3(22, 1, 4, 2, '#F4F2EC')}` +
-  `${c3(10, 3, 28, 2, '#8FD9C2')}${[13, 17, 21, 26, 30, 34].map(x => c3(x, 3, 1, 2, '#5FB79C')).join('')}</g>`
+  `<g class="mood-hat beanie">${c3(21, 0, 6, 3, 'hat-fur')}${c3(14, 2, 7, 1, '#3DB08F')}${c3(27, 2, 7, 1, '#2E9E7E')}${c3(10, 3, 28, 1, '#2E9E7E')}` +
+  `${c3(7, 4, 34, 2, '#2E9E7E')}${c3(10, 4, 5, 1, '#3DB08F')}${c3(5, 6, 38, 3, '#8FD9C2')}${[8, 13, 18, 23, 28, 33, 38].map(x => c3(x, 6, 1, 3, '#5FB79C')).join('')}</g>`
 
 // 讨糖南瓜桶（以桶左上角为原点，3×2.4 格）
 const PAIL =
@@ -559,8 +556,8 @@ const PAIL =
   px(0.5, -0.15, 0.6, 0.45, '#E5484D') +
   `<rect x="1.9" y="-.2" width=".6" height=".5" class="halloween-blue"/>`
 
-function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, mini = false): string {
-  const { head, bowtie } = gearOf(level)
+function hatSvg(level: number, halloween: boolean, mood: Mood | undefined, mini: boolean): string {
+  const { head } = gearOf(level)
   const moodHat = mood?.holiday === 'christmas'
     ? mini ? MINI_SANTA_HAT : SANTA_HAT
     : mood?.holiday === 'new-year'
@@ -575,16 +572,32 @@ function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, 
   const levelHat = mini
     ? head === 'sprout' ? MINI_SPROUT : head === 'cap' ? MINI_CAP : ''
     : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : ''
-  const hat = halloween ? (mini ? MINI_WITCH_HAT : WITCH_HAT) : moodHat || levelHat
-  const tie = bowtie
+
+  return halloween ? (mini ? MINI_WITCH_HAT : WITCH_HAT) : moodHat || levelHat
+}
+
+// 细条里戴着立起来的帽子时，脸下移 HEAD_DROP（单位 1/3 格）：胳膊和手里的东西少移 1，领结和身子底边移一半，脚不动
+const HEAD_DROP = 4
+export function headDrop(level = 1, halloween = false, mood?: Mood): number {
+  const hat = hatSvg(level, halloween, mood, true)
+
+  return hat && hat !== MINI_SPROUT ? HEAD_DROP : 0
+}
+
+// 整组下移若干个 1/3 格；外面另包一层没有 class 的 <g>，不和 CSS 动画的 transform 抢
+const lower = (svg: string, units: number) => (units && svg ? `<g transform="translate(0 ${+(units / 3).toFixed(3)})">${svg}</g>` : svg)
+
+function gearSvg(level: number, halloween = false, pailExtra = '', mood?: Mood, mini = false): string {
+  const drop = mini ? headDrop(level, halloween, mood) : 0
+  const tie = gearOf(level).bowtie
     ? c3(20, 15, 2, 4, '#E5484D') + c3(22, 16, 1, 2, '#E5484D') + c3(26, 15, 2, 4, '#E5484D') + c3(25, 16, 1, 2, '#E5484D') +
       c3(20, 15, 2, 1, '#F0686C') + c3(26, 15, 2, 1, '#F0686C') + c3(23, 16, 2, 2, '#B83238')
     : ''
 
   // 南瓜桶挂在右钳子上
-  const pail = halloween ? `<g class="hw-pail" transform="translate(14.3 4.9)">${pailExtra}${PAIL}</g>` : ''
+  const pail = halloween ? `<g class="hw-pail" transform="translate(14.3 ${drop ? 5.9 : 4.9})">${pailExtra}${PAIL}</g>` : ''
 
-  return tie + hat + pail
+  return lower(tie, drop / 2) + hatSvg(level, halloween, mood, mini) + pail
 }
 
 // Clawd 的身子（不含阴影、笔记本、爱心）：信息栏和战报卡共用
@@ -604,29 +617,37 @@ export function clawdBody(isStressed: boolean, level = 1, halloween = false, pai
     c3(tip, 12, 5, 6, '#D97757') + c3(tip, 12, 5, 1, '#E99B80') + c3(x, 13, 6, 2, '#D97757') + c3(x, 15, 6, 2, '#C96B4D') + c3(tip, 17, 5, 1, '#BC6448')
   const leg = (x: number, fill: string) => c3(x, 21, 3, 6, fill) + c3(x, 25, 3, 2, '#A8553C') + (skates ? skateSvg(x) : '')
 
+  // 戴立起来的帽子：除圆锥帽外，帽子底下的头顶不画（从第 7 行起），帽子两侧不露出橙色
+  const drop = mini ? headDrop(level, halloween, mood) : 0
+  const low = drop / 2
+  const covered = drop > 0 && !(mood?.holiday === 'new-year' && !halloween)
+  const top = covered ? 6 : drop
+
   const body =
     `<g class="legs"><g class="legA">${leg(9, '#B9644A')}${leg(30, '#AE5C43')}</g>` +
     `<g class="legB">${leg(15, '#AE5C43')}${leg(36, '#B9644A')}</g></g>` +
-    c3(7, 0, 34, 1, '#E99B80') +
-    c3(6, 1, 36, 19, '#D97757') +
-    c3(6, 1, 1, 16, '#DE8264') +
-    c3(7, 1, 4, 1, '#DE8264') +
-    c3(41, 1, 1, 17, '#C96B4D') +
-    c3(6, 17, 36, 1, '#C96B4D') +
-    c3(6, 18, 36, 2, '#BC6448') +
-    c3(7, 20, 34, 1, '#A8553C') +
-    `<g class="armL">${arm(0, 1)}</g>` +
-    `<g class="armR">${arm(42, 42)}</g>` +
-    eyes +
-    `<g class="shades">${c3(6, 6, 36, 2, '#141414')}` +
-    c3(9, 5, 11, 6, '#141414') + c3(10, 11, 9, 1, '#141414') +
-    c3(28, 5, 11, 6, '#141414') + c3(29, 11, 9, 1, '#141414') +
-    c3(10, 6, 3, 1, '#F6E7DC') + c3(29, 6, 3, 1, '#F6E7DC') + `</g>` +
-    happy +
-    cheeks +
-    // 皱眉画在帽子之后：帽子占着额头，画在前面会被挡住
+    (covered ? '' : c3(7, top, 34, 1, '#E99B80')) +
+    c3(6, top + 1, 36, 19 + low - top, '#D97757') +
+    c3(6, top + 1, 1, 16 + low - top, '#DE8264') +
+    (covered ? '' : c3(7, top + 1, 4, 1, '#DE8264')) +
+    c3(41, top + 1, 1, 17 + low - top, '#C96B4D') +
+    c3(6, 17 + low, 36, 1, '#C96B4D') +
+    c3(6, 18 + low, 36, 2, '#BC6448') +
+    c3(7, 20 + low, 34, 1, '#A8553C') +
+    lower(`<g class="armL">${arm(0, 1)}</g><g class="armR">${arm(42, 42)}</g>`, drop && drop - 1) +
+    lower(
+      eyes +
+        `<g class="shades">${c3(6, 6, 36, 2, '#141414')}` +
+        c3(9, 5, 11, 6, '#141414') + c3(10, 11, 9, 1, '#141414') +
+        c3(28, 5, 11, 6, '#141414') + c3(29, 11, 9, 1, '#141414') +
+        c3(10, 6, 3, 1, '#F6E7DC') + c3(29, 6, 3, 1, '#F6E7DC') + `</g>` +
+        happy +
+        cheeks,
+      drop,
+    ) +
+    // 皱眉画在帽子之后：帽子就在眉毛上方，画在前面会被挡住。戴帽子时比脸多下移 1，整条落在帽檐（到第 8 行）下面的脸上
     gearSvg(level, halloween, pailExtra, mood, mini) +
-    brows
+    lower(brows, drop && drop + 1)
 
   return body
 }
@@ -641,7 +662,7 @@ const CANDIES = [
   `<path d="M0-.75.6.6-.6.6Z" class="halloween-gold"/><path d="M-.38.15.38.15.6.6-.6.6Z" class="halloween-paper"/><path d="M-.21-.27.21-.27.35.05-.35.05Z" class="halloween-orange"/>`,
 ]
 
-// Claude 干活时披上白床单当幽灵（帽子照戴）
+// Claude 干活时披上白床单当幽灵（巫师帽盖在床单里面，不露出来）
 const GHOST =
   `<path d="M2.6-.9Q8-2.4 13.4-.9L14.6 6.6 15.6 8.6 13.6 8 12.2 8.9 10.6 8 9 8.9 7.4 8 5.8 8.9 4.2 8 2.6 8.9 1.4 8 .4 8.6 1.4 6.6Z" class="halloween-paper hw-ghost"/>` +
   `<ellipse cx="4.6" cy="3" rx=".75" ry="1.05" fill="#231511"/><ellipse cx="11.4" cy="3" rx=".75" ry="1.05" fill="#231511"/>` +
@@ -681,9 +702,10 @@ function candyTimeline(askAgo: number) {
     // 脸（画在身子里，跟着呼吸一起动）
     face:
       `<g opacity="0">${showWhileAsking}<g opacity="0">${showWhenAngry}` +
-      px(2, 1, 12, 5, '#E5484D', ' opacity=".22"') +
-      `<g stroke="#231511" stroke-width=".42" stroke-linecap="round" fill="none"><line x1="3.4" y1="1.05" x2="5.1" y2="1.6"/><line x1="12.6" y1="1.05" x2="10.9" y2="1.6"/>` +
-      `<path d="M6.8 5.1Q8 4.3 9.2 5.1"/></g></g></g>` +
+      // 红晕和眉毛在帽檐下面，嘴在领结上面（这张脸只在戴巫师帽时出现，外面还会下移 HEAD_DROP）
+      px(2, 1.35, 12, 4.65, '#E5484D', ' opacity=".22"') +
+      `<g stroke="#231511" stroke-width=".42" stroke-linecap="round" fill="none"><line x1="3.4" y1="1.5" x2="5.1" y2="2.05"/><line x1="12.6" y1="1.5" x2="10.9" y2="2.05"/>` +
+      `<path d="M6.8 4.4Q8 3.6 9.2 4.4"/></g></g></g>` +
       `<g opacity="0"><set attributeName="opacity" to="1" begin="hit.click" dur="3s"/>` +
       px(3, 1.8, 3, 2.4, '#D97757') +
       px(10, 1.8, 3, 2.4, '#D97757') +
@@ -699,7 +721,7 @@ function candyTimeline(askAgo: number) {
       `<rect width="0" height="0"><animate id="hwtimer" attributeName="x" values="0;0" begin="${start}" dur="${wait}s" repeatCount="2" end="hit.click"/></rect>` +
       // 举起南瓜桶摇 + 头顶问号；生气时问号换成青筋、冒烟
       `<g opacity="0">${showWhileAsking}` +
-      `<g transform="translate(13.6 1.4)"><g class="hw-beg">${PAIL}</g></g>` +
+      `<g transform="translate(13.6 2.4)"><g class="hw-beg">${PAIL}</g></g>` +
       `<g><set attributeName="opacity" to="0" begin="${angry}"/><text x="14.6" y="-.4" class="hw-q">?</text></g>` +
       `<g opacity="0">${showWhenAngry}` +
       `<g class="hw-vein" transform="translate(15 -2.2)"><path d="M-.9-.3-.3-.3-.3-.9M.3-.9.3-.3.9-.3M.9.3.3.3.3.9M-.3.9-.3.3-.9.3" stroke="#E5484D" stroke-width=".38" fill="none" stroke-linecap="round"/></g>` +
@@ -707,7 +729,7 @@ function candyTimeline(askAgo: number) {
       `</g></g>` +
       // 给糖：一颗糖掉进桶里
       `<g opacity="0"><set attributeName="opacity" to="1" begin="hit.click" dur=".7s"/>` +
-      `<animateTransform attributeName="transform" type="translate" from="15.8 -3" to="15.8 4.8" dur=".6s" begin="hit.click" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".5 0 .8 .6"/>` +
+      `<animateTransform attributeName="transform" type="translate" from="15.8 -3" to="15.8 5.8" dur=".6s" begin="hit.click" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".5 0 .8 .6"/>` +
       `${CANDIES[0]}</g>` +
       confetti,
     hits:
@@ -728,19 +750,19 @@ function isClawdWorking(isWorking: boolean, activity?: Activity): boolean {
 // 画了小场景时 Clawd 不穿冰鞋
 const hasSkates = (clawdWorking: boolean, pet?: PetView, scene?: WorkingScene) => clawdWorking && !scene && isWinterDay(pet?.mood)
 
-export type WorkingScene = 'review' | 'hourglass' | 'juggle' | 'sleigh' | 'snowboard' | 'surf'
+export type WorkingScene = 'review' | 'fishing' | 'juggle' | 'sleigh' | 'snowboard' | 'surf'
 
-const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, hourglass: HOURGLASS, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD, surf: SURF }
-const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, hourglass: HOURGLASS_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE, surf: SURF_STYLE }
+const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, fishing: FISHING, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD, surf: SURF }
+const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, fishing: FISHING_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE, surf: SURF_STYLE }
 
-// 干活时的半尺寸场景，身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时守着沙漏，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
+// 干活时换掉 Clawd 的场景（钓鱼、滑雪板和冲浪是中号，其余半尺寸），身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时钓鱼，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
 export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: PetView | undefined, agents: number): WorkingScene | undefined =>
   !clawdWorking || isStressed
     ? undefined
     : pet?.reviewing && pet.halloween !== true
       ? 'review'
       : pet?.waiting && pet.halloween !== true
-        ? 'hourglass'
+        ? 'fishing'
         : agents >= 2 && pet?.halloween !== true
           ? 'juggle'
           : pet?.mood?.holiday === 'christmas'
@@ -805,20 +827,32 @@ function clawd(
   const frozen = ice?.freezeMs !== undefined
   const calm = onFire
   const body = clawdBody(isStressed && !calm, pet?.level, isHalloween, candy?.pail, mood, true, skating)
-  const sleepEyes = isSleeping ? `<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>` : ''
+  const kite = hasKite(mood, pose, isStressed, isHalloween, charging)
+  // 身子换成场景、小号 Clawd 时没有帽子，脸和手里的东西都不下移
+  const drop = reactionScene || charging || kite || scene ? 0 : headDrop(pet?.level, isHalloween, mood)
+  const sleepEyes = isSleeping ? lower(`<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>`, drop) : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
   // 讨糖时：第一下点击是给糖，第二下才空翻
   const flipOn = candy ? 'hit2.click' : 'hit.click'
 
-  const sweat = (isStressed || reaction === 'test-fail') && !isSleeping && !calm
+  const drops = (isStressed || reaction === 'test-fail') && !isSleeping && !calm
     ? `<path class="sweat" d="M14.9-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` +
       // 额度告急时左边再加一滴，和右边错开半拍，交替往下滴
       (isStressed ? `<path class="sweat" style="animation-delay:-.75s" d="M1.1-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` : '')
     : ''
-  const kite = hasKite(mood, pose, isStressed, isHalloween, charging)
+  const sweat = lower(drops, drop)
   // 火代替所有心情效果；空闲的 Clawd 手里端着热可可（冰里也一样），睡着了什么也不拿；冰块里面的那团火在冰出现时消失
   // 充电也代替所有心情效果
   const moodEffects = charging ? '' : onFire ? (pose === 'sleep' ? '' : COCOA) : moodEffectsSvg(mood, pose, kite)
+  // 右钳子旁拿着的东西跟着胳膊下移；节日小吃和灯笼只移半格，不出细条下沿；冰淇淋化下来的那滩留在地上
+  const arms = drop && drop - 1
+  const held =
+    moodEffects === ICE_CREAM ? (drop ? ICE_CREAM_HATTED : ICE_CREAM)
+      : moodEffects === GIFT || moodEffects === BELL || moodEffects === COCOA ? lower(moodEffects, arms)
+        : mood?.holiday && moodEffects === HOLIDAY_ITEMS[mood.holiday] ? lower(moodEffects, drop && 1.5)
+          : moodEffects === SNOWMAN || moodEffects === FLOWERS || moodEffects === KITE ? moodEffects
+            : lower(moodEffects, arms) // 早晨的咖啡
+
   // The flames sit outside .clawd: a sleeping Clawd is faded as a whole, the fire is not
   const fireSvg = onFire ? `<g pointer-events="none" transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">${!frozen ? FIRE : ice!.freezeMs! <= 0 ? FIRE_BESIDE_ICE : fireUntilIce(atSeconds(ice!.freezeMs!))}</g>` : ''
 
@@ -873,16 +907,17 @@ function clawd(
     `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
-    (reactionScene ? reactionScene.svg : charging ? chargeClawd(isSleeping) : kite ? KITE_CLAWD : scene ? SCENE_SVG[scene] : `<g class="${hopClass}"><g class="breath">${body}${reactionFace}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${candy?.face ?? ''}</g></g>`) +
+    (reactionScene ? reactionScene.svg : charging ? chargeClawd(isSleeping) : kite ? KITE_CLAWD : scene ? SCENE_SVG[scene] : `<g class="${hopClass}"><g class="breath">${body}${lower(reactionFace, drop)}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${lower(candy?.face ?? '', drop)}</g></g>`) +
     `</g></g>` +
     `</g>` +
     (frozen ? '' : sweat) +
-    moodEffects +
-    (activityIcon ? activityIconSvg(activityIcon) : '') +
+    held +
+    (activityIcon ? activityIconSvg(activityIcon, scene === 'fishing' ? FISHING_ICON_X : undefined) : '') +
     `</g>` +
     (isDone ? doneSparklesSvg(moodEffects === GIFT) : '') +
     (isSleeping ? sleepZSvg() : '') +
-    reactionEffectsSvg(reaction) +
+    // 蒸汽从头两侧冒；彩纸不跟着头走
+    lower(reactionEffectsSvg(reaction), reaction === 'tantrum' ? drop : 0) +
     hearts +
     burst +
     (candy ? candy.overlay + candy.hits : `<rect id="hit" ${HIT_RECT}/>`) +
@@ -933,7 +968,7 @@ const STYLE =
   `.eye{transform-origin:center;animation:blink 4.6s infinite}.working .eye{animation-duration:3.3s}` +
   `.look{animation:look 7s ease-in-out infinite}.working .look{animation:focus 4s ease-in-out infinite}` +
   `.happy,.cheek{opacity:0;transition:opacity .18s ease}` +
-  // 墨镜不全程戴：空闲时 9 秒一轮「戴着 → 摘下露出眼睛 → 戴回去」；Claude 干活时摘下专心敲代码（细条里额头被帽子占着，没有地方往上推）
+  // 墨镜不全程戴：空闲时 9 秒一轮「戴着 → 摘下露出眼睛 → 戴回去」；Claude 干活时摘下专心敲代码（细条里没有地方往上推）
   `.shades{opacity:0;transition:opacity .18s ease}.chill .shades{--o:1;opacity:var(--o,1);transition:none;animation:shadesCycle 9s ease-in-out infinite}` +
   `.chill .eyes{--o:0;opacity:var(--o,0);animation:eyesPeek 9s ease-in-out infinite}` +
   `.chill.working .shades{animation:none;opacity:0}.chill.working .eyes{animation:none;opacity:1}` +
@@ -994,7 +1029,8 @@ const HALLOWEEN_LIGHT_STYLE =
   `@media (prefers-color-scheme:light){.hw-q{fill:#C2603F}.halloween-paper{fill:#514E47}.halloween-neutral{fill:#77746C}.halloween-pink{fill:#A74254}.halloween-pink[opacity=".55"]{opacity:1}.halloween-gold{fill:#8A5B00}.halloween-orange{fill:#B65B00}.halloween-blue{fill:#276F9F}.hw-ghost{fill:#fff;stroke:#A8A59C;stroke-width:.3}}`
 const HALLOWEEN_STYLE =
   // 万圣节：干活时南瓜桶收起来（手要敲电脑）；讨糖时桶摇、问号上下跳、青筋一跳一跳、头顶冒烟（细条太矮，问号和青筋会出上沿，不画）
-  `.working .hw-pail{opacity:0}.mini .hw-q,.mini .hw-vein{display:none}` +
+  // 立起来的帽檐比床单宽，干活时整顶收起来，不从两边露出来
+  `.working .hw-pail{opacity:0}.mini.working .mood-hat.witch{display:none}.mini .hw-q,.mini .hw-vein{display:none}` +
   `.hw-beg{transform-origin:50% 0;animation:beg .45s ease-in-out infinite alternate}` +
   `.hw-q{font-size:3.2px;font-weight:800;fill:#F2C14E;animation:qbob .8s ease-in-out infinite alternate}` +
   `.hw-vein{animation:vein .5s ease-in-out infinite alternate}` +
@@ -1052,6 +1088,8 @@ const MOOD_STYLE =
   `.bell-note{opacity:var(--o,1);transform:translateY(calc(var(--ty,0)*1px));animation:bell-note 1.8s ease-out infinite}` +
   `.gift-bob{transform:translateY(calc(var(--ty,0)*1px));animation:gift-bob 1s steps(1,end) infinite}` +
   `@keyframes bell-swing{0%{--r:-10}25%,75%{--r:0}50%{--r:10}}@keyframes bell-note{0%{--o:0;--ty:0}20%{--o:1}100%{--o:0;--ty:-4}}@keyframes gift-bob{0%{--ty:0}50%{--ty:-2}}`
+// 只在细条里有白绒球的帽子时带上，别的画面一个字节都不变
+const HAT_FUR_STYLE = `.hat-fur{fill:#F4F2EC}@media (prefers-color-scheme:light){.hat-fur{fill:#B9B3A6}}`
 const SWEAT_STYLE =
   `.sweat{fill:#8FD0FF}.sweat{opacity:var(--o,1);transform:translateY(calc(var(--ty,0)*1px));animation:drip 1.5s ease-in infinite}` +
   `@keyframes drip{0%{--o:0;--ty:0}20%{--o:1}100%{--o:0;--ty:2.4}}` +
@@ -1585,7 +1623,7 @@ export function bandSvgParts(
   })
 
   return {
-    clawd: svgDocument(cut, height, clawdStyle, clawdContent),
+    clawd: svgDocument(cut, height, clawdStyle + (clawdContent.includes('class="hat-fur"') ? HAT_FUR_STYLE : ''), clawdContent),
     gauges: svgDocument(width - cut, height, gaugesStyle, GAUGE_DEFS + gaugesContentInFullCoordinates),
     cut,
     gaugesKey,

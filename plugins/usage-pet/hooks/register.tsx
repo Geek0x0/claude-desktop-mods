@@ -562,7 +562,7 @@ async function armResetTimer($: EngineInterface, session: Window | undefined) {
   }
 }
 
-// A main-conversation Bash or PowerShell call that has run for LONG_COMMAND_MS counts as long; the hourglass shows while at least one does
+// A main-conversation Bash or PowerShell call that has run for LONG_COMMAND_MS counts as long; the fishing scene shows while at least one does
 const LONG_COMMAND_MS = 60_000
 const waitingAtom = atom(waitingRef, false) as UsagePetAtom<'waiting', boolean>
 const longCalls = new Set<number>()
@@ -1658,13 +1658,13 @@ export const register: Register = (on, options) => {
           }),
         )
       } catch {
-        // No timer, no hourglass; the command still runs
+        // No timer, no fishing scene; the command still runs
       }
     }
     try {
       ran = await next(e)
     } finally {
-      // First, before anything that can throw: a denied, failed or thrown call must never leave the hourglass on
+      // First, before anything that can throw: a denied, failed or thrown call must never leave the fishing scene on
       const timer = callTimers.get(id)
       callTimers.delete(id)
       const wasLong = longCalls.delete(id)

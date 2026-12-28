@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BELL, CAKE, CAKE_STYLE, HOURGLASS, HOURGLASS_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE_CREAM, ICE_CREAM_STYLE, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SURF, SURF_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
+import { BELL, CAKE, CAKE_STYLE, FISHING, FISHING_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_CLAWD, SMALL_PALETTE, mediumClawd, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SURF, SURF_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
 
 test('spritePath merges runs and groups by colour', () => {
   const svg = spritePath(['AA.B', 'A..B'], { A: '#111111', B: 'mood-gold' })
@@ -56,6 +56,9 @@ test('ICE_CREAM is four whole pictures, rests on the whole cone, and stays insid
   expect(ICE_CREAM).toContain('translate(14.333 3)')
   // origin y=9: the lowest painted row of every frame (row 19) is y=28, so the puddle stays inside the ice block's bottom edge
   for (const d of ICE_CREAM.matchAll(/d="([^"]+)"/g)) for (const y of d[1]!.matchAll(/M\d+ (\d+)h/g)) expect(9 + +y[1]!).toBeLessThanOrEqual(28)
+  // held 3px lower under a hat: the cone moves, the puddle stays on the ground line
+  expect(ICE_CREAM_HATTED).toContain('translate(14.333 4)')
+  for (const d of ICE_CREAM_HATTED.matchAll(/d="([^"]+)"/g)) for (const y of d[1]!.matchAll(/M\d+ (\d+)h/g)) expect(12 + +y[1]!).toBeLessThanOrEqual(29)
 })
 
 test('冰鞋：每个动画名都有关键帧，刀刃和冰线不低于细条下沿', () => {
@@ -94,9 +97,6 @@ function measure(svg: string, style: string, skip: string[] = []) {
   const travel: Record<string, { x: readonly [number, number]; y: readonly [number, number] }> = {
     jb: { x: range('jbx', 'tx'), y: range('jby', 'ty') },
     jc: { x: [0, 0], y: range('jcy', 'ty') },
-    sbj: { x: [0, 0], y: range('sbj', 'ty') },
-    sbc: { x: [0, 0], y: range('sbc', 'ty') },
-    sbs: { x: range('sbs', 'tx'), y: range('sbs', 'ty') },
     rbh: { x: [0, 0], y: range('rbh', 'ty') },
     rbc: { x: [0, 0], y: range('rbc', 'ty') },
     rkr: { x: range('rkr', 'tx'), y: range('rkr', 'ty') },
@@ -171,74 +171,318 @@ test('JUGGLE rests with three balls at three separate points and one claw pose',
   expect(JUGGLE).not.toContain('class="fr"')
 })
 
-test('SNOWBOARD stays inside x 0–48 and y 0–30 at every moment, spray and jump included, and rests on the board with no spray', () => {
-  const box = measure(SNOWBOARD, SNOWBOARD_STYLE)
-  expect(box.x0).toBeGreaterThanOrEqual(0)
-  expect(box.x1).toBeLessThanOrEqual(48)
-  expect(box.y0).toBeGreaterThanOrEqual(0)
-  expect(box.y1).toBeLessThanOrEqual(30)
-  // the art really uses the width and the jump really lifts him: a bigger jump or a longer spray would be caught
-  expect(box.x1).toBeGreaterThanOrEqual(46)
-  expect(box.y1).toBe(30)
-  expect(measure(SNOWBOARD, SNOWBOARD_STYLE.replace('--ty:-5', '--ty:-12')).y0).toBeLessThan(measure(SNOWBOARD, SNOWBOARD_STYLE).y0)
-  expect(measure(SNOWBOARD, SNOWBOARD_STYLE.replace('--tx:-3', '--tx:-9')).x0).toBeLessThan(0)
-  expect(measure(SNOWBOARD, SNOWBOARD_STYLE.replace('--ty:-5', '--ty:-14')).y0).toBeLessThan(0)
+// The snowboard scene read back from its markup and style: every moving layer's offsets come from the CSS, so a changed keyframe changes what is checked
+function snowboard(svg = SNOWBOARD, style = SNOWBOARD_STYLE) {
+  const cells = (part: string) => paintedBoxes(part).flatMap(b => Array.from({ length: b.right - b.x }, (_, i) => ({ x: b.x + i, y: b.y, cls: b.cls })))
+  // every <g class="name">…</g> with its whole content
+  const layers = (name: string) =>
+    [...svg.matchAll(new RegExp(`<g class="${name}"[^>]*>`, 'g'))].map(m => {
+      const tag = /<g [^>]*>|<\/g>/g
+      tag.lastIndex = m.index!
+      let depth = 0
+      for (let t = tag.exec(svg)!; ; t = tag.exec(svg)!) if ((depth += t[0] === '</g>' ? -1 : 1) === 0) return svg.slice(m.index!, tag.lastIndex)
+    })
+  const num = (re: RegExp, from = style) => +re.exec(from)![1]!
+  const move = <T extends { x: number; y: number }>(list: T[], dx: number, dy: number) => list.map(c => ({ ...c, x: c.x + dx, y: c.y + dy }))
+  const clip = /<clipPath id="sb-clip"><rect width="(\d+)" height="(\d+)"\/><\/clipPath><g clip-path="url\(#sb-clip\)">/.exec(svg)
+  const inClip = (c: { x: number; y: number }) => !clip || (c.x >= 0 && c.x < +clip[1]! && c.y >= 0 && c.y < +clip[2]!)
+  // snow is the only layer that neither moves nor sits in a named group
+  const snow = cells(svg).filter(c => ['sb-snow', 'sb-snow2', 'sb-speck'].includes(c.cls) && c.y >= 25)
+  const lift = (name: string) => -num(new RegExp(`@keyframes ${name}\\{.*?57%\\{--ty:(-?\\d+)`))
+  const body = cells(layers('sbb')[0]!)
+  const board = cells(layers('sbj')[0]!)
+  const tree = layers('sbt')[0]!
+  const treeSteps = num(/sbtx \d+ms steps\((\d+),end\)/)
+  const from = num(/@keyframes sbtx\{0%\{--tx:(-?\d+)\}/)
+  const to = num(/@keyframes sbtx\{0%\{--tx:-?\d+\}100%\{--tx:(-?\d+)\}/)
+  const [, t1, t2] = /@keyframes sbty\{0%\{--ty:0\}([\d.]+)%\{--ty:-1\}([\d.]+)%,100%\{--ty:-2\}\}/.exec(style)!
+  // the whole path, one entry per step
+  const treePath = Array.from({ length: treeSteps }, (_, n) => {
+    const dy = (n / treeSteps) * 100 >= +t2! - 0.01 ? -2 : (n / treeSteps) * 100 >= +t1! - 0.01 ? -1 : 0
+
+    return move(cells(tree), from + ((to - from) * n) / treeSteps, dy)
+  })
+  const [, xSteps, ySteps] = /animation-timing-function:steps\((\d+),end\),steps\((\d+),end\)/.exec(style)!
+  const drift = num(/@keyframes sbfx\{0%\{--tx:0\}100%\{--tx:(-?\d+)\}/)
+  const fall = num(/@keyframes sbfy\{0%\{--ty:0\}100%\{--ty:(-?\d+)\}/)
+  const flakes = layers('sbf')
+  const flakePaths = flakes.map(f => Array.from({ length: +ySteps! }, (_, n) => move(cells(f), (drift * Math.floor((n * +xSteps!) / +ySteps!)) / +xSteps!, (fall * n) / +ySteps!)))
+  // what is on screen with no animation: the inline --tx/--ty
+  const resting = (part: string) => move(cells(part), num(/--tx:(-?\d+)/, part), /--ty:/.test(part) ? num(/--ty:(-?\d+)/, part) : 0)
+  const still = [...snow, ...body, ...board, ...layers('sbc').flatMap(cells)]
+
+  return { cells, layers, num, move, clip, inClip, snow, lift, body, board, tree, treePath, treeSteps, from, to, flakes, flakePaths, resting, still }
+}
+const covers = (list: { x: number; y: number }[], c: { x: number; y: number }) => list.some(o => o.x === c.x && o.y === c.y)
+const inside = (list: { x: number; y: number }[]) => list.every(c => c.x >= 0 && c.x <= 47 && c.y >= 0 && c.y <= 29)
+
+test('SNOWBOARD: every painted cell stays in x 0–47 and y 0–29, at the top of the jump and along the whole tree and flake paths', () => {
+  const s = snowboard()
   expect(SNOWBOARD.startsWith('<g class="scene snowboard" transform="')).toBe(true)
   expect(SNOWBOARD_STYLE).toContain('.clawd .snowboard{transform-box:view-box;transform-origin:0 0}')
-  // no animation: spray is invisible, the jump is at rest height
-  expect(SNOWBOARD_STYLE).toContain('.sbs{--o:0;opacity:var(--o)')
-  expect(SNOWBOARD_STYLE).toContain('@keyframes sbj{0%,100%{--ty:0}')
-  // light mode colours for the pale snow
-  expect(SNOWBOARD_STYLE).toContain('@media (prefers-color-scheme:light){.sb-snow{')
-  for (const name of SNOWBOARD_STYLE.match(/animation:(\w+)/g) ?? []) expect(SNOWBOARD_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
+  const spray = s.layers('sbs').map(s.cells)
+  const [tx, ty] = [s.num(/@keyframes sbs\{.*?70%,100%\{--o:0;--tx:(-?\d+)/), s.num(/@keyframes sbs\{.*?70%,100%\{[^}]*--ty:(-?\d+)/)]
+  for (const t of [0, 1]) expect(inside(spray.flatMap(c => s.move(c, t * tx, t * ty)))).toBe(true)
+  expect(inside(s.snow)).toBe(true)
+  // the jump: body and claws rise together (the claws 1px more while they bob), the board further
+  const claws = s.layers('sbc').flatMap(s.cells)
+  for (const up of [0, 1]) {
+    expect(inside(s.move(s.body, 0, -s.lift('sbb') * up))).toBe(true)
+    expect(inside(s.move(claws, 0, -s.lift('sbb') * up - 1))).toBe(true)
+    expect(inside(s.move(s.board, 0, -s.lift('sbj') * up))).toBe(true)
+  }
+  expect(s.lift('sbj')).toBe(3)
+  // the pompom nearly touches the top, so a higher jump would cut it off
+  expect(Math.min(...s.move(s.body, 0, -s.lift('sbb')).map(c => c.y))).toBe(0)
+  const higher = snowboard(SNOWBOARD, SNOWBOARD_STYLE.replace('57%{--ty:-1', '57%{--ty:-2'))
+  expect(inside(higher.move(higher.body, 0, -higher.lift('sbb')))).toBe(false)
+  // tree and flakes are cut at the edges of the picture, so they slide in and out
+  expect(s.clip!.slice(1)).toEqual(['48', '30'])
+  const moving = SNOWBOARD.slice(SNOWBOARD.indexOf('<g clip-path'), SNOWBOARD.indexOf('<g transform="translate(0 25)">'))
+  expect(moving).toContain(s.tree)
+  for (const f of s.flakes) expect(moving).toContain(f)
+  for (const path of [s.treePath, ...s.flakePaths]) for (const step of path) expect(inside(step.filter(s.inClip))).toBe(true)
+  const unclipped = snowboard(SNOWBOARD.replace('<clipPath id="sb-clip">', '<clipPath id="other">'))
+  expect(unclipped.treePath.every(step => inside(step.filter(unclipped.inClip)))).toBe(false)
+  // the tree starts wholly right of the picture and ends wholly left of it, so the loop closes unseen
+  expect(s.treeSteps).toBe(s.from - s.to)
+  expect(s.move(s.cells(s.tree), s.from, 0).every(c => c.x > 47)).toBe(true)
+  expect(s.move(s.cells(s.tree), s.to, -2).every(c => c.x < 0)).toBe(true)
+  // a flake starts above the picture and ends off it or behind the snow
+  const hidden = (step: { x: number; y: number }[]) => step.every(c => !s.inClip(c) || covers(s.snow, c))
+  for (const path of s.flakePaths) {
+    expect(path[0]!.every(c => c.y < 0)).toBe(true)
+    expect(hidden(path.at(-1)!)).toBe(true)
+  }
+  const short = snowboard(SNOWBOARD, SNOWBOARD_STYLE.replace('100%{--ty:32}', '100%{--ty:16}'))
+  expect(short.flakePaths.every(path => hidden(path.at(-1)!))).toBe(false)
 })
 
-test('SURF: four whole pictures inside x 0–48 and y 0–30, he stands on the board and the board lies on the water in every one, the loop closes', () => {
+test('SNOWBOARD: medium Clawd centred on x 24 with his feet on the board through the jump, hat and goggles above his eyes', () => {
+  const s = snowboard()
+  expect(SNOWBOARD).toContain(`<g transform="translate(8 5)">${spritePath(mediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>`)
+  const claws = s.layers('sbc').map(s.cells)
+  expect(claws.map(c => [Math.min(...c.map(p => p.x)), Math.min(...c.map(p => p.y))])).toEqual([[8, 10], [36, 14]])
+  const skin = s.body.filter(c => c.cls.startsWith('#'))
+  const feet = Math.max(...skin.map(c => c.y))
+  const legs = [...new Set(skin.filter(c => c.y === feet).map(c => c.x))]
+  expect(legs.length).toBe(12)
+  // at rest the board starts in the row under his feet; in the air it hides at most 2px of leg and never drops below it
+  for (const x of legs) expect(s.board.some(c => c.x === x && c.y === feet + 1)).toBe(true)
+  const curve = (name: string) => SNOWBOARD_STYLE.match(new RegExp(`@keyframes ${name}\\{.*?\\}\\}`))![0].replace(name, '').replace(/--ty:-\d+/, '')
+  expect(curve('sbb')).toBe(curve('sbj'))
+  const tucked = s.lift('sbj') - s.lift('sbb')
+  expect(tucked).toBeGreaterThanOrEqual(0)
+  expect(tucked).toBeLessThanOrEqual(2)
+  const air = s.move(s.board, 0, -s.lift('sbj'))
+  for (const x of legs) for (let y = feet - s.lift('sbb') - tucked + 1; y <= feet - s.lift('sbb'); y++) expect(air.some(c => c.x === x && c.y === y)).toBe(true)
+  // the hat: as wide as the head, a pompom well above it, blue goggles in a gold frame, and one clear row over the eyes
+  const head = Math.min(...skin.map(c => c.y))
+  const xs = (cls: string, y?: number) => s.body.filter(c => c.cls === cls && (y === undefined || c.y === y)).map(c => c.x)
+  expect([Math.min(...xs('sb-mint', head)), Math.max(...xs('sb-mint', head))]).toEqual([12, 35])
+  expect(head - Math.min(...s.body.filter(c => c.cls === 'sb-pom').map(c => c.y))).toBeGreaterThanOrEqual(4)
+  for (const cls of ['sb-teal', 'sb-gold', 'sb-lens', 'sb-lens2']) expect(xs(cls).length).toBeGreaterThan(0)
+  const eyes = Math.min(...s.body.filter(c => c.cls === '#231511' || c.cls === '#F6E7DC').map(c => c.y))
+  expect(Math.max(...s.body.filter(c => c.cls.startsWith('sb-')).map(c => c.y))).toBe(eyes - 2)
+})
+
+test('SNOWBOARD: snow 3–5px thick stepping down, pine and flakes behind him, resting picture, whole-pixel loops and light colours', () => {
+  const s = snowboard()
+  const depth = Array.from({ length: 48 }, (_, x) => s.snow.filter(c => c.x === x).length)
+  expect(depth).toEqual(depth.map((_, x) => (x < 16 ? 5 : x < 32 ? 4 : 3)))
+  expect(s.snow.filter(c => c.cls === 'sb-snow').length).toBe(48)
+  // drawn back to front
+  const order = ['class="sbt"', 'class="sbf"', 'translate(0 25)', 'class="sbb"', 'class="sbs"', 'class="sbj"'].map(m => SNOWBOARD.indexOf(m))
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  expect(order[0]).toBeGreaterThan(0)
+  expect(s.flakes.length).toBe(6)
+  for (const f of s.flakes) expect([1, 4]).toContain(s.cells(f).length)
+  // resting (also reduced motion): the tree stands clear of him and at least four flakes show
+  const seen = (part: string) => s.resting(part).filter(c => s.inClip(c) && !covers(s.still, c))
+  expect(seen(s.tree).length).toBeGreaterThan(s.cells(s.tree).length / 2)
+  expect(s.flakes.filter(f => seen(f).length > 0).length).toBeGreaterThanOrEqual(4)
+  expect(SNOWBOARD_STYLE).toContain('.sbs{--o:0;opacity:var(--o)')
+  expect(SNOWBOARD_STYLE).toContain('@keyframes sbj{0%,100%{--ty:0}')
+  // the first animated frame is that same picture: each delay lands in the step the inline offsets show
+  const duration = s.num(/sbtx (\d+)ms/)
+  const at = (delay: number, steps: number) => Math.floor((delay / duration) * steps)
+  expect(s.from + ((s.to - s.from) * at(s.num(/\.sbt\{[^}]*animation-delay:-([\d.]+)ms/), s.treeSteps)) / s.treeSteps).toBe(s.num(/--tx:(-?\d+)/, s.tree))
+  for (const f of s.flakes) {
+    const delay = s.num(/animation-delay:-([\d.]+)ms/, f)
+    expect([-Math.floor(at(delay, 32) / 2), at(delay, 32)]).toEqual([s.num(/--tx:(-?\d+)/, f), s.num(/--ty:(-?\d+)/, f)])
+  }
+  // whole pixels, and every loop fits a whole number of times into the longest
+  expect(s.treeSteps).toBe(Math.abs(s.to - s.from))
+  expect(SNOWBOARD_STYLE).toContain('animation-timing-function:steps(16,end),steps(32,end)')
+  expect(duration % s.num(/animation:sbj (\d+)ms/)).toBe(0)
+  const names = [...SNOWBOARD_STYLE.matchAll(/(?<=animation(?:-name)?:|infinite,|sbfx,)sb\w+/g)].map(m => m[0])
+  expect(new Set(names)).toEqual(new Set(['sbj', 'sbb', 'sbc', 'sbs', 'sbtx', 'sbty', 'sbfx', 'sbfy']))
+  for (const name of names) expect(SNOWBOARD_STYLE).toContain(`@keyframes ${name}{`)
+  // colours: Clawd's own, everything else a class with a dark and a light value
+  const [dark, light] = SNOWBOARD_STYLE.split('@media (prefers-color-scheme:light)')
+  for (const [, hex] of SNOWBOARD.matchAll(/fill="([^"]+)"/g)) expect(Object.values(SMALL_PALETTE)).toContain(hex)
+  const used = new Set([...SNOWBOARD.matchAll(/class="(sb-[\w]+)"/g)].map(m => m[1]!))
+  expect(used.size).toBe(16)
+  for (const cls of used) {
+    expect(dark).toContain(`.${cls}{fill:`)
+    expect(light).toContain(`.${cls}{fill:`)
+  }
+})
+
+// The surf scene read back from its markup and style, like the snowboard: offsets come from the CSS, so a changed keyframe changes what is checked
+function surf(svg = SURF, style = SURF_STYLE) {
+  const cells = (part: string) => paintedBoxes(part).flatMap(b => Array.from({ length: b.right - b.x }, (_, i) => ({ x: b.x + i, y: b.y, cls: b.cls })))
+  const layers = (name: string) =>
+    [...svg.matchAll(new RegExp(`<g class="${name}(?: [^"]*)?"[^>]*>`, 'g'))].map(m => {
+      const tag = /<g [^>]*>|<\/g>/g
+      tag.lastIndex = m.index!
+      let depth = 0
+      for (let t = tag.exec(svg)!; ; t = tag.exec(svg)!) if ((depth += t[0] === '</g>' ? -1 : 1) === 0) return svg.slice(m.index!, tag.lastIndex)
+    })
+  const num = (re: RegExp, from = style) => +re.exec(from)![1]!
+  const move = <T extends { x: number; y: number }>(list: T[], dx: number, dy: number) => list.map(c => ({ ...c, x: c.x + dx, y: c.y + dy }))
+  // the two ends of an animation that goes 0 → end → 0
+  const reach = (name: string, prop = 'ty') => num(new RegExp(`@keyframes ${name}\\{0%,100%\\{--${prop}:0\\}50%\\{--${prop}:(-?\\d+)\\}`))
+  const clip = /<clipPath id="sf-clip"><rect width="(\d+)" height="(\d+)"\/><\/clipPath><g clip-path="url\(#sf-clip\)">/.exec(svg)
+  const inClip = (c: { x: number; y: number }) => !clip || (c.x >= 0 && c.x < +clip[1]! && c.y >= 0 && c.y < +clip[2]!)
+  const island = layers('sfi')[0]!
+  const bob = layers('sfb')[0]!
+  const all = cells(bob)
+  // the streaks are wider than the picture: their clip keeps them off the stepped corner
+  const streakWidth = num(/<clipPath id="sf-water"><rect width="(\d+)"/, svg)
+  const streaks = cells(layers('sfw')[0]!)
+  const water = [...cells(bob.replace(layers('sfw')[0]!, '')), ...streaks.filter(c => c.x < streakWidth)].filter(c => (c.cls === 'sf-deep' || c.cls === 'sf-lite') && c.y >= 26)
+  const skin = all.filter(c => c.cls.startsWith('#'))
+  const board = all.filter(c => c.y >= 22 && c.y <= 25 && (c.cls === 'sf-y' || c.cls === 'sf-red'))
+  const claws = [...layers('sfc'), ...layers('sfd')]
+  const steps = num(/sfi \d+ms steps\((\d+),end\)/)
+  const [from, to] = [num(/@keyframes sfi\{0%\{--tx:(-?\d+)\}/), num(/@keyframes sfi\{0%\{--tx:-?\d+\}100%\{--tx:(-?\d+)\}/)]
+  const path = Array.from({ length: steps }, (_, n) => move(cells(island), from + ((to - from) * n) / steps, 0))
+
+  return { cells, layers, num, move, reach, clip, inClip, island, bob, all, water, skin, board, claws, steps, from, to, path }
+}
+
+test('SURF: every painted cell stays in x 0–47 and y 0–29 at both ends of the bob and along the island path, which starts and ends unseen', () => {
+  const s = surf()
   expect(SURF.startsWith('<g class="scene surf" transform="')).toBe(true)
   expect(SURF_STYLE).toContain('.clawd .surf{transform-box:view-box;transform-origin:0 0}')
-  expect(SURF_STYLE).toContain(FRAMES_STYLE(4))
-  expect((SURF.match(/class="fr"/g) ?? []).length).toBe(4)
-  expect((SURF.match(/--o:1/g) ?? []).length).toBe(1)
   expect(SURF.length).toBeLessThan(16000)
-  const box = measure(SURF, SURF_STYLE)
-  expect([box.x0, box.x1, box.y1]).toEqual([0, 47, 30])
-  expect(box.y0).toBeGreaterThanOrEqual(0)
-  // paint every frame into a grid of colour keys
-  const grids = SURF.split('<g class="fr"').slice(1).map(frame => {
-    const g = new Map<string, string>()
-    for (const [, fill, cls, d] of frame.matchAll(/<path (?:fill="(#\w+)"|class="([\w-]+)") d="([^"]*)"/g))
-      for (const [, x, y, w] of d!.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) for (let i = 0; i < +w!; i++) g.set(`${+x! + i},${y}`, cls ?? fill!)
-    return g
-  })
-  const feet: number[] = []
-  for (const g of grids) {
-    const at = (x: number, y: number) => g.get(`${x},${y}`)
-    const foot = Math.max(...[...g.keys()].filter(k => g.get(k) === '#A8553C').map(k => +k.split(',')[1]!))
-    feet.push(foot)
-    for (const x of [17, 18, 20, 21, 26, 27, 29, 30]) {
-      // legs end on the board's top row, the board's second row is on the water, the water goes on down
-      expect(at(x, foot)).toBeDefined()
-      expect(at(x, foot + 1)).toBe('sf-y')
-      expect(['sf-y', 'sf-red']).toContain(at(x, foot + 2)!)
-      expect(['sf-deep', 'sf-lite']).toContain(at(x, foot + 3)!)
-    }
-    // no sprite pixel in the water, and the crest rises above his feet at the back
-    for (const [k, c] of g) if (c.startsWith('#')) expect(+k.split(',')[1]!).toBeLessThanOrEqual(foot)
-    expect(Math.min(...[...g.keys()].filter(k => g.get(k) === 'sf-lite' && +k.split(',')[0]! < 9).map(k => +k.split(',')[1]!))).toBeLessThan(foot - 5)
-    // the water ends in steps, not a wall: the bottom rows stop short of both edges
-    const wet = (x: number, y: number) => ['sf-deep', 'sf-lite', 'sf-foam'].includes(at(x, y) ?? '')
-    expect([wet(0, 29), wet(47, 29), wet(0, 27), wet(46, 28), wet(47, 27)]).toEqual([false, false, false, false, false])
-    expect([wet(0, 26), wet(45, 28), wet(3, 28), wet(4, 29), wet(43, 29)]).toEqual([true, true, true, true, true])
+  expect(s.clip!.slice(1)).toEqual(['48', '30'])
+  const up = s.reach('sfb')
+  expect(up).toBe(-1)
+  const spray = s.layers('sfs').flatMap(s.cells)
+  const lip = s.cells(s.layers('sfl')[0]!)
+  const claws = s.claws.map(s.cells)
+  for (const dy of [0, up]) {
+    // the water is drawn one row past the picture and the clip trims it, everything else fits by itself
+    expect(inside(s.move([...s.skin, ...s.board, ...spray], 0, dy))).toBe(true)
+    for (const dx of [0, s.reach('sfl', 'tx')]) expect(inside(s.move(lip, dx, dy))).toBe(true)
+    claws.forEach((c, i) => expect(inside(s.move(c, 0, dy + s.reach(i ? 'sfd' : 'sfc')))).toBe(true))
   }
-  // 0, 1, 2, 1 px down from the top of the wave
-  expect(feet.map(f => f - feet[0]!)).toEqual([0, 1, 2, 1])
-  // first frame: spray above the board tail, foam on the crest
-  const first = grids[0]!
-  expect([...first.entries()].some(([k, c]) => c === 'sf-foam' && +k.split(',')[0]! >= 9 && +k.split(',')[0]! <= 11 && +k.split(',')[1]! < feet[0]! - 1)).toBe(true)
-  // the ripples shift by 3 each frame, 4 frames = one period of 12, so the loop closes
-  expect(SURF_STYLE).not.toContain('--tx')
-  expect(SURF_STYLE).toContain('@media (prefers-color-scheme:light){.sf-deep{')
-  expect(SURF_STYLE).toContain('.sf-foam{fill:#8CC4F0}')
+  for (const step of s.path) expect(inside(step.filter(s.inClip))).toBe(true)
+  // the island starts wholly right of the picture and ends wholly left of it, so it enters and leaves at the edges
+  expect(s.steps).toBe(s.from - s.to)
+  expect(s.move(s.cells(s.island), s.from, 0).every(c => c.x > 47)).toBe(true)
+  expect(s.move(s.cells(s.island), s.to, 0).every(c => c.x < 0)).toBe(true)
+  // the measurement can fail
+  const high = surf(SURF, SURF_STYLE.replace('50%{--ty:-1}', '50%{--ty:-5}'))
+  expect(inside(high.move(high.skin, 0, high.reach('sfb')))).toBe(false)
+  const near = surf(SURF, SURF_STYLE.replace('100%{--tx:-9}', '100%{--tx:0}'))
+  expect(near.move(near.cells(near.island), near.to, 0).every(c => c.x < 0)).toBe(false)
+  const unclipped = surf(SURF.replace('<clipPath id="sf-clip">', '<clipPath id="other">'))
+  expect(unclipped.path.every(step => inside(step.filter(unclipped.inClip)))).toBe(false)
+})
+
+test('SURF: medium Clawd in sunglasses, feet on the board and the board on the water through the bob, claws taking turns', () => {
+  const s = surf()
+  expect(s.bob).toContain(`<g transform="translate(9 4)">${spritePath(mediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>`)
+  const claws = s.claws.map(s.cells)
+  expect(claws.map(c => [Math.min(...c.map(p => p.x)), Math.min(...c.map(p => p.y))])).toEqual([[9, 11], [37, 10]])
+  expect([s.reach('sfc'), s.reach('sfd')]).toEqual([-2, 2])
+  const feet = Math.max(...s.skin.map(c => c.y))
+  const legs = [...new Set(s.skin.filter(c => c.y === feet).map(c => c.x))]
+  expect(legs.length).toBe(12)
+  // Clawd, board and water are one bobbing group, so these rows hold at every moment
+  for (const x of legs) {
+    for (const y of [feet + 1, feet + 2]) expect(s.board.some(c => c.x === x && c.y === y)).toBe(true)
+    for (let y = feet + 3; y <= 29 - s.reach('sfb'); y++) expect(s.water.some(c => c.x === x && c.y === y)).toBe(true)
+  }
+  for (const part of ['translate(9 4)', 'translate(0 26)', 'translate(0 22)']) expect(s.bob).toContain(part)
+  // both eyes, glints included, are behind a dark lens, and the lenses are drawn over him
+  const eyes = s.skin.filter(c => c.cls === '#231511' || c.cls === '#F6E7DC')
+  expect(eyes.length).toBe(30)
+  const shades = s.all.filter(c => c.cls === 'sf-lens' || c.cls === 'sf-glint')
+  for (const e of eyes) expect(covers(shades, e)).toBe(true)
+  expect(s.bob.indexOf('class="sf-lens"')).toBeGreaterThan(s.bob.indexOf('translate(9 4)'))
+  // the measurement can fail: Clawd a row higher leaves the board, shifted lenses bare an eye, water a row lower leaves a gap under the board
+  const lifted = surf(SURF.replace('translate(9 4)', 'translate(9 3)'))
+  const liftedFeet = Math.max(...lifted.skin.map(c => c.y))
+  expect(legs.every(x => covers(lifted.board, { x, y: liftedFeet + 1 }) && covers(lifted.board, { x, y: liftedFeet + 2 }))).toBe(false)
+  const sunk = surf(SURF.replace('translate(0 26)', 'translate(0 27)'))
+  expect(legs.every(x => covers(sunk.water, { x, y: feet + 3 }))).toBe(false)
+  const slipped = surf(SURF.replace('translate(13 7)', 'translate(13 12)'))
+  expect(eyes.every(e => covers(slipped.all.filter(c => c.cls === 'sf-lens' || c.cls === 'sf-glint'), e))).toBe(false)
+  // the wave behind him is as tall as he is, and the water's right end steps in instead of a wall
+  const head = Math.min(...s.skin.map(c => c.y))
+  expect(Math.min(...s.all.filter(c => c.x < 9).map(c => c.y))).toBeLessThanOrEqual(head)
+  const wet = (x: number, y: number) => covers(s.water, { x, y })
+  expect([wet(47, 29), wet(45, 29), wet(47, 28)]).toEqual([false, false, false])
+  expect([wet(47, 27), wet(46, 28), wet(44, 29)]).toEqual([true, true, true])
+  const wide = surf(SURF.replace('<rect width="45" height="31"/>', '<rect width="60" height="31"/>'))
+  expect(covers(wide.water, { x: 45, y: 29 })).toBe(true)
+})
+
+test('SURF: island behind the wave and Clawd on the waterline, resting picture, whole-pixel loops and light colours', () => {
+  const s = surf()
+  // back to front: island, wave, lip, water, streaks, Clawd, sunglasses, spray, board
+  const marks = ['class="sfi"', 'class="sfb"', 'class="sfl"', 'translate(0 26)', 'class="sfw"', 'translate(9 4)', 'class="sf-lens"', 'class="sfs ', 'translate(0 22)']
+  const inOrder = (svg: string) => marks.map(m => svg.indexOf(m)).every((at, i, list) => at > (list[i - 1] ?? 0))
+  expect(inOrder(SURF)).toBe(true)
+  expect(inOrder(SURF.replace(s.island, '').replace('<g class="sfb">', `<g class="sfb">${s.island}`))).toBe(false)
+  // the sand reaches the waterline and still shows above the water at its highest; the island itself does not move up or down
+  const sand = s.cells(s.island).filter(c => c.cls === 'sf-sand')
+  expect(Math.max(...sand.map(c => c.y))).toBe(26)
+  expect(Math.min(...sand.map(c => c.y))).toBeLessThan(26 + s.reach('sfb'))
+  expect(SURF_STYLE).not.toContain('@keyframes sfi{0%{--ty')
+  // resting (also reduced motion, and the start of every loop): palm right of him, one splash at the board's tail, foam on the wave
+  const still = [...s.all, ...s.claws.flatMap(s.cells)]
+  const seen = s.move(s.cells(s.island), s.num(/--tx:(-?\d+)/, s.island), 0).filter(c => s.inClip(c) && !covers(still, c))
+  expect(seen.filter(c => c.cls === 'sf-leaf' && c.x > 40).length).toBeGreaterThan(5)
+  const spray = s.layers('sfs')
+  expect(spray.map(f => s.num(/--o:(\d)/, f))).toEqual([1, 0])
+  expect(s.cells(spray[0]!).every(c => c.cls === 'sf-foam' && c.x < 5 && c.y >= 22)).toBe(true)
+  expect(SURF_STYLE).toContain('@keyframes sfs0{0%,100%{--o:1}')
+  expect(SURF_STYLE).toContain('@keyframes sfs1{0%,100%{--o:0}')
+  // the first animated frame is that same picture
+  const duration = s.num(/sfi (\d+)ms/)
+  const firstX = (style: string) => s.from + ((s.to - s.from) * Math.floor((s.num(/\.sfi\{[^}]*animation-delay:-([\d.]+)ms/, style) / duration) * s.steps)) / s.steps
+  expect(firstX(SURF_STYLE)).toBe(s.num(/--tx:(-?\d+)/, s.island))
+  expect(firstX(SURF_STYLE.replace('animation-delay:-1000ms', 'animation-delay:-2000ms'))).not.toBe(firstX(SURF_STYLE))
+  expect(duration).toBeGreaterThanOrEqual(4000)
+  expect(s.steps).toBe(Math.abs(s.to - s.from))
+  // water streaks move left by one period, so the loop closes, and every loop fits a whole number of times into the island's
+  expect(SURF_STYLE).toContain('@keyframes sfw{0%{--tx:0}100%{--tx:-12}}')
+  expect(SURF_STYLE).toContain('steps(12,end)')
+  const streak = (x: number) => s.cells(s.layers('sfw')[0]!).some(c => c.x === x && c.y === 27)
+  for (let x = 0; x < 48; x++) expect(streak(x + 12)).toBe(streak(x))
+  const times = [...SURF_STYLE.matchAll(/(?:animation:sf\w+ |animation-duration:)(\d+)ms/g)].map(m => +m[1]!)
+  expect(times.length).toBe(7)
+  for (const t of times) expect(duration % t).toBe(0)
+  const names = [...SURF_STYLE.matchAll(/(?<=animation(?:-name)?:)sf\w+/g)].map(m => m[0])
+  expect(new Set(names)).toEqual(new Set(['sfi', 'sfb', 'sfl', 'sfw', 'sfc', 'sfd', 'sfs0', 'sfs1']))
+  for (const name of names) expect(SURF_STYLE).toContain(`@keyframes ${name}{`)
+  // colours: Clawd's own, everything else a class with a dark and a light value; nothing shares a name with the snowboard's
+  const [dark, light] = SURF_STYLE.split('@media (prefers-color-scheme:light)')
+  for (const [, hex] of SURF.matchAll(/fill="([^"]+)"/g)) expect(Object.values(SMALL_PALETTE)).toContain(hex)
+  const used = new Set([...SURF.matchAll(/class="(sf-[\w]+)"/g)].map(m => m[1]!).filter(c => c !== 'sf-clip'))
+  expect(used.size).toBe(10)
+  for (const cls of used) {
+    expect(dark).toContain(`.${cls}{fill:`)
+    expect(light).toContain(`.${cls}{fill:`)
+  }
+  for (const cls of ['sf-foam{fill:#8CC4F0}', 'sf-sand{fill:#C9A24A}']) expect(light).toContain(cls)
+  const ids = (part: string) => [...part.matchAll(/(?:class|id)="([^"]+)"/g)].flatMap(m => m[1]!.split(' '))
+  expect(ids(SURF).filter(n => n !== 'scene' && ids(SNOWBOARD).includes(n))).toEqual([])
 })
 
 test('RAINBOW stays inside x 0–48 and y 0–30 at every moment, hop and claws included, and the arch starts at the top of the strip', () => {
@@ -700,94 +944,94 @@ test('chargeClawd: small Clawd on x 0–24 resting on y=29, happy eyes awake and
   }
 })
 
-// Every painted cell of one hourglass frame in strip coordinates, after the frame's own translate and vertical scale
-function hourglassCells(frame: string) {
-  const [, tx, ty, sy] = frame.match(/<g transform="translate\(([\d.-]+) ([\d.-]+)\) scale\(1 ([\d.-]+)\)">/)!.map(Number) as [number, number, number, number]
-  const cells: { cls: string; x: number; y0: number; y1: number }[] = []
-  for (const [, cls, d] of frame.matchAll(/<path class="([\w-]+)" d="([^"]*)"/g))
-    for (const [, x, y, w] of d!.matchAll(/M(\d+) (\d+)h(\d+)v1/g))
-      for (let i = 0; i < +w!; i++) {
-        const [a, b] = [ty! + sy! * +y!, ty! + sy! * (+y! + 1)]
-        cells.push({ cls: cls!, x: tx! + +x! + i, y0: Math.min(a, b), y1: Math.max(a, b) })
-      }
+const fishingFrames = () => FISHING.split('<g class="fsf ').slice(1).map(f => f.replace(/<\/g>(<\/g>)?$/, ''))
+// Every painted cell of a piece of the scene, one entry per 1 px cell
+const fishingCells = (svg: string) => paintedBoxes(svg).flatMap(b => Array.from({ length: b.right - b.x }, (_, i) => ({ x: b.x + i, y: b.y, cls: b.cls })))
+// Clawd, rod and pond: everything that is always shown
+const fishingStill = () => fishingCells(FISHING.split('<g class="fsf ')[0]!)
 
-  return cells
-}
-const hourglassFrames = () => HOURGLASS.split('<g class="hgf ').slice(1).map(f => f.replace(/<\/g><\/g>.*$/s, '</g></g>'))
-
-test('HOURGLASS: every frame stays in x 30–47 and y 0–30, clear of Clawd (x 0–24) and the icon (x 51); the plates stand on y=29 except in the turn', () => {
-  const frames = hourglassFrames()
+test('FISHING: every cell of every frame stays in x 0–53 and y 0–29, left of the icon (x 57) and the badge (x 81)', () => {
+  const frames = fishingFrames()
   expect(frames.length).toBe(9)
-  for (const f of frames) {
-    const cells = hourglassCells(f)
-    const scale = Math.abs(+f.match(/scale\(1 ([\d.-]+)\)/)![1]!)
-    expect(Math.min(...cells.map(c => c.x))).toBe(30)
-    expect(Math.max(...cells.map(c => c.x))).toBeLessThanOrEqual(47)
-    expect(Math.min(...cells.map(c => c.y0))).toBeGreaterThanOrEqual(0)
-    expect(Math.max(...cells.map(c => c.y1))).toBeLessThanOrEqual(30)
-    if (scale === 1) {
-      // the bottom plate is the last 2 rows, 18 wide, on the ground line
-      expect(Math.max(...cells.map(c => c.y1))).toBe(30)
-      expect(Math.min(...cells.map(c => c.y0))).toBe(2)
-      expect(cells.filter(c => c.cls === 'hg-p' && c.y1 === 30).length).toBe(18)
-      expect(cells.filter(c => c.cls === 'hg-p' && c.y1 === 29).length).toBe(18)
-    } else expect(Math.max(...cells.map(c => c.y1))).toBeLessThan(30)
+  for (const frame of ['', ...frames]) {
+    const cells = [...fishingStill(), ...fishingCells(frame)]
+    expect(Math.min(...cells.map(c => c.x))).toBe(0)
+    expect(Math.max(...cells.map(c => c.x))).toBeLessThanOrEqual(53)
+    expect(Math.min(...cells.map(c => c.y))).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...cells.map(c => c.y))).toBe(29)
   }
-  // Clawd keeps to x 0–24 and the glass starts at x 30
-  expect(HOURGLASS).toContain('<g transform="translate(0 15)">')
-  // the check can fail: a plate pushed down by a row leaves the strip
-  expect(Math.max(...hourglassCells(frames[0]!.replace('translate(30 2)', 'translate(30 3)')).map(c => c.y1))).toBe(31)
+  // the check can fail: a frame pushed right leaves the box
+  expect(Math.max(...fishingCells(`<g transform="translate(10 0)">${frames[0]}</g>`).map(c => c.x))).toBeGreaterThan(53)
 })
 
-test('HOURGLASS: the first frame is the resting picture (sand in both halves, a 2px stream), no cell is painted twice, and the turn flips the sand', () => {
-  const frames = hourglassFrames().map(hourglassCells)
-  const rest = frames[0]!
-  const at = (cells: typeof rest, y: number) => cells.filter(c => c.y0 === y)
-  for (const cells of frames) {
-    const seen = new Set(cells.map(c => `${c.x},${c.y0}`))
-    expect(seen.size).toBe(cells.length)
+test('FISHING: the medium Clawd stands on y=29, the rod leaves his right claw and the line hangs from its tip', () => {
+  const rows = mediumClawd()
+  expect(rows.length).toBe(20)
+  expect(rows.every(r => r.length === 32)).toBe(true)
+  // claw positions are parameters, as for smallClawd
+  expect(mediumClawd(0, 6)[0]!.slice(0, 4)).toBe('HHHH')
+  expect(mediumClawd(6, 0)[0]!.slice(28)).toBe('HHHH')
+  expect(FISHING).toContain(`<g transform="translate(0 10)">${spritePath(rows, SMALL_PALETTE)}</g>`)
+  const rod = fishingStill().filter(c => c.cls === 'fs-rod')
+  expect(rod.length).toBe(26)
+  expect(rod.some(c => c.x === 31 && c.y === 16)).toBe(true)
+  expect(Math.min(...rod.map(c => c.y))).toBe(4)
+  expect(Math.max(...rod.filter(c => c.y === 4).map(c => c.x))).toBe(44)
+  for (const frame of fishingFrames()) {
+    const line = fishingCells(frame).filter(c => c.cls === 'fs-line')
+    expect(line.every(c => c.x === 45)).toBe(true)
+    expect(line.map(c => c.y)).toEqual(line.map((_, i) => 4 + i))
   }
-  const sand = rest.filter(c => c.cls === 'hg-s')
-  expect(sand.some(c => c.y0 < 15)).toBe(true)
-  expect(sand.some(c => c.y0 > 17)).toBe(true)
-  // the waist (strip rows 15–16 in the first frame) holds exactly the 2px stream between the walls
-  for (const y of [15, 16]) expect(at(rest, y).filter(c => c.cls === 'hg-s').map(c => c.x)).toEqual([38, 39])
-  // the last resting frame has all its sand below the waist, the flipped one above
-  const down = frames[4]!.filter(c => c.cls === 'hg-s')
-  expect(Math.min(...down.map(c => c.y0))).toBeGreaterThan(16)
-  // on screen, after the scale: sand below the middle (y=16) at 2900, above it in the three frames after, and no stream crosses the waist during the turn
-  const sandOf = (i: number) => frames[i]!.filter(c => c.cls === 'hg-s')
-  expect(Math.min(...sandOf(5).map(c => c.y0))).toBeGreaterThanOrEqual(16)
-  for (const i of [6, 7]) expect(Math.max(...sandOf(i).map(c => c.y1))).toBeLessThanOrEqual(16)
-  const mean = (cells: typeof rest) => cells.reduce((n, c) => n + (c.y0 + c.y1) / 2, 0) / cells.length
-  expect(mean(sandOf(8))).toBeLessThan(16)
-  // after the turn the sand has slid down to the waist: the stream starts right under it
-  expect(Math.min(...sandOf(8).map(c => c.y0))).toBe(7)
-  // in every frame with a stream (sand in the waist row) the row above is sand
-  for (const [i, cells] of frames.entries()) {
-    if (Math.abs(+hourglassFrames()[i]!.match(/scale\(1 ([\d.-]+)\)/)![1]!) !== 1) continue
-    if (cells.some(c => c.cls === 'hg-s' && c.y0 === 15)) expect(cells.some(c => c.cls === 'hg-s' && c.y0 === 14 && c.x === 38)).toBe(true)
-  }
-  // glass walls are 2 cells thick at the widest row
-  expect(at(rest, 4).filter(c => c.cls === 'hg-g').map(c => c.x)).toEqual([31, 32, 45, 46])
-  expect(frames[1]!.length).not.toBe(rest.length)
 })
 
-test('HOURGLASS: animation is opacity of the frames only, rests on frame 0, every animation has keyframes, colours have a light-mode value, the pace is off', () => {
-  expect(HOURGLASS.startsWith('<g class="scene hourglass" transform="')).toBe(true)
-  expect(HOURGLASS_STYLE).toContain('.clawd .hourglass{transform-box:view-box;transform-origin:0 0}')
-  expect(HOURGLASS_STYLE).toContain('.clawd.mini.working .pace{animation:none}')
-  expect(HOURGLASS.match(/style="--o:1"/g)!.length).toBe(1)
-  expect(HOURGLASS).toContain('class="hgf hg0" style="--o:1"')
-  for (let i = 0; i < 9; i++) expect(HOURGLASS_STYLE).toContain(`@keyframes hg${i}{`)
-  expect(HOURGLASS_STYLE).toContain('@keyframes hg0{0%{--o:1}')
-  for (const [, name] of HOURGLASS_STYLE.matchAll(/animation-name:(\w+)/g)) expect(HOURGLASS_STYLE).toContain(`@keyframes ${name}{`)
-  expect(HOURGLASS_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
-  // the loop is 4 s
-  expect(HOURGLASS_STYLE).toContain('animation-duration:4000ms')
-  for (const cls of ['hg-p', 'hg-g', 'hg-s']) {
-    expect(HOURGLASS).toContain(`class="${cls}"`)
-    expect(HOURGLASS_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
+test('FISHING: rests with the float on the water, then bobs, bites, and holds a fish clear of Clawd and the rod for about a second', () => {
+  const frames = fishingFrames().map(fishingCells)
+  const of = (i: number, ...cls: string[]) => frames[i]!.filter(c => cls.includes(c.cls))
+  const ys = (cells: { y: number }[]) => [...new Set(cells.map(c => c.y))]
+  expect(FISHING.match(/style="--o:1"/g)!.length).toBe(1)
+  expect(FISHING).toContain('class="fsf fs0" style="--o:1"')
+  // resting: a red over white float 3 wide, sitting on the pond surface at y=26
+  expect(ys(of(0, 'fs-red'))).toEqual([22, 23])
+  expect(ys(of(0, 'fs-white'))).toEqual([24, 25])
+  expect(of(0, 'fs-red').length).toBe(6)
+  expect(of(0, 'fs-line').length).toBe(18)
+  expect(of(0, 'fs-fish', 'fs-splash').length).toBe(0)
+  // bob by 1px, then the bite: the float is under, with a splash
+  expect(ys(of(1, 'fs-red'))).toEqual([23, 24])
+  expect(ys(of(5, 'fs-red'))).toEqual([25])
+  expect(of(5, 'fs-white').length).toBe(0)
+  expect(of(5, 'fs-splash').length).toBeGreaterThan(0)
+  // the fish: 5 wide, one eye, a forked tail, hanging from the end of the line
+  const fish = of(7, 'fs-fish', 'fs-eye')
+  expect(Math.max(...fish.map(c => c.x)) - Math.min(...fish.map(c => c.x))).toBe(4)
+  expect(of(7, 'fs-eye').length).toBe(1)
+  const top = Math.min(...fish.map(c => c.y))
+  expect(Math.max(...of(7, 'fs-line').map(c => c.y))).toBe(top - 1)
+  expect(fish.filter(c => c.y === Math.max(...fish.map(f => f.y))).map(c => c.x)).toEqual([43, 44, 46, 47])
+  // at least one empty cell between the fish and Clawd or the rod or the pond, in every frame
+  const still = fishingStill()
+  for (const cells of frames)
+    for (const f of cells.filter(c => c.cls === 'fs-fish' || c.cls === 'fs-eye'))
+      expect(still.some(c => Math.abs(c.x - f.x) <= 1 && Math.abs(c.y - f.y) <= 1)).toBe(false)
+  // held from 3.9 s to 5.1 s
+  expect(FISHING_STYLE).toContain('@keyframes fs7{0%{--o:0}65%{--o:1}85%,100%{--o:0}}')
+})
+
+test('FISHING: a 6 s loop of frame opacity that ends on the resting frame, every colour has a light value, Clawd does not pace', () => {
+  expect(FISHING.startsWith('<g class="scene fishing" transform="')).toBe(true)
+  expect(FISHING_STYLE).toContain('.clawd .fishing{transform-box:view-box;transform-origin:0 0}')
+  expect(FISHING_STYLE).toContain('.clawd.mini.working .pace{animation:none}')
+  expect(FISHING_STYLE).toContain('animation-duration:6000ms;animation-timing-function:steps(1,end)')
+  expect(FISHING_STYLE).toContain('@keyframes fs0{0%{--o:1}30%,100%{--o:0}}')
+  expect(FISHING_STYLE).toContain('@keyframes fs8{0%{--o:0}85%{--o:1}100%{--o:1}}')
+  for (let i = 0; i < 9; i++) expect(FISHING_STYLE).toContain(`.fs${i}{animation-name:fs${i}}@keyframes fs${i}{`)
+  expect(FISHING_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+  const [dark, light] = FISHING_STYLE.split('@media (prefers-color-scheme:light)')
+  const used = new Set([...FISHING.matchAll(/class="(fs-\w+)"/g)].map(m => m[1]!))
+  expect(used.size).toBe(9)
+  for (const cls of used) {
+    expect(dark).toContain(`.${cls}{fill:`)
+    expect(light).toContain(`.${cls}{fill:`)
   }
-  expect(HOURGLASS.length).toBeLessThan(15000)
+  expect(FISHING.length).toBeLessThan(15000)
 })

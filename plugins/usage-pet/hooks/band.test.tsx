@@ -3,6 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 
 import type { Activity, Bars } from '../types'
 import { moodAt } from './mood'
+import { ICE_CREAM, ICE_CREAM_HATTED } from './scenes'
 import {
   bandSvgParts,
   clawdBody,
@@ -76,7 +77,7 @@ const svgSourcesOf = async (ui: { findAll: (q: { type: 'Svg' }) => Promise<{ pro
 const EMPTY_BARS = { from: null, to: null }
 
 // colours that only one drawing uses: the strip cap, the full-size cap, a sprout leaf (also the zongzi) and the bow tie knot
-const MINI_CAP_FILL = 'fill="#4F7FE4"'
+const MINI_CAP_FILL = 'fill="#6C97EE"'
 const CAP_FILL = 'fill="#7FA3EC"'
 const SPROUT_FILL = 'fill="#7BC163"'
 const BOWTIE_FILL = 'fill="#B83238"'
@@ -1776,13 +1777,115 @@ const topY = (svg: string): number => {
 test('细条里的等级帽子和万圣节巫师帽：顶端不高于节日迷你帽，不被细条上沿裁掉', () => {
   const base = clawdBody(false, 1, false, '', undefined, true)
   const moods = [new Date(2026, 11, 25, 12), new Date(2026, 11, 31, 12), new Date(2026, 1, 16, 12), new Date(2026, 5, 1, 23)]
-  const bound = Math.min(...moods.map((d) => topY(clawdBody(false, 1, false, '', moodAt(d), true).slice(base.length))))
+  const bound = Math.min(...moods.map((d) => topY(clawdBody(false, 1, false, '', moodAt(d), true).match(/<g class="mood-hat [^"]*">.*?<\/g>/)![0])))
   expect(bound).toBeLessThan(0.1)
   for (const [level, halloween] of [[2, false], [5, false], [1, true]] as const) {
-    const hat = clawdBody(false, level, halloween, '', undefined, true).slice(base.length).split('<g class="hw-pail"')[0]!
+    const body = clawdBody(false, level, halloween, '', undefined, true)
+    // the sprout is appended to the bare body; a standing hat moves the head, so it is taken by its own group
+    const hat = level === 2 ? body.slice(base.length) : body.match(/<g class="mood-hat [^"]*">.*?<\/g>/)![0]
     expect(topY(hat)).toBeGreaterThanOrEqual(bound)
     expect(topY(hat)).toBeLessThan(1)
   }
+})
+
+// ───────── strip hats: the head drops and the hat stands above it ─────────
+const fnv = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.codePointAt(0)!, 0x01000193) >>> 0, 0x811c9dc5)
+// rects of a fragment in 1/3-cell units (= strip px)
+const units = (svg: string) =>
+  [...svg.matchAll(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(m => {
+    const [x, y, w, h] = m.slice(1).map(v => Math.round(Number(v) * 3)) as [number, number, number, number]
+
+    return { x, y, right: x + w, bottom: y + h }
+  })
+const legsOf = (body: string) => body.match(/<g class="legs">.*?<\/g><\/g>/)![0]
+const HATS: [string, number, boolean, Date | undefined][] = [
+  ['beanie', 1, false, new Date(2027, 0, 6, 12)],
+  ['nightcap', 1, false, new Date(2026, 5, 1, 23)],
+  ['santa', 1, false, new Date(2026, 11, 25, 12)],
+  ['party', 1, false, new Date(2026, 11, 31, 12)],
+  ['spring-festival', 1, false, new Date(2026, 1, 16, 12)],
+  ['cap', 5, false, undefined],
+  ['witch', 1, true, undefined],
+]
+
+test('strip without a standing hat: the picture is the pinned one from before the head could drop', () => {
+  const body = (stressed: boolean, level: number) => clawdBody(stressed, level, false, '', undefined, true)
+  for (const [svg, length, hash] of [
+    [body(false, 1), 3826, 2497273170],
+    [body(false, 2), 4035, 794909012],
+    [body(true, 10), 4577, 2645118927],
+  ] as const) {
+    expect(svg.length).toBe(length)
+    expect(fnv(svg)).toBe(hash)
+    expect(svg).not.toContain('translate(0')
+  }
+  const bars = (percent: number): Bars => ({ from: null, to: { contextWindow: 200000, session: { percent } } })
+  const after = (svg: string) => svg.slice(svg.indexOf('</style>') + 8)
+  const pet = { level: 10, title: 'Clawd' }
+  const now = 1_800_000_000_000
+  expect(fnv(after(bandSvgParts(bars(20), false, 1100, 'zh', pet, { remainMs: -1, ttlMs: 300000 }, { kind: 'sleep' }, now).clawd))).toBe(2121284514)
+  expect(fnv(after(bandSvgParts(bars(95), false, 1100, 'zh', pet, undefined, { kind: 'reaction', reaction: 'test-fail' }, now).clawd))).toBe(3914850427)
+})
+
+test('strip hats: cover the head, stay inside the strip and off the eyes, and the feet do not move', () => {
+  const bare = clawdBody(false, 1, false, '', undefined, true)
+  for (const [name, level, halloween, at] of HATS) {
+    const body = clawdBody(false, level, halloween, '', at ? moodAt(at) : undefined, true)
+    const hat = units(body.match(new RegExp(`<g class="mood-hat ${name}">.*?</g>`))![0])
+    const covered = (row: number) => Array.from({ length: 36 }, (_, i) => i + 6).filter(x => hat.some(r => r.x <= x && x < r.right && r.y <= row && row < r.bottom)).length
+    if (name === 'party') {
+      // the cone is narrower than the head on purpose, so the head is drawn whole beside it
+      expect(covered(7)).toBeGreaterThan(0)
+      expect(covered(7)).toBeLessThan(36)
+      expect(body).toContain('<rect x="2.333" y="1.333" width="11.333" height="0.333" fill="#E99B80"/>')
+    } else {
+      expect([covered(6), covered(7)]).toEqual([36, 36])
+      // nothing of the head is painted above row 7, so no orange shows beside the crown
+      for (const m of body.matchAll(/<rect x="[\d.]+" y="([\d.]+)" [^>]*fill="#(?:D97757|E99B80|DE8264|C96B4D)"/g)) expect(Math.round(Number(m[1]) * 3)).toBeGreaterThanOrEqual(7)
+    }
+    for (const r of hat) expect(r.y).toBeGreaterThanOrEqual(0)
+    // eyes: columns 12-14 and 33-35, top row 6 + the drop of 4
+    for (const r of hat) if ([[12, 15], [33, 36]].some(([a, b]) => r.x < b! && r.right > a!)) expect(r.bottom).toBeLessThanOrEqual(10)
+    expect(legsOf(body)).toBe(legsOf(bare))
+    expect(body).toContain('<g transform="translate(0 1)"><g class="armL">')
+    expect(body).toContain('<g transform="translate(0 1.333)"><g class="eyes">')
+    expect(body).toMatch(/<g class="happy">.*?<\/g><g class="cheek">.*?<\/g><\/g>/)
+  }
+  // the report card is drawn full size and never drops
+  expect(clawdBody(false, 5)).not.toContain('translate(0')
+})
+
+test('strip: the white-pompom colour is loaded only with a hat that has one', () => {
+  const at = (d: Date) => bandSvgParts(EMPTY_BARS, false, 1100, 'zh', { level: 5, title: 'Clawd', mood: moodAt(d) }).clawd
+  for (const d of [new Date(2027, 0, 6, 12), new Date(2026, 11, 25, 12), new Date(2026, 5, 1, 23)]) expect(at(d)).toContain('.hat-fur{fill:#B9B3A6}')
+  expect(at(new Date(2027, 3, 6, 12))).not.toContain('hat-fur')
+})
+
+test('strip hats: every face part and held thing moves with the head or the claw, and only when a hat is on', () => {
+  const bars: Bars = { from: null, to: { contextWindow: 200000, session: { percent: 20 } } }
+  const strip = (level: number, activity: Activity, more: object = {}) => bandSvgParts(bars, false, 1100, 'zh', { level, title: 'Clawd', ...more }, undefined, activity).clawd
+  const HEAD = '<g transform="translate(0 1.333)">'
+  for (const [activity, part] of [
+    [{ kind: 'sleep' }, '<g class="sleep-eyes">'],
+    [{ kind: 'reaction', reaction: 'test-fail' }, '<g class="reaction-x-eyes">'],
+    [{ kind: 'reaction', reaction: 'test-fail' }, '<path class="sweat"'],
+    [{ kind: 'reaction', reaction: 'tantrum' }, '<g class="angry-eyes">'],
+    [{ kind: 'reaction', reaction: 'tantrum' }, '<g class="tantrum-steam">'],
+  ] as [Activity, string][]) {
+    expect(strip(5, activity)).toContain(HEAD + part)
+    expect(strip(1, activity)).toContain(part)
+    expect(strip(1, activity)).not.toContain('transform="translate(0 ')
+  }
+  expect(strip(1, { kind: 'idle' }, { halloween: true, askAgo: 0 })).toContain(HEAD + '<g opacity="0"><set')
+  // things at the right claw go down one cell, the lantern half a cell so it stays in the strip
+  const held = (at: Date, cls: string) => strip(5, { kind: 'idle' }, { mood: moodAt(at) }).match(new RegExp(`<g transform="translate\\(0 ([\\d.]+)\\)"><g class="${cls}"`))![1]
+  expect(held(new Date(2027, 0, 6, 19), 'mood-cocoa')).toBe('1')
+  expect(held(new Date(2027, 3, 6, 8), 'mood-coffee')).toBe('1')
+  expect(held(new Date(2026, 11, 25, 12), 'mood-bell')).toBe('1')
+  expect(held(new Date(2026, 1, 17, 12), 'mood-lantern')).toBe('0.5')
+  expect(strip(5, { kind: 'done' }, { mood: moodAt(new Date(2026, 11, 25, 12)) })).toContain('<g transform="translate(0 1)"><g class="mood-gift"')
+  expect(strip(5, { kind: 'idle' }, { mood: moodAt(new Date(2027, 6, 2, 12)) })).toContain(ICE_CREAM_HATTED)
+  expect(strip(1, { kind: 'idle' }, { mood: moodAt(new Date(2027, 6, 2, 12)) })).toContain(ICE_CREAM)
 })
 
 test('细条里的 Clawd 画在 1/3 格网格上：只用矩形，坐标是 1/3 格的整数倍（120% 缩放下 1 个屏幕像素），并关闭抗锯齿', () => {
@@ -1914,8 +2017,8 @@ test('浅色终端屏幕、点击原地转身、蒸汽左右各一团、压缩�
   const compacting = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet, undefined, { kind: 'compacting' }).clawd
   expect(compacting).toContain('@keyframes compacting-squish{0%{--dip:.67}50%,100%{--dip:1}}')
   // 皱眉在帽子之后画，紧贴眼睛上方（眼睛顶在 y=2 格）
-  const stressed = clawdBody(true, 5, false, '', undefined, true)
-  const calm = clawdBody(false, 5, false, '', undefined, true)
+  const stressed = clawdBody(true, 1, false, '', undefined, true)
+  const calm = clawdBody(false, 1, false, '', undefined, true)
   expect(stressed.startsWith(calm)).toBe(true)
   const brows = [...stressed.slice(calm.length).matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/g)]
   expect(brows.length).toBe(4)
@@ -1923,6 +2026,9 @@ test('浅色终端屏幕、点击原地转身、蒸汽左右各一团、压缩�
     expect(+m[1]! + +m[2]!).toBeLessThanOrEqual(2.001)
     expect(+m[1]!).toBeGreaterThanOrEqual(1.3)
   }
+  // under a hat the same brows sit 5/3 lower: one more than the face, clear of the brim
+  const brow = stressed.slice(calm.length)
+  expect(clawdBody(true, 5, false, '', undefined, true)).toBe(clawdBody(false, 5, false, '', undefined, true) + `<g transform="translate(0 1.667)">${brow}</g>`)
 })
 
 
@@ -2042,7 +2148,7 @@ test('战报卡用的全尺寸装扮不变', () => {
   expect(topY(full(1, true))).toBeLessThan(-2.9)
 })
 
-test('节日手持物件：在细条内（y 0..10 格），不压到活动图标框；春节帽是黑色', () => {
+test('节日手持物件：在细条内（y 0..10 格），不压到活动图标框；春节帽是深紫黑', () => {
   const iconBottom = 1 / 3 + 7 * (2 / 3) // ACTIVITY_ICON_Y + 7 cells * (2/3)
   const items = [
     ['mood-lantern', new Date(2026, 1, 17, 12)],
@@ -2052,7 +2158,9 @@ test('节日手持物件：在细条内（y 0..10 格），不压到活动图标
   for (const [cls, at] of items) {
     const svg = bandSvgParts(EMPTY_BARS, false, 1100, 'zh', { level: 1, title: 't', mood: moodAt(at) }).clawd
     const group = svg.match(new RegExp(`<g class="${cls}" transform="translate\\(([\\d.]+) ([\\d.]+)\\)">(.*?)</g>`))!
-    const oy = +group[2]!
+    // under the Spring Festival hat the whole item sits lower, by a wrapper around it
+    const lowered = +(svg.match(new RegExp(`<g transform="translate\\(0 ([\\d.]+)\\)"><g class="${cls}"`))?.[1] ?? 0)
+    const oy = +group[2]! + lowered
     const ys: number[] = []
     for (const m of group[3]!.matchAll(/<rect [^>]*?\by="(-?[\d.]+)" width="[\d.]+" height="([\d.]+)"/g)) ys.push(+m[1]!, +m[1]! + +m[2]!)
     for (const m of group[3]!.matchAll(/<(?:circle|ellipse) [^>]*?cy="([\d.]+)" r(?:y)?="([\d.]+)"/g)) ys.push(+m[1]! - +m[2]!, +m[1]! + +m[2]!)
@@ -2060,7 +2168,7 @@ test('节日手持物件：在细条内（y 0..10 格），不压到活动图标
     expect(oy + Math.max(...ys)).toBeLessThanOrEqual(10)
   }
   const cap = clawdBody(false, 1, false, '', moodAt(new Date(2026, 1, 17, 12)), true)
-  expect(cap).toContain('fill="#1E1B1A"')
+  expect(cap).toContain('fill="#2F2A3A"')
 })
 
 test('圣诞节干活坐雪橇；额度告急、其他状态和其他日子都不坐', () => {
@@ -2423,6 +2531,8 @@ test('winter even days: snowboarding while working; odd days skate, 90%+ skates 
   for (const gone of ['skates', 'skating', 'sk-ice', 'sk-chip', 'class="shadow']) expect(even.clawd).not.toContain(gone)
   expect(even.clawd).not.toContain('class="scene sleigh"')
   expect(even.clawd).toContain('.clawd .pace{transform-box:view-box}')
+  // the scene is 48 wide, so the tool icon stays at its usual place, x 17 in Clawd units = 51px
+  expect(even.clawd).toContain('class="activity-icon terminal" transform="translate(17 ')
 
   const odd = parts(at(2027, 1, 15))
   expect(odd.clawd).toContain('skates')
@@ -2478,11 +2588,11 @@ test('summer days: surfing while working, any hour; holidays, 90%+ and the other
   for (const gone of ['skates', 'class="shadow', 'class="scene snowboard"', 'class="scene sleigh"']) expect(p.clawd).not.toContain(gone)
   expect(p.clawd.length).toBeLessThan(45000)
 
-  // juggling, the pen and the hourglass win; 90%+ is the plain stressed Clawd
+  // juggling, the pen and fishing win; 90%+ is the plain stressed Clawd
   expect(parts(at(2027, 7, 2), 3).clawd).toContain('class="scene juggle"')
   expect(parts(at(2027, 7, 2), 3).clawd).not.toContain(surf)
   expect(workingScene(true, false, { ...at(2027, 7, 2), reviewing: true } as never, 0)).toBe('review')
-  expect(workingScene(true, false, { ...at(2027, 7, 2), waiting: true } as never, 0)).toBe('hourglass')
+  expect(workingScene(true, false, { ...at(2027, 7, 2), waiting: true } as never, 0)).toBe('fishing')
   const hot = parts(at(2027, 7, 2), 0, { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00.000Z' } } } as never)
   expect(hot.clawd).toContain('class="sweat"')
   expect(hot.clawd).not.toContain(surf)
@@ -2736,17 +2846,18 @@ test('红笔：只有 workingScene 决定；排在万圣节之后、杂耍之前
   expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet(), undefined, { kind: 'idle' }, Date.now(), 0, false).clawd).not.toContain('class="scene review"')
 })
 
-test('沙漏：排在红笔之后、杂耍之前（万圣节的幽灵最优先），90% 以上不画，不穿冰鞋没有影子，.pace 只在这个场景里不走', () => {
+test('钓鱼：排在红笔之后、杂耍之前（万圣节的幽灵最优先），90% 以上不画，中号 Clawd 站着不走，只有这个场景图标右移', () => {
   const mood = (y: number, m: number, d: number) => moodAt(new Date(y, m - 1, d, 12))!
   const pet = (m = mood(2027, 7, 2), extra: object = {}) => ({ level: 5, title: 'Clawd Lv.5', mood: m, waiting: true as const, ...extra })
   const working = { kind: 'working', icon: 'terminal' } as Activity
-  const parts = (p?: ReturnType<typeof pet>, agents = 0, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS, activity: Activity | undefined = working) =>
-    bandSvgParts(bars, true, 1100, 'zh', p, undefined, activity, Date.now(), agents, false)
+  const parts = (p?: object, agents = 0, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS, activity: Activity | undefined = working) =>
+    bandSvgParts(bars, true, 1100, 'zh', p as never, undefined, activity, Date.now(), agents, false)
+  const iconAt = (svg: string) => Number(svg.match(/<g class="activity-icon \w+" transform="translate\((\d+) /)![1])
 
-  expect(workingScene(true, false, pet(), 0)).toBe('hourglass')
-  expect(workingScene(true, false, pet(), 3)).toBe('hourglass')
-  expect(workingScene(true, false, pet(mood(2027, 12, 25)), 0)).toBe('hourglass')
-  expect(workingScene(true, false, pet(mood(2027, 1, 4)), 0)).toBe('hourglass')
+  expect(workingScene(true, false, pet(), 0)).toBe('fishing')
+  expect(workingScene(true, false, pet(), 3)).toBe('fishing')
+  expect(workingScene(true, false, pet(mood(2027, 12, 25)), 0)).toBe('fishing')
+  expect(workingScene(true, false, pet(mood(2027, 1, 4)), 0)).toBe('fishing')
   expect(workingScene(true, false, pet(mood(2027, 7, 2), { reviewing: true }), 0)).toBe('review')
   expect(workingScene(true, false, pet(mood(2027, 10, 31), { halloween: true }), 0)).toBeUndefined()
   expect(workingScene(true, true, pet(), 0)).toBeUndefined()
@@ -2754,25 +2865,40 @@ test('沙漏：排在红笔之后、杂耍之前（万圣节的幽灵最优先�
   expect(workingScene(true, false, { ...pet(), waiting: undefined }, 2)).toBe('juggle')
 
   const p = parts(pet(), 3)
-  expect(p.clawd).toContain('class="scene hourglass"')
+  expect(p.clawd).toContain('class="scene fishing"')
   expect(p.clawd).not.toContain('class="scene juggle"')
   expect(p.clawd).not.toContain('class="shadow')
+  expect(p.clawd).not.toContain(clawdBody(false, 5, false, undefined, undefined, true))
   expect(p.clawd).toContain('.clawd.mini.working .pace{animation:none}')
-  expect(p.clawd).toContain('class="activity-icon terminal"')
   expect(p.clawd.length).toBeLessThan(45000)
-  const winter = parts(pet(mood(2027, 1, 5)))
-  expect(winter.clawd).not.toContain('skates')
+  // cell 19 = strip x 57, right of the scene and left of the badge, which stays at x 96 (81 from Clawd)
+  expect(iconAt(p.clawd)).toBe(19)
+  expect(p.clawd).toContain('<g class="agent-count"><rect x="96" y="16"')
+  expect(p.gauges).toBe(parts({ ...pet(), waiting: undefined }, 3).gauges)
+  expect(parts(pet(mood(2027, 1, 5))).clawd).not.toContain('skates')
   expect(parts(pet(mood(2027, 1, 6))).clawd).not.toContain('class="scene snowboard"')
   expect(parts(pet(mood(2027, 12, 25))).clawd).not.toContain('class="scene sleigh"')
-  const plain = parts({ ...pet(), waiting: undefined } as never, 2)
-  expect(plain.clawd).toContain('class="scene juggle"')
-  expect(plain.clawd).not.toContain('.clawd.mini.working .pace{animation:none}')
-  expect(plain.clawd).not.toContain('hg-s')
+
+  // every other picture keeps the icon at cell 17
+  for (const other of [
+    parts({ ...pet(), waiting: undefined }),
+    parts({ ...pet(), waiting: undefined }, 2),
+    parts(pet(mood(2027, 7, 2), { reviewing: true })),
+  ]) {
+    expect(iconAt(other.clawd)).toBe(17)
+    expect(other.clawd).not.toContain('fs-rod')
+  }
+  // juggling keeps pacing (the pen stands still by its own rule)
+  expect(parts({ ...pet(), waiting: undefined }, 2).clawd).not.toContain('.clawd.mini.working .pace{animation:none}')
   const hot = { from: null, to: { session: { percent: 95, resetsAt: '2099-01-01T00:00:00Z' }, weekly: { percent: 30, resetsAt: '2099-01-01T00:00:00Z' } } } as never
-  expect(parts(pet(), 0, hot).clawd).not.toContain('class="scene hourglass"')
-  expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet(), undefined, { kind: 'idle' }, Date.now(), 0, false).clawd).not.toContain('class="scene hourglass"')
+  expect(parts(pet(), 0, hot).clawd).not.toContain('class="scene fishing"')
+  expect(iconAt(parts(pet(), 0, hot).clawd)).toBe(17)
+  const halloween = parts(pet(mood(2027, 10, 31), { halloween: true })).clawd
+  expect(halloween).not.toContain('class="scene fishing"')
+  expect(iconAt(halloween)).toBe(17)
+  expect(bandSvgParts(EMPTY_BARS, false, 1100, 'zh', pet(), undefined, { kind: 'idle' }, Date.now(), 0, false).clawd).not.toContain('class="scene fishing"')
   // without the waiting flag the picture is the one every other test draws
-  expect(parts({ ...pet(), waiting: undefined } as never).clawd).toBe(parts({ level: 5, title: 'Clawd Lv.5', mood: mood(2027, 7, 2) } as never).clawd)
+  expect(parts({ ...pet(), waiting: undefined }).clawd).toBe(parts({ level: 5, title: 'Clawd Lv.5', mood: mood(2027, 7, 2) }).clawd)
 })
 
 // ───────── This is fine: flames at 98%+ of the 5-hour limit ─────────

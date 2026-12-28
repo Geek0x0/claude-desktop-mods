@@ -11,7 +11,9 @@ const bandSvg = (...args: Parameters<typeof bandSvgParts>) => {
   return gauges + clawd
 }
 
+// the report card and the strip draw different witch hats
 const WITCH = '#3B2A55'
+const STRIP_WITCH = '#4B3372'
 const PAIL = '#F28C28'
 const SPROUT = '#7BC163'
 const BARS: Bars = { from: null, to: { contextPercent: 20, contextTokens: 40000, contextWindow: 200000, session: { percent: 30 }, weekly: { percent: 40 } } }
@@ -26,20 +28,22 @@ test('万圣节：10 月 25 日到 11 月 1 日', () => {
 
 test('万圣节装扮：巫师帽替换等级帽子（Lv.2 小芽不画），领结照戴，手里拎南瓜桶', () => {
   const lv3 = bandSvg(BARS, false, 900, 'zh', pet(3))
-  expect(lv3).toContain(WITCH)
+  expect(lv3).toContain(STRIP_WITCH)
   expect(lv3).toContain('class="hw-pail"')
   expect(lv3).toContain('#B83238') // 领结
   expect(bandSvg(BARS, false, 900, 'zh', pet(2))).not.toContain(SPROUT)
   // 平时：还是小芽，没有帽子和桶
   const plain = bandSvg(BARS, false, 900, 'zh', { level: 2, title: 'Clawd Lv.2' })
   expect(plain).toContain(SPROUT)
-  expect(plain).not.toContain(WITCH)
+  expect(plain).not.toContain(STRIP_WITCH)
   expect(plain).not.toContain('class="hw-pail"')
 })
 
 test('万圣节 + 干活：披床单变幽灵', () => {
   const working = bandSvg(BARS, true, 900, 'zh', pet(1))
   expect(working).toContain('M2.6-.9Q8-2.4 13.4-.9')
+  // the brim is wider than the sheet: the hat is put away under it
+  expect(working).toContain('.mini.working .mood-hat.witch{display:none}')
   const plain = bandSvg(BARS, true, 900, 'zh', { level: 1, title: 'Clawd Lv.1' })
   expect(plain).not.toContain('M2.6-.9Q8-2.4 13.4-.9')
 })
@@ -82,7 +86,7 @@ test('不讨糖的时候：只有一层点击区，点一下还是空翻；干�
 test('收起的细条上也会讨糖', () => {
   const mini = bandSvg(BARS, false, 900, 'zh', pet(1, { askAgo: 0 }))
   expect(mini).toContain('hwtimer')
-  expect(mini).toContain(WITCH)
+  expect(mini).toContain(STRIP_WITCH)
 })
 
 test('战报卡：万圣节也戴巫师帽、拎桶', () => {
@@ -135,7 +139,7 @@ async function bandAfterTurn($: Harness[0], on: Harness[1], turn = TURN, now = O
 
 test('答完一轮（10 月 26 日）：等收起后开始讨糖，悬停提示点他给糖', { options: { language: 'zh' } }, async ($, on) => {
   const svg = await bandAfterTurn($, on)
-  expect(svg).toContain(WITCH)
+  expect(svg).toContain(STRIP_WITCH)
   // 刚答完：讨糖在 6 秒后开始（5 秒自动展开收起 + 1 秒）
   expect(svg).toContain('<animate id="hwtimer" attributeName="x" values="0;0" begin="6.00s" dur="12.00s"')
   expect(svg).toContain('<title>Clawd 想要糖果 🍬 点他一下给糖 · Clawd Lv.1')
@@ -143,7 +147,7 @@ test('答完一轮（10 月 26 日）：等收起后开始讨糖，悬停提示�
 
 test('不在万圣节（10 月 10 日）：不换装、不讨糖', { options: { language: 'zh' } }, async ($, on) => {
   const svg = await bandAfterTurn($, on, TURN, new Date(2026, 9, 10, 14).getTime())
-  expect(svg).not.toContain(WITCH)
+  expect(svg).not.toContain(STRIP_WITCH)
   expect(svg).not.toContain('hwtimer')
 })
 
@@ -153,12 +157,12 @@ test('答完一轮但被中断：不讨糖', { options: { language: 'zh' } }, as
 
 test('/config 里 seasonal = off：不换装、不讨糖', { options: { language: 'zh', seasonal: 'off' } }, async ($, on) => {
   const svg = await bandAfterTurn($, on)
-  expect(svg).not.toContain(WITCH)
+  expect(svg).not.toContain(STRIP_WITCH)
   expect(svg).not.toContain('hwtimer')
 })
 
 test('seasonal 现在是文本框：手打的 " OFF " 也算关掉', { options: { language: 'zh', seasonal: ' OFF ' } }, async ($, on) => {
   const svg = await bandAfterTurn($, on)
-  expect(svg).not.toContain(WITCH)
+  expect(svg).not.toContain(STRIP_WITCH)
   expect(svg).not.toContain('hwtimer')
 })
