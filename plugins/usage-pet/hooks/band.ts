@@ -43,7 +43,7 @@ const MINI_LAYOUT_W = MINI_W + MINI_WALK_X * MINI_U // 细条里 Clawd 最多向
 const ACTIVITY_ICON_X = 17
 const FISHING_ICON_X = 19 // 钓鱼场景比别的宽：图标右移到它的右边
 const REVIEW_ICON_X = 20 // 红笔的纸到 x 56（sprite 像素）：图标移到纸右边，仍在子代理徽章左边
-const ROCKET_ICON_X = 21 // 火箭场景宽到 x 61（sprite 像素）：图标移到它右边，仍在子代理徽章左边
+const ROCKET_ICON_X = 21 // 火箭场景宽到 x 61、合并旗子到 x 58（sprite 像素）：图标移到它右边，仍在子代理徽章左边
 const ACTIVITY_ICON_Y = 1 / 3
 const ACTIVITY_ICON_SIZE = 7
 const ACTIVITY_ICON_CELL = 2 / 3
@@ -757,7 +757,7 @@ export type WorkingScene = 'review' | 'fishing' | 'juggle' | 'sleigh' | 'snowboa
 const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, fishing: FISHING, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD, surf: SURF }
 const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, fishing: FISHING_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE, surf: SURF_STYLE }
 
-// 干活时换掉 Clawd 的场景（红笔、钓鱼、滑雪板和冲浪是中号，其余半尺寸），身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时钓鱼，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
+// 干活时换掉 Clawd 的场景（雪橇之外都是中号），身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时钓鱼，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
 export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: PetView | undefined, agents: number): WorkingScene | undefined =>
   !clawdWorking || isStressed
     ? undefined
@@ -791,11 +791,11 @@ function iceView(clawdWorking: boolean, pose: Activity['kind'] | undefined, pet:
   return { freezeMs: timer.remainMs }
 }
 
-// Reactions drawn as a scene instead of the plain Clawd (no shadow, no confetti): pushed and level-up at medium size, the rest half-size
+// Reactions drawn as a scene instead of the plain Clawd (no shadow, no confetti), all at medium size; `wide` ones reach past x 48
 const REACTION_SCENES: Partial<Record<ReactionKind, { svg: string; style: string; wide?: true }>> = {
   comeback: { svg: RAINBOW, style: RAINBOW_STYLE },
   pushed: { svg: ROCKET, style: ROCKET_STYLE, wide: true },
-  merged: { svg: MERGED, style: MERGED_STYLE },
+  merged: { svg: MERGED, style: MERGED_STYLE, wide: true },
   'level-up': { svg: CAKE, style: CAKE_STYLE, wide: true },
 }
 
@@ -830,7 +830,7 @@ function clawd(
   const calm = onFire
   const body = clawdBody(isStressed && !calm, pet?.level, isHalloween, candy?.pail, mood, true, skating)
   const kite = hasKite(mood, pose, isStressed, isHalloween, charging)
-  // 身子换成场景、中号或小号 Clawd 时没有帽子，脸和手里的东西都不下移
+  // 身子换成场景或中号 Clawd 时没有帽子，脸和手里的东西都不下移
   const drop = reactionScene || charging || kite || scene ? 0 : headDrop(pet?.level, isHalloween, mood)
   const sleepEyes = isSleeping ? lower(`<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>`, drop) : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
@@ -920,7 +920,7 @@ function clawd(
     `</g>` +
     (frozen ? '' : sweat) +
     held +
-    (activityIcon ? activityIconSvg(activityIcon, scene === 'fishing' ? FISHING_ICON_X : scene === 'review' ? REVIEW_ICON_X : reaction === 'pushed' ? ROCKET_ICON_X : undefined) : '') +
+    (activityIcon ? activityIconSvg(activityIcon, scene === 'fishing' ? FISHING_ICON_X : scene === 'review' ? REVIEW_ICON_X : reaction === 'pushed' || reaction === 'merged' ? ROCKET_ICON_X : undefined) : '') +
     `</g>` +
     (isDone ? doneSparklesSvg(moodEffects === GIFT) : '') +
     (isSleeping ? sleepZSvg() : '') +
@@ -956,6 +956,9 @@ const STYLE =
   `.clawd *{transform-box:fill-box}` +
   // The click flip mirrors about a fixed axis, not about the drawing's own left edge, which differs from scene to scene
   `.clawd .spin{transform-box:view-box;transform-origin:0 0}` +
+  // The walking turn (.pace mirrors about x 8) needs the same: what is drawn may be narrower than Clawd (a scene) or wider
+  // (the hidden pumpkin pail, the ice line), and an axis measured from that box would throw him sideways
+  `.clawd .pace{transform-box:view-box}` +
   // 像素矩形不做抗锯齿：呼吸、跳这些非整数缩放时边缘不发虚，相邻矩形之间也不露缝（圆角矩形除外）
   `.breath rect:not([rx]),.shadow rect{shape-rendering:crispEdges}` +
   // 动画不直接改 transform / opacity，而是改已注册的自定义属性（--tx/--ty 位移、--sx/--sy 缩放，单位是格；--r 旋转角度；--o 不透明度）：
@@ -1018,7 +1021,7 @@ const GAUGE_BASE_STYLE =
   `@media (prefers-color-scheme:light){#grad-ok stop+stop{stop-color:#EC9A78}#grad-calm stop{stop-color:#A8A59C}#grad-calm stop+stop{stop-color:#B4B1A8}#grad-warn stop+stop{stop-color:#F2B04E}#grad-danger stop+stop{stop-color:#F2705C}}`
 
 const MINI_CLAWD_STYLE =
-  // 转身绕 Clawd 自己的中心（离这一组左缘 8 格），不是连工具图标在内的整组中心：否则每次转身都会横跳一下，还会压到子代理徽章
+  // 转身绕 Clawd 自己的中心（x=8 格），不是连工具图标在内的整组中心：否则每次转身都会横跳一下，还会压到子代理徽章
   // The walk back turns round 1 unit short of x 0, or the mirrored tool icon would be cut off at the strip's left edge
   `.pace{transform-origin:8px 50%;transform:translateX(calc(var(--tx,0)*1px)) scaleX(var(--face,1))}.unflip{transform-origin:center;transform:scaleX(var(--face,1))}.mini.working .pace{animation:pace 3.2s ease-in-out infinite}` +
   `.mini.working .legA,.mini.working .legB{opacity:1}.mini.working .legA{animation:step .3s ease-in-out infinite alternate}.mini.working .legB{animation:step .3s ease-in-out .15s infinite alternate}` +
@@ -1572,8 +1575,6 @@ export function bandSvgParts(
     (charging ? CHARGE_STYLE : '') +
     (hasSkates(working, pet, scene) ? SKATES_STYLE : '') +
     (hasKite(mood, displayActivity?.kind, isStressed, pet?.halloween === true, charging) ? KITE_STYLE : '') +
-    // 场景可能画得比 Clawd 窄：转身的轴要按整张画布算（x=8 格），按内容框算会绕错位置、跳到一边
-    (scene ? '.clawd .pace{transform-box:view-box}' : '') +
     (scene ? SCENE_STYLES[scene] : '') +
     (ice ? ICE_STYLE : '') +
     (pet?.halloween ? HALLOWEEN_STYLE : '') +

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BELL, CAKE, CAKE_STYLE, happyMediumClawd, MEDIUM_CLAW, FISHING, FISHING_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_BODY, SMALL_PALETTE, mediumClawd, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SURF, SURF_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
+import { BELL, CAKE, CAKE_STYLE, happyMediumClawd, MEDIUM_CLAW, FISHING, FISHING_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_BOXES, FIRE_MAX_HEIGHT, FIRE_MAX_X, FIRE_MIN_X, FIRE_STYLE, FLOWERS, FLOWERS_MAX_HEIGHT, FLOWERS_MAX_X, FLOWERS_MIN_X, FLOWERS_STYLE, FRAMES_STYLE, GIFT, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE, ICE_SHATTER, ICE_STYLE, SLEIGH, JUGGLE, JUGGLE_STYLE, REVIEW, REVIEW_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, ROCKET, ROCKET_STYLE, SLEIGH_WIDTH, SMALL_PALETTE, mediumClawd, SNOWMAN, SNOWMAN_RIGHT, SKATE_CHIPS, SKATE_ICE, SNOWBOARD, SNOWBOARD_STYLE, SURF, SURF_STYLE, SKATES_STYLE, SNOWMAN_STYLE, framesSvg, skateSvg, spritePath } from './scenes'
 
 test('spritePath merges runs and groups by colour', () => {
   const svg = spritePath(['AA.B', 'A..B'], { A: '#111111', B: 'mood-gold' })
@@ -95,7 +95,7 @@ function measure(svg: string, style: string, skip: string[] = []) {
     return [Math.min(...vals), Math.max(...vals)] as const
   }
   const travel: Record<string, { x: readonly [number, number]; y: readonly [number, number] }> = {
-    jb: { x: range('jbx', 'tx'), y: range('jby', 'ty') },
+    jb: { x: range('jb', 'tx'), y: range('jb', 'ty') },
     jc: { x: [0, 0], y: range('jcy', 'ty') },
     rbh: { x: [0, 0], y: range('rbh', 'ty') },
     rbc: { x: [0, 0], y: range('rbc', 'ty') },
@@ -135,36 +135,62 @@ function measure(svg: string, style: string, skip: string[] = []) {
   return box
 }
 
+// Every painted cell of a piece of a scene, moved by (dx, dy)
+const cellsAt = (part: string, dx = 0, dy = 0) =>
+  paintedBoxes(part).flatMap(b => Array.from({ length: b.right - b.x }, (_, i) => ({ x: b.x + i + dx, y: b.y + dy, cls: b.cls })))
+// Clawd's own colours as they are, every other class with a fill in both themes
+function themed(svg: string, style: string) {
+  const [dark, light] = style.split('@media (prefers-color-scheme:light){')
+  for (const [, cls] of svg.matchAll(/<path class="([\w-]+)"/g)) {
+    expect(dark).toContain(`.${cls}{fill:`)
+    // the pale faces of the colour shared by both themes are the only ones allowed to stay
+    if (cls !== 'mg-w' && cls !== 'rb-r') expect(light).toContain(`.${cls}{fill:`)
+  }
+}
+
 test('JUGGLE stays inside x 0–48 and y 0–30 at every moment of the loop, and the range is measured from the art', () => {
   const box = measure(JUGGLE, JUGGLE_STYLE)
-  expect(box.x0).toBeGreaterThanOrEqual(0)
-  expect(box.x1).toBeLessThanOrEqual(48)
-  expect(box.y0).toBeGreaterThanOrEqual(0)
-  expect(box.y1).toBeLessThanOrEqual(30)
-  // the balls really do reach the top of the strip, so the check above would fail with a taller arc
-  expect(box.y0).toBeLessThan(4)
-  // the measurement can fail: a ball that travels further than the hands are apart is caught
-  expect(measure(JUGGLE, JUGGLE_STYLE.replace('50%{--tx:20}', '50%{--tx:40}')).x1).toBeGreaterThan(48)
+  // the raised claws and the balls: the left claw starts at x 8 but the balls swing wider
+  expect(box).toEqual({ x0: 7, x1: 41, y0: 0, y1: 30 })
+  // the measurement can fail: a ball thrown further or higher leaves the strip
+  expect(measure(JUGGLE, JUGGLE_STYLE.replace('--tx:29;', '--tx:49;')).x1).toBeGreaterThan(48)
+  expect(measure(JUGGLE, JUGGLE_STYLE.replace('--ty:-8}', '--ty:-20}')).y0).toBeLessThan(0)
   expect(JUGGLE.startsWith('<g class="scene juggle" transform="')).toBe(true)
   expect(JUGGLE_STYLE).toContain('.clawd .juggle{transform-box:view-box;transform-origin:0 0}')
+  themed(JUGGLE, JUGGLE_STYLE)
+  expect(JUGGLE).toContain(`<g transform="translate(8 10)">${spritePath(mediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>`)
 })
 
-test('SMALL_BODY is a plain front-facing Clawd of at most 24 × 16', () => {
-  expect(SMALL_BODY.length).toBeLessThanOrEqual(16)
-  expect(Math.max(...SMALL_BODY.map(r => r.length))).toBeLessThanOrEqual(24)
-  expect(SMALL_BODY.filter(r => r.includes('E')).length).toBeGreaterThan(0)
-  // four legs on the last row
-  expect((SMALL_BODY[SMALL_BODY.length - 1]!.match(/F+/g) ?? []).length).toBe(4)
-})
-
-test('JUGGLE rests with three balls at three separate points and one claw pose', () => {
-  const balls = [...JUGGLE.matchAll(/class="jb" style="--tx:([\d.-]+);--ty:([\d.-]+)/g)].map(m => `${m[1]},${m[2]}`)
+test('JUGGLE: at every step the three balls stay apart, under the top edge and off his eyes; at rest three points and one claw pose', () => {
+  const table = [...JUGGLE_STYLE.match(/@keyframes jb\{(.*?\})\}/)![1]!.matchAll(/([\d.]+)%\{--tx:(-?\d+);--ty:(-?\d+)\}/g)].map(m => [+m[2]!, +m[3]!] as const)
+  const steps = table.length - 1
+  expect(table[steps]).toEqual(table[0])
+  const ms = +/\.jb\{animation:jb (\d+)ms steps\(1,end\)/.exec(JUGGLE_STYLE)![1]!
+  const balls = [...JUGGLE.matchAll(/<g class="jb" style="--tx:(-?\d+);--ty:(-?\d+);animation-delay:-([\d.]+)ms"><g transform="translate\((\d+) (\d+)\)">(.*?)<\/g><\/g>/g)]
   expect(balls.length).toBe(3)
-  expect(new Set(balls).size).toBe(3)
-  // the way there and the way back have different heights, so two balls never merge into one when they cross
-  const [, there, back] = JUGGLE_STYLE.match(/@keyframes jby\{.*?25%\{--ty:-(\d+);.*?75%\{--ty:-(\d+);/)!
-  expect(+there! - +back!).toBeGreaterThanOrEqual(5)
-  expect((JUGGLE.match(/class="jc" style="--ty:-2/g) ?? []).length).toBe(2)
+  const head = mediumClawd(0, 0, [], []).join('\n').split('\n')
+  const eyes = new Set(head.flatMap((r, y) => [...r].flatMap((c, x) => (c === 'E' || c === 'W' ? [`${x + 8},${y + 10}`] : []))))
+  expect(eyes.size).toBe(30)
+  const at = (i: number, step: number) => {
+    const [, , , delay, x, y, art] = balls[i]!
+    const [tx, ty] = table[(step + Math.floor((+delay! / ms) * steps)) % steps]!
+
+    return cellsAt(art!, +x! + tx, +y! + ty)
+  }
+  for (let step = 0; step < steps; step++) {
+    const taken = new Set<string>()
+    for (let i = 0; i < 3; i++) for (const c of at(i, step)) {
+      expect(c.x >= 0 && c.x <= 47 && c.y >= 0 && c.y <= 29).toBe(true)
+      expect(eyes.has(`${c.x},${c.y}`)).toBe(false)
+      expect(taken.has(`${c.x},${c.y}`)).toBe(false)
+      taken.add(`${c.x},${c.y}`)
+    }
+  }
+  // the rest picture is frame 0 of the loop
+  const rest = balls.map(m => `${m[1]},${m[2]}`)
+  expect(new Set(rest).size).toBe(3)
+  balls.forEach((m, i) => expect(at(i, 0)).toEqual(cellsAt(m[6]!, +m[4]! + +m[1]!, +m[5]! + +m[2]!)))
+  expect((JUGGLE.match(/class="jc" style="--ty:0;/g) ?? []).length).toBe(2)
   expect(JUGGLE).not.toContain('class="fr"')
 })
 
@@ -482,21 +508,31 @@ test('SURF: island behind the wave and Clawd on the waterline, resting picture, 
   expect(ids(SURF).filter(n => n !== 'scene' && ids(SNOWBOARD).includes(n))).toEqual([])
 })
 
-test('RAINBOW stays inside x 0–48 and y 0–30 at every moment, hop and claws included, and the arch starts at the top of the strip', () => {
+test('RAINBOW stays inside x 0–48 and y 0–30 at every moment, bob and claws included, and the arch starts at the top of the strip', () => {
   const box = measure(RAINBOW, RAINBOW_STYLE)
-  expect(box.x0).toBe(0)
-  expect(box.x1).toBe(48)
-  expect(box.y0).toBe(0)
-  expect(box.y1).toBe(30)
+  expect(box).toEqual({ x0: 0, x1: 48, y0: 0, y1: 30 })
   // five bands of rainbow, the cloud and the sparkle classes all exist in the art and the style
   for (const cls of ['rb-r', 'rb-o', 'rb-y', 'rb-g', 'rb-b', 'rb-c', 'rb-c2']) {
     expect(RAINBOW).toContain(`class="${cls}"`)
     expect(RAINBOW_STYLE).toContain(`.${cls}{fill:`)
   }
-  // the measurement can fail: a higher hop or taller claws leave the strip, and a hop that is not a pixel or two is caught
-  expect(measure(RAINBOW, RAINBOW_STYLE.replace('50%,100%{--ty:-1}', '50%,100%{--ty:-20}')).y0).toBeLessThan(0)
+  themed(RAINBOW, RAINBOW_STYLE)
+  // the measurement can fail: a high jump or a long claw drop leaves the strip
+  expect(measure(RAINBOW, RAINBOW_STYLE.replace('50%,100%{--ty:1}', '50%,100%{--ty:-20}')).y0).toBeLessThan(0)
   expect(measure(RAINBOW, RAINBOW_STYLE.replace('to{--ty:1}', 'to{--ty:20}')).y1).toBeGreaterThan(30)
-  expect([...RAINBOW_STYLE.matchAll(/@keyframes rbh\{.*?--ty:(-?\d+)\}\}/g)].map(m => +m[1]!)).toEqual([-1])
+  // he only ducks: nothing of him rises into the bands over his head, so all five show there
+  expect([...RAINBOW_STYLE.matchAll(/@keyframes rbh\{.*?--ty:(-?\d+)\}\}/g)].map(m => +m[1]!)).toEqual([1])
+  const overHead = paintedBoxes(RAINBOW).filter(b => b.x <= 24 && b.right > 24 && b.y < 10)
+  expect(new Set(overHead.map(b => b.cls))).toEqual(new Set(['rb-r', 'rb-o', 'rb-y', 'rb-g', 'rb-b']))
+  expect(overHead.length).toBe(10)
+  expect(RAINBOW).toContain(spritePath(happyMediumClawd(0, 0, [], []).slice(0, 16), SMALL_PALETTE))
+  // his eyes (rows 14–16) are painted last there: no band, cloud or star covers them
+  const eyes = happyMediumClawd().flatMap((r, y) => [...r].flatMap((c, x) => (c === 'E' ? [{ x: x + 8, y: y + 10 }] : [])))
+  for (const e of eyes) for (const dy of [0, 1]) expect(cellsAt(RAINBOW).filter(c => c.x === e.x && c.y === e.y + dy).at(-1)!.cls).toMatch(/^#/)
+  // one cloud on each foot, mirror images about x 24
+  const cloud = paintedBoxes(RAINBOW).filter(b => b.cls === 'rb-c' || b.cls === 'rb-c2')
+  const key = (l: { x: number; y: number; right: number }[]) => l.map(b => `${b.x},${b.right},${b.y}`).sort()
+  expect(key(cloud)).toEqual(key(cloud.map(b => ({ x: 48 - b.right, right: 48 - b.x, y: b.y }))))
   expect(RAINBOW.startsWith('<g class="scene rainbow" transform="')).toBe(true)
   expect(RAINBOW_STYLE).toContain('.clawd .rainbow{transform-box:view-box;transform-origin:0 0}')
   // light mode colours for the pale cloud and the yellow
@@ -504,7 +540,7 @@ test('RAINBOW stays inside x 0–48 and y 0–30 at every moment, hop and claws 
   for (const name of RAINBOW_STYLE.match(/animation:(\w+)/g) ?? []) expect(RAINBOW_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
 })
 
-test('RAINBOW rests complete: Clawd on the ground with his claws up, every sparkle lit, and no confetti', () => {
+test('RAINBOW rests complete: Clawd standing with his claws up, every sparkle lit, and no confetti', () => {
   expect(RAINBOW_STYLE).toContain('@keyframes rbh{0%{--ty:0}')
   expect(RAINBOW_STYLE).toContain('@keyframes rbc{from{--ty:0}')
   expect(RAINBOW_STYLE).toContain('@keyframes rbs{0%{--o:1}')
@@ -579,24 +615,53 @@ test('ROCKET rests on the pad with its flame lit, claws on the button, no smoke 
   expect(ROCKET_STYLE).toContain('@media (prefers-color-scheme:light){.rk-w{fill:#D9E2EB}')
 })
 
-test('MERGED stays inside x 0–48 and y 0–30 at every moment, the plate inside y 0–14 even when it hops', () => {
+test('MERGED stays in y 0–30 and within reach of the mirrored strip at every moment, the flag right of Clawd and the confetti over his head', () => {
   const all = measure(MERGED, MERGED_STYLE)
-  expect(all.x0).toBeGreaterThanOrEqual(0)
-  expect(all.x1).toBeLessThanOrEqual(48)
-  expect(all.y0).toBeGreaterThanOrEqual(0)
-  expect(all.y1).toBeLessThanOrEqual(30)
-  // the plate (y 1–13 at rest) hops one pixel up and touches the top edge, so a higher hop is caught
-  const hop = +MERGED_STYLE.match(/@keyframes mgh\{0%\{--ty:0\}50%,100%\{--ty:(-\d+)\}/)![1]!
-  expect(hop).toBe(-1)
-  expect(all.y0).toBe(0)
-  // the measurement can fail: a higher hop, a wider sway and a longer fall are caught
-  expect(measure(MERGED, MERGED_STYLE.replace('50%,100%{--ty:-1}', '50%,100%{--ty:-3}')).y0).toBeLessThan(0)
-  expect(measure(MERGED, MERGED_STYLE.replace('35%{--tx:1}', '35%{--tx:20}')).x1).toBeGreaterThan(48)
-  expect(measure(MERGED, MERGED_STYLE.replace('--ty:13;', '--ty:30;')).y1).toBeGreaterThan(30)
+  expect(all).toEqual({ x0: 0, x1: 59, y0: 0, y1: 30 })
+  expect(all.x1).toBeLessThanOrEqual(MIRROR_LIMIT)
+  // the measurement can fail: a wider sway or a longer fall or a higher wave of the claw is caught
+  expect(measure(MERGED, MERGED_STYLE.replace('35%{--tx:1}', '35%{--tx:40}')).x1).toBeGreaterThan(59)
+  expect(measure(MERGED, MERGED_STYLE.replace('--ty:5;', '--ty:40;')).y1).toBeGreaterThan(30)
+  expect(measure(MERGED, MERGED_STYLE.replace('50%,100%{--ty:-2}', '50%,100%{--ty:-30}')).y0).toBeLessThan(0)
+  // confetti along its whole fall (--ty up to 5, --tx ±1): above his head (y 10), left of the pole (x 32)
+  const confetti = [...MERGED.matchAll(/<g class="mgf"[^>]*><g transform="translate\((\d+) (\d+)\)">/g)]
+  expect(confetti.length).toBe(6)
+  const travel = [...MERGED_STYLE.match(/@keyframes mgf\{(.*?\})\}/)![1]!.matchAll(/--ty:(\d+)/g)].map(m => +m[1]!)
+  for (const [, x, y] of confetti) {
+    expect(+x! - 1).toBeGreaterThanOrEqual(0)
+    expect(+x! + 2 + 1).toBeLessThan(32)
+    expect(+y! + 2 + Math.max(...travel)).toBeLessThanOrEqual(10)
+  }
+  expect(MERGED).toContain(`<g transform="translate(0 10)">${spritePath(happyMediumClawd(0, 8, [], MEDIUM_CLAW), SMALL_PALETTE)}</g>`)
   expect(MERGED.startsWith('<g class="scene merged" transform="')).toBe(true)
   expect(MERGED_STYLE).toContain('.clawd .merged{transform-box:view-box;transform-origin:0 0}')
   for (const name of MERGED_STYLE.match(/animation:(\w+)/g) ?? []) expect(MERGED_STYLE).toContain(`@keyframes ${name.slice(10)}{`)
   expect(MERGED_STYLE).not.toMatch(/@keyframes[^}]*\{[^}]*(?:[^-]transform|[^-]opacity):/)
+  themed(MERGED, MERGED_STYLE)
+})
+
+test('MERGED: four flag frames on the pole, each within x 63 with the whole icon inside the cloth; frame 0 is the rest picture', () => {
+  expect(MERGED_STYLE).toContain(FRAMES_STYLE(4))
+  expect((MERGED.match(/class="fr"/g) ?? []).length).toBe(4)
+  expect((MERGED.match(/--o:1/g) ?? []).length).toBe(1)
+  const frames = [...MERGED.matchAll(/<g class="fr"[^>]*>(.*?)<\/g>/g)].map(m => cellsAt(m[1]!, 34, 0))
+  expect(new Set(frames.map(f => JSON.stringify(f))).size).toBe(4)
+  const icon = frames.map(f => f.filter(c => c.cls === 'mg-w'))
+  for (const [i, cells] of frames.entries()) {
+    const cloth = new Set(cells.map(c => `${c.x},${c.y}`))
+    for (const c of cells) expect(c.x >= 34 && c.x <= 63 && c.y >= 0 && c.y <= 29).toBe(true)
+    expect(icon[i]!.length).toBe(icon[0]!.length)
+    expect(icon[i]!.length).toBeGreaterThan(50)
+    // purple (or more of the icon) on all eight sides: the icon never reaches the edge of the cloth
+    for (const c of icon[i]!) for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) expect(cloth.has(`${c.x + dx},${c.y + dy}`)).toBe(true)
+    // every column is 17 rows of cloth in one piece: the wave shifts columns, it does not tear them
+    for (let x = 35; x < 58; x++) {
+      const ys = cells.filter(c => c.x === x).map(c => c.y)
+      expect([ys.length, Math.max(...ys) - Math.min(...ys)]).toEqual([17, 16])
+    }
+  }
+  // the pole with its gold knob
+  expect(MERGED).toContain(`<g transform="translate(32 0)">${spritePath(['YY', 'YY', ...Array<string>(28).fill('QQ')], { Y: 'mg-y', Q: 'mg-q' })}</g>`)
 })
 
 test('CAKE: six pictures over a still cake, inside the strip even mirrored, medium Clawd never touching the plate, confetti never touching anything', () => {
@@ -680,61 +745,30 @@ test('CAKE: six pictures over a still cake, inside the strip even mirrored, medi
     for (const [, w] of d!.matchAll(/h(\d+)v1/g)) expect(+w!).toBeGreaterThanOrEqual(2)
 })
 
-test('MERGED rests with a symmetric plate held at its lower corners, a margin round the sign, and confetti that touches nothing', () => {
-  // paint every pixel of the resting picture (animations off): each cell lists everything painted on it
-  const grid = new Map<string, string[]>()
-  const stack: { dx: number; dy: number; confetti: boolean }[] = [{ dx: 0, dy: 0, confetti: false }]
-  for (const tag of MERGED.match(/<\/g>|<g [^>]*>|<path [^>]*>/g)!) {
-    const top = stack[stack.length - 1]!
-    if (tag === '</g>') stack.pop()
-    else if (tag.startsWith('<g')) {
-      const t = tag.match(/transform="translate\(([\d.-]+) ([\d.-]+)\)(?! scale)"/)
-      stack.push({ dx: top.dx + (t ? +t[1]! : 0), dy: top.dy + (t ? +t[2]! : 0), confetti: top.confetti || tag.includes('class="mgf"') })
-    } else {
-      const who = top.confetti ? 'confetti' : (tag.match(/class="([\w-]+)"/)?.[1] ?? 'clawd')
-      for (const [, x, y, w] of tag.match(/d="([^"]*)"/)![1]!.matchAll(/M(\d+) (\d+)h(\d+)v1/g)) {
-        for (let i = 0; i < +w!; i++) {
-          const key = `${top.dx + +x! + i},${top.dy + +y!}`
-          grid.set(key, [...(grid.get(key) ?? []), who])
-        }
-      }
-    }
-  }
-  const cells = (kind: string) => [...grid].filter(([, v]) => v.includes(kind)).map(([k]) => k.split(',').map(Number) as [number, number])
-  const at = (x: number, y: number) => grid.get(`${x},${y}`) ?? []
-  // only the sign over its plate shares a pixel: Clawd, claws, plate and confetti never overlap
-  for (const v of grid.values()) expect(v.length === 1 || (v.length === 2 && v[0] === 'mg-p' && v[1] === 'mg-w')).toBe(true)
-  // the plate: x 12–35, y 1–13 with its four corners cut, symmetric about x=24, the last row darker
-  const plate = [...cells('mg-p'), ...cells('mg-d')]
-  const xs = plate.map(p => p[0]), ys = plate.map(p => p[1])
-  expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([12, 35, 1, 13])
-  expect(plate.length).toBe(24 * 13 - 4)
-  for (const [x, y] of plate) expect(plate.some(p => p[0] === 47 - x && p[1] === y)).toBe(true)
-  for (const [x, y] of [[12, 1], [35, 1], [12, 13], [35, 13]]) expect(plate.some(p => p[0] === x && p[1] === y)).toBe(false)
-  expect(cells('mg-d').every(p => p[1] === 13)).toBe(true)
-  // the sign is near-white, 10 wide and 10 high, centred, with at least one purple pixel all round it
-  const sign = cells('mg-w')
-  const [sx0, sx1] = [Math.min(...sign.map(p => p[0])), Math.max(...sign.map(p => p[0]))]
-  const [sy0, sy1] = [Math.min(...sign.map(p => p[1])), Math.max(...sign.map(p => p[1]))]
-  expect([sx0, sx1, sy0, sy1]).toEqual([19, 28, 2, 11])
-  expect(sx0 - 12).toBe(35 - sx1)
-  for (let x = sx0 - 1; x <= sx1 + 1; x++) for (const y of [sy0 - 1, sy1 + 1]) expect(at(x, y)).toEqual(['mg-p'])
-  for (let y = sy0 - 1; y <= sy1 + 1; y++) for (const x of [sx0 - 1, sx1 + 1]) expect(at(x, y)).toEqual(['mg-p'])
-  // both claws touch the plate's lower edge at its two corners, and stand beside the body
-  const claws = cells('clawd').filter(p => p[1] === 14)
-  expect(claws.map(p => p[0]).sort((a, b) => a - b)).toEqual([12, 13, 14, 33, 34, 35])
-  for (const x of [13, 14, 33, 34]) expect(at(x, 13)).toEqual(['mg-d'])
-  expect(Math.max(...cells('clawd').filter(p => p[0] < 15).map(p => p[1]))).toBe(17)
-  // confetti: six pieces beside the plate (with their sway still clear of it), never the plate's purple
-  const pieces = cells('confetti')
-  expect(pieces.length).toBe(6 * 4)
-  for (const [x] of pieces) expect(x <= 10 || x >= 37).toBe(true)
-  expect(MERGED.match(/<g class="mgf"/g)!.length).toBe(6)
-  for (const group of MERGED.split('<g class="mgf"').slice(1)) expect(group.slice(0, 200)).not.toMatch(/class="mg-[pdw]"/)
-  // purple with a darker light mode, near-white sign, and everything fully visible when animation is off
+test('MERGED: the right claw holds the pole, the claws never reach his eyes, and confetti touches nothing on its whole fall', () => {
+  const rest = cellsAt(MERGED)
+  const confettiParts = [...MERGED.matchAll(/<g class="mgf"[^>]*>(.*?)<\/g><\/g>/g)].map(m => cellsAt(`${m[1]}</g>`))
+  expect(confettiParts.length).toBe(6)
+  // everything that is not confetti: the pole, all four flag frames, Clawd, and the raised left claw at both ends of its wave
+  const still = cellsAt(MERGED.replace(/<g class="mgf".*?<\/g><\/g>/g, ''))
+  const raised = cellsAt(spritePath(MEDIUM_CLAW, SMALL_PALETTE), 0, 16 - 2)
+  const frames = [...MERGED.matchAll(/<g class="fr"[^>]*>(.*?)<\/g>/g)].flatMap(m => cellsAt(m[1]!, 34, 0))
+  const taken = new Set([...still, ...raised, ...frames].map(c => `${c.x},${c.y}`))
+  for (const piece of confettiParts)
+    for (const c of piece) for (const tx of [-1, 0, 1]) for (let ty = 0; ty <= 5; ty++) expect(taken.has(`${c.x + tx},${c.y + ty}`)).toBe(false)
+  // the last thing painted at a pole cell beside his right side is the claw, reaching past the body to hold it
+  for (const x of [32, 33]) for (let y = 18; y <= 22; y++) expect(rest.filter(c => c.x === x && c.y === y).at(-1)!.cls).toMatch(/^#/)
+  // eyes (curved, rows 14–16) are painted and nothing lands on them
+  const eyes = happyMediumClawd().flatMap((r, y) => [...r].flatMap((c, x) => (c === 'E' ? [{ x, y: y + 10 }] : [])))
+  expect(eyes.length).toBeGreaterThan(10)
+  for (const e of eyes) expect([...rest, ...raised].filter(c => c.x === e.x && c.y === e.y).map(c => c.cls)).toEqual(['#231511'])
+  // confetti is never the flag's purple or the icon's white
+  for (const piece of confettiParts) for (const c of piece) expect(['mg-p', 'mg-d', 'mg-w']).not.toContain(c.cls)
+  // purple with a darker light mode, and confetti fully visible when animation is off
   expect(MERGED_STYLE).toContain('@media (prefers-color-scheme:light){.mg-p{fill:#8250DF}')
-  for (const cls of ['mg-p', 'mg-d', 'mg-g', 'mg-y']) expect(MERGED_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
+  for (const cls of ['mg-p', 'mg-d', 'mg-g', 'mg-y', 'mg-q']) expect(MERGED_STYLE.match(new RegExp(`\\.${cls}\\{fill:`, 'g'))!.length).toBe(2)
   expect(MERGED_STYLE).toContain('@keyframes mgf{0%{--ty:0;--tx:0;--o:1}')
+  expect(MERGED_STYLE).toContain('.mgf{opacity:var(--o,1)}')
   expect(MERGED).not.toContain('class="reaction-confetti"')
 })
 

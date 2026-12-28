@@ -2455,7 +2455,7 @@ test('灯泡：干活且没有工具在跑时顶替工具图标，工具来了�
   expect(svg(true, undefined, 110)).not.toContain(bulb)
 })
 
-test('两个以上子代理时小号 Clawd 杂耍；只有 workingScene 一处决定，万圣节、告急、空闲都不杂耍', () => {
+test('两个以上子代理时中号 Clawd 杂耍；只有 workingScene 一处决定，万圣节、告急、空闲都不杂耍', () => {
   const at = (y: number, m: number, d: number) => ({ level: 5, title: 'Clawd Lv.5', mood: moodAt(new Date(y, m - 1, d, 12))! })
   const working = { kind: 'working', icon: 'terminal' } as Activity
   const parts = (agents: number, pet?: ReturnType<typeof at>, activity: Activity | undefined = working, isWorking = true, bars: Parameters<typeof bandSvgParts>[0] = EMPTY_BARS) =>
@@ -2671,7 +2671,7 @@ test('秋日风筝：非节日的秋天 10:00–16:00 空闲时中号 Clawd 放�
   expect(frozen).toContain(flyer)
 })
 
-test('彩虹：comeback 反应画半尺寸彩虹和对勾，没有彩纸；test-pass 和 90%+ 仍是原来的画面', () => {
+test('彩虹：comeback 反应画中号彩虹场景和对勾，没有彩纸；test-pass 和 90%+ 仍是原来的画面', () => {
   const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const draw = (reaction: 'comeback' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
     bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
@@ -2749,7 +2749,7 @@ test('火箭：pushed 反应画中号火箭场景和右移的对勾，没有彩�
   expect(hot).toBe(draw('test-pass', { percent: 95 }))
 })
 
-test('合并：merged 反应画半尺寸合并标志和对勾，自带彩纸；90%+ 画成普通的 test-pass，不串别的场景', () => {
+test('合并：merged 反应画中号合并旗子和右移的对勾，自带彩纸；90%+ 画成普通的 test-pass，不串别的场景', () => {
   const bars = (percent: number) => ({ from: null, to: { session: { percent, resetsAt: '2099-01-01T00:00:00.000Z' } } }) as unknown as typeof EMPTY_BARS
   const draw = (reaction: 'comeback' | 'pushed' | 'merged' | 'test-pass', opts: { percent?: number; mood?: Date; halloween?: boolean; agents?: number } = {}) =>
     bandSvgParts(opts.percent ? bars(opts.percent) : EMPTY_BARS, false, 1100, 'zh',
@@ -2762,7 +2762,12 @@ test('合并：merged 反应画半尺寸合并标志和对勾，自带彩纸；9
     expect(out).toContain('@keyframes mgh')
     expect(out).not.toContain('class="scene rocket"')
     expect(out).not.toContain('class="scene rainbow"')
-    expect(out).toContain('class="activity-icon check"')
+    // the flag reaches sprite x 58: the icon starts right of it and ends before the subagent badge at strip x 96
+    expect(out).toContain('<g class="activity-icon check" transform="translate(21 ')
+    expect(21 * MINI_U).toBeGreaterThan(59)
+    expect(MINI_X + (21 + 7 * (2 / 3)) * MINI_U).toBeLessThanOrEqual(96)
+    // on hover only the heart left of him: the other two would sit on the flag
+    expect(out.match(/class="heart"/g)!.length).toBe(1)
     expect(out).not.toContain('class="reaction-confetti"')
     expect(out).not.toContain('class="breath"')
     expect(out).not.toContain('class="shadow')
@@ -3243,11 +3248,25 @@ test('click flip: the mirror has a fixed axis, so every drawing turns in place',
     expect(Math.abs(shift(svg) - 32 / 3) * 3).toBeLessThan(1)
 })
 
-test('hover hearts: only the left one while fishing or flying the kite', () => {
+test('walk: the turn mirrors about a fixed axis with or without a scene', () => {
+  // the hidden pumpkin pail and the ice line widen the fill-box, so the box would move the axis
+  const states = [
+    stripClawd(),
+    stripClawd({ activity: WORKING, pet: { halloween: true } }),
+    stripClawd({ activity: WORKING, date: new Date(2027, 0, 15, 12) }),
+    stripClawd({ activity: WORKING, date: SNOWBOARD_DAY }),
+  ]
+  expect(states[2]).toContain('class="skates"')
+  for (const svg of states) expect(svg.split('.clawd .pace{transform-box:view-box}').length).toBe(2)
+})
+
+test('hover hearts: only the left one while fishing, flying the kite or waving the merged flag', () => {
   const hearts = (svg: string) => [...svg.matchAll(/<g transform="translate\((-?[\d.]+) [\d.]+\) scale\(\.75\)"><path class="heart"/g)].map(m => +m[1]!)
   for (const svg of [
     stripClawd({ activity: WORKING, pet: { waiting: true } }),
     stripClawd({ date: KITE_DAY }),
+    // the merged flag reaches into the space of the right two
+    stripClawd({ activity: { kind: 'reaction', reaction: 'merged' } }),
   ]) expect(hearts(svg)).toEqual([-2.4])
   for (const svg of [
     stripClawd(),
@@ -3256,7 +3275,6 @@ test('hover hearts: only the left one while fishing or flying the kite', () => {
     stripClawd({ activity: WORKING, date: SUMMER_DAY }),
     stripClawd({ activity: WORKING, date: CHRISTMAS_EVE }),
     stripClawd({ activity: { kind: 'reaction', reaction: 'comeback' } }),
-    stripClawd({ activity: { kind: 'reaction', reaction: 'merged' } }),
   ]) expect(hearts(svg).length).toBe(3)
 })
 

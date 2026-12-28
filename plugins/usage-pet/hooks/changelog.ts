@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.16.0',
+    notes: {
+      zh: ['杂耍、彩虹和 PR 已合并三个场景改用中号的 Clawd 重画：杂耍的三个球在他头顶上方抛接，彩虹在他身后，合并牌子换成一面挥动的旗子，对勾图标右移让出位置；出现的时机、时长和优先级不变', '万圣节干活时，趁 Clawd 走到左端点他，工具图标不再伸出细条左缘'],
+      en: ['Juggling, the rainbow and PR merged redrawn with a medium-size Clawd: he juggles the three balls over his head, the rainbow arches behind him, and the merge sign is now a waving flag, with the check icon moved right to make room; when they show, for how long and what they take priority over are unchanged', 'At Halloween, clicking Clawd at the left end while he works no longer pushes the tool icon past the left edge of the strip'],
+    },
+  },
+  {
     version: '2.15.1',
     notes: {
       zh: ['点 Clawd 时他原地转身：放风筝、充电、杂耍等场景不再横着跳开，风筝线和充电线也不会横在身上', '钓鱼和放风筝时悬停只冒左边一颗爱心，右边两颗不再盖住工具图标和风筝线', '干活时 Clawd 走回左端，工具图标不再被细条左缘切掉一截'],

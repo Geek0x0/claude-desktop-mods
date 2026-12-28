@@ -253,28 +253,11 @@ export const SCENE_STYLE =
   `.sleigh-gold{fill:#F2C14E}.sleigh-sack{fill:#B98A55}.sleigh-rein{fill:#D9B27A}.sleigh-white{fill:#F4F2EC}.deer{fill:#A9743F}.deer-dk{fill:#7A5230}.deer-antler{fill:#E8CF9A}` +
   `@media (prefers-color-scheme:light){.sleigh-gold{fill:#B07A1E}.sleigh-sack{fill:#8A6638}.sleigh-rein{fill:#7A5230}.sleigh-white{fill:#514E47}.deer{fill:#7A4E26}.deer-dk{fill:#5A3818}.deer-antler{fill:#8A6A3A}}`
 
-// ───────── 小号 Clawd（半尺寸场景共用）与杂耍 ─────────
-// 24 × 15 个 sprite 像素：正面、宽身子、两只眼睛、两侧各一只钳子、四条腿，脚踩在最后一行。顶上留两行给举起的钳子 / 帽子
+// Clawd 场景共用的配色
 export const SMALL_PALETTE: Palette = { O: '#D97757', H: '#E99B80', D: '#BC6448', E: '#231511', W: '#F6E7DC', L: '#B9644A', F: '#A8553C' }
-const SMALL_LEGS = '.....LL.LL....LL.LL.....'
-/** 不带钳子的身子；两侧各 3 列（x 0–2 和 21–23）留给钳子 */
-export const SMALL_BODY = [
-  ...Array<string>(2).fill('.'.repeat(24)),
-  '...HHHHHHHHHHHHHHHHHH...',
-  '...OOOOOOOOOOOOOOOOOO...',
-  '...OOOWEOOOOOOOOWEOOO...',
-  ...Array<string>(2).fill('...OOOEEOOOOOOOOEEOOO...'),
-  ...Array<string>(3).fill('...OOOOOOOOOOOOOOOOOO...'),
-  ...Array<string>(2).fill('...DDDDDDDDDDDDDDDDDD...'),
-  SMALL_LEGS,
-  SMALL_LEGS,
-  SMALL_LEGS.replaceAll('L', 'F'),
-]
-/** 一只钳子（3 宽 4 高）；每个场景可以换成别的样子 */
-export const SMALL_CLAW = ['HHH', 'OOO', 'OOO', 'DDD']
 
-// ───────── 中号 Clawd（红笔、钓鱼、风筝、充电、滑雪板和冲浪等用） ─────────
-// 32 × 20 个 sprite 像素：身子 24 宽，两侧钳子各 4 宽，四条 3 宽的腿踩在最后一行；配色和小号一样
+// ───────── 中号 Clawd（场景里的 Clawd 都是这一号） ─────────
+// 32 × 20 个 sprite 像素：正面、身子 24 宽、两只眼睛，两侧钳子各 4 宽，四条 3 宽的腿踩在最后一行
 const MEDIUM_LEGS = '......LLL.LLL......LLL.LLL......'
 /** 不带钳子的身子；两侧各 4 列（x 0–3 和 28–31）留给钳子。眼睛 3 × 5，带 2 × 2 的高光 */
 const MEDIUM_BODY = [
@@ -303,40 +286,44 @@ export const happyMediumClawd = (...args: Parameters<typeof mediumClawd>): strin
     y < 3 || y > 7 ? row : [...row.replace(/[WE]/g, 'O')].map((c, x) => (MEDIUM_HAPPY_EYES[y]?.includes(x) ? 'E' : c)).join(''),
   )
 
-// 一个循环 1.2 秒：三个球在两只钳子间交替抛接，每 0.2 秒有一次抛出，每只钳子每 0.4 秒抛一次
+/** 一只单独会动的中号钳子，(x, y) 是左上角 */
+const mediumClawAt = (attrs: string, x: number, y: number) =>
+  `<g ${attrs}><g transform="translate(${x} ${y})">${spritePath(MEDIUM_CLAW, SMALL_PALETTE)}</g></g>`
+
+// ───────── 杂耍：两个以上子代理时，中号 Clawd 在头顶上方抛三个球 ─────────
+// 48 宽、从 y=0 起：Clawd 在正中（x 8–39，身子 y 10–29），两只钳子举着随抛接上下。
+// 一个循环 1.2 秒：三个球在两只钳子间交替抛接，每 0.2 秒有一次抛出，每只钳子每 0.4 秒抛一次。
+// 球走整像素、每 25 毫秒一步：高弧去、低弧回。头顶只有 10 像素，低弧要擦过头顶两行（到不了眼睛），两条弧上的球才不会叠在一起
 const JG_MS = 1200
-const JG_HAND = 20 // 两边球心的水平距离
-const JG_RISE = [12, 6] as const // 去程、回程的弧顶比钳子高多少：一高一低，两个球交错时才不会叠在一起；球顶最高到 y=0
+const JG_STEPS = 48
+const JG_X = 7 // 左手处球的左缘；右手处是它关于 x=24 的镜像
+const JG_Y = 8 // 钳子处球的顶边
+const JG_HAND = 29 // 两手之间球走的水平距离
+const JG_RISE = [8, 2] as const // 去程、回程的弧顶比钳子高多少；去程球顶到 y=0
 const JG_START = 100 // 循环开始时第 0 个球已经飞出的毫秒数：开场就是三个球分散在弧上
-const JG_BALL = ['.BB.', 'BHBB', 'BBBB', '.BB.']
+const JG_BALL = ['.BBB.', 'BHHBB', 'BHBBB', 'BBBBB', '.BBB.']
 const JG_BALLS: Palette[] = [{ B: '#E5484D', H: '#FF9A9E' }, { B: '#3B8EEA', H: '#9ACBFF' }, { B: 'jg-y', H: 'jg-yh' }]
 const jgLocal = (k: number) => (JG_START - (k * JG_MS) / 3 + JG_MS) % JG_MS
-/** 球在循环里 ms 处相对钳子位置的偏移：前半程左 → 右，后半程右 → 左 */
+/** 球在循环里 ms 处相对左手位置的偏移：前半程左 → 右，后半程右 → 左 */
 const jgAt = (ms: number): [number, number] => {
+  const out = ms < JG_MS / 2
   const f = (ms % (JG_MS / 2)) / (JG_MS / 2)
-  const x = (ms < JG_MS / 2 ? f : 1 - f) * JG_HAND
 
-  return [+x.toFixed(2), +(-JG_RISE[ms < JG_MS / 2 ? 0 : 1] * 4 * f * (1 - f)).toFixed(2)]
+  return [Math.round((out ? f : 1 - f) * JG_HAND), 0 - Math.round(JG_RISE[out ? 0 : 1] * 4 * f * (1 - f))]
 }
-const JG_CLAW_UP = -4
 
-// 小号 Clawd 在场景正中（x 12–36），脚落在细条下沿；球在他头顶上方划弧，整个场景 48 宽、从 y=0 起
-const JG_X = 12
-const JG_Y = 30 - SMALL_BODY.length
 export const JUGGLE =
   `<g class="scene juggle" transform="${atPx(0, 0)}">` +
-  `<g transform="translate(${JG_X} ${JG_Y})">${spritePath(SMALL_BODY, SMALL_PALETTE)}` +
-  // 钳子随抛接上下：左钳在循环开始前 0.1 秒抛过，右钳在开始后 0.1 秒抛
-  [0, 21].map((x, i) =>
-    `<g class="jc" style="--ty:-2;animation-delay:-${i ? JG_MS / 3 - JG_START : JG_START}ms"><g transform="translate(${x} 5)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g>`,
-  ).join('') +
-  `</g>` +
+  `<g transform="translate(8 10)">${spritePath(mediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>` +
+  // 左钳在循环开始前 0.1 秒抛过，右钳在开始后 0.1 秒抛
+  [8, 36].map((x, i) => mediumClawAt(`class="jc" style="--ty:0;animation-delay:-${i ? JG_MS / 3 - JG_START : JG_START}ms"`, x, 13)).join('') +
   JG_BALLS.map((pal, k) => {
     const [tx, ty] = jgAt(jgLocal(k))
 
+    // 延时停在这一步的正中，取整不会落到上一步
     return (
-      `<g class="jb" style="--tx:${tx};--ty:${ty};animation-delay:-${jgLocal(k)}ms">` +
-      `<g transform="translate(${JG_X} ${JG_Y - 3})">${spritePath(JG_BALL, pal)}</g></g>`
+      `<g class="jb" style="--tx:${tx};--ty:${ty};animation-delay:-${jgLocal(k) + JG_MS / JG_STEPS / 2}ms">` +
+      `<g transform="translate(${JG_X} ${JG_Y})">${spritePath(JG_BALL, pal)}</g></g>`
     )
   }).join('') +
   `</g>`
@@ -345,12 +332,16 @@ export const JUGGLE_STYLE =
   `.clawd .juggle{transform-box:view-box;transform-origin:0 0}.juggle,.juggle *{shape-rendering:crispEdges}` +
   `.jg-y{fill:#F2C14E}.jg-yh{fill:#FFE59A}@media (prefers-color-scheme:light){.jg-y{fill:#C98A0A}.jg-yh{fill:#F0C45A}}` +
   `.jb,.jc{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}` +
-  `.jb{animation:jbx ${JG_MS}ms linear infinite,jby ${JG_MS}ms infinite}` +
+  `.jb{animation:jb ${JG_MS}ms steps(1,end) infinite}` +
   `.jc{animation:jcy ${JG_MS / 3}ms ease-in-out infinite}` +
-  `@keyframes jbx{0%,100%{--tx:0}50%{--tx:${JG_HAND}}}` +
-  // 上升减速、下落加速：两段抛物线
-  `@keyframes jby{0%,50%,100%{--ty:0;animation-timing-function:cubic-bezier(.5,1,.89,1)}25%{--ty:-${JG_RISE[0]};animation-timing-function:cubic-bezier(.11,0,.5,0)}75%{--ty:-${JG_RISE[1]};animation-timing-function:cubic-bezier(.11,0,.5,0)}}` +
-  `@keyframes jcy{0%,100%{--ty:${JG_CLAW_UP}}50%{--ty:0}}`
+  `@keyframes jb{` +
+  Array.from({ length: JG_STEPS + 1 }, (_, i) => {
+    const [tx, ty] = jgAt(((i % JG_STEPS) * JG_MS) / JG_STEPS)
+
+    return `${+((i * 100) / JG_STEPS).toFixed(3)}%{--tx:${tx};--ty:${ty}}`
+  }).join('') +
+  `}` +
+  `@keyframes jcy{0%,100%{--ty:-1}50%{--ty:2}}`
 
 // ───────── 滑雪板：冬天偶数日干活时，中号 Clawd 在雪坡上滑 ─────────
 // 48 宽的场景：他往右滑（板头在右，雪沫在左），整张画布被 .pace 绕 x=24 镜像时坡也跟着翻，所以坡画在场景里：向前下坡一级一级降 1 像素。
@@ -401,9 +392,6 @@ const boardCell = (x: number, y: number) =>
 /** 48 列的逐格画：第 y0 到 y1-1 行 */
 const cellRows = (cell: (x: number, y: number) => string, y0: number, y1: number) =>
   Array.from({ length: y1 - y0 }, (_, i) => Array.from({ length: 48 }, (_, x) => cell(x, y0 + i)).join(''))
-/** 一只单独会动的中号钳子，(x, y) 是左上角 */
-const mediumClawAt = (attrs: string, x: number, y: number) =>
-  `<g ${attrs}><g transform="translate(${x} ${y})">${spritePath(MEDIUM_CLAW, SMALL_PALETTE)}</g></g>`
 /** 身后经过的东西（松树、小岛）：按整像素从画面右外走到左外。延时停在静止位置 rest 那一步的正中 */
 const passDelay = (rest: number, width: number, ms: number) => +(((48 - rest + 0.5) * ms) / (48 + width)).toFixed(1)
 const passKeyframes = (name: string, width: number) => `@keyframes ${name}{0%{--tx:48}100%{--tx:-${width}}}`
@@ -568,18 +556,19 @@ export const SURF_STYLE =
   `@keyframes sfc{0%,100%{--ty:0}50%{--ty:-2}}@keyframes sfd{0%,100%{--ty:0}50%{--ty:2}}` +
   `@keyframes sfs0{0%,100%{--o:1}50%{--o:0}}@keyframes sfs1{0%,100%{--o:0}50%{--o:1}}`
 
-// ───────── 彩虹：主对话的测试在失败之后通过时，小号 Clawd 在彩虹下庆祝 ─────────
-// 48 宽、从 y=0 起：五道 2 像素宽的色带，顶部是半椭圆（宽 24、高 15），往下是竖直的两条腿，每只脚踩一朵云。
-// 小号 Clawd（x 12–36）站在拱门里，钳子举着；内圈宽 28，顶在 y=10，他最高（跳起来时）到 y=14。彩虹一开始就是完整的，只有 Clawd 和几颗星星在动
+// ───────── 彩虹：主对话的测试在失败之后通过时，中号 Clawd 在彩虹前庆祝 ─────────
+// 48 宽、从 y=0 起：五道 2 像素宽的色带，顶部是半椭圆（宽 24、高 20），往下是竖直的两条腿，每只脚踩一朵云。
+// 中号 Clawd（x 8–39）在彩虹前面，头顶 y=10 正好在内圈下面；他只往下蹲 1 像素（腿不动），不盖住头顶的色带。
+// 彩虹一开始就是完整的，只有 Clawd 和几颗星星在动
 const RB_KEYS = 'ROYGB'
 const RB_PALETTE: Palette = { R: 'rb-r', O: 'rb-o', Y: 'rb-y', G: 'rb-g', B: 'rb-b', C: 'rb-c', c: 'rb-c2', S: 'rb-y' }
 /** 像素 (x, y) 在第 k 道椭圆（每道往里收 2 像素）里吗 */
 const rbIn = (k: number, x: number, y: number) => {
   const dx = Math.abs(x + 0.5 - 24)
   const rx = 24 - 2 * k
-  if (y + 0.5 >= 15) return y < 27 && dx < rx
+  if (y + 0.5 >= 20) return y < 27 && dx < rx
 
-  return (dx / rx) ** 2 + ((y + 0.5 - 15) / (15 - 2 * k)) ** 2 < 1
+  return (dx / rx) ** 2 + ((y + 0.5 - 20) / (20 - 2 * k)) ** 2 < 1
 }
 const RB_ARCH = Array.from({ length: 27 }, (_, y) =>
   Array.from({ length: 48 }, (_, x) => {
@@ -589,9 +578,7 @@ const RB_ARCH = Array.from({ length: 27 }, (_, y) =>
   }).join(''),
 )
 const RB_CLOUD = ['....CCC....', '..CCCCCCCC.', '.CCCCCCCCCC', 'CCCCCCCCCCC', '.ccccccccc.']
-const rbEyes = (cols: number[]) => '...' + Array.from({ length: 18 }, (_, i) => (cols.includes(i + 3) ? 'E' : 'O')).join('') + '...'
-/** 小号 Clawd，眼睛是弯弯的笑眼 */
-const RB_BODY = SMALL_BODY.map((row, y) => (y === 4 ? rbEyes([6, 7, 16, 17]) : y === 5 ? rbEyes([5, 8, 15, 18]) : y === 6 ? rbEyes([]) : row))
+const RB_CLAWD = happyMediumClawd(0, 0, [], [])
 const RB_SPARKS: [number, number, string[], number][] = [
   [1, 1, ['.S.', 'SSS', '.S.'], 0],
   [44, 1, ['.S.', 'SSS', '.S.'], 300],
@@ -604,11 +591,11 @@ export const RAINBOW =
   spritePath(RB_ARCH, RB_PALETTE) +
   `<g transform="translate(0 25)">${spritePath(RB_CLOUD, RB_PALETTE)}</g>` +
   `<g transform="translate(37 25)">${spritePath(RB_CLOUD.map(r => [...r].reverse().join('')), RB_PALETTE)}</g>` +
-  `<g class="rbh"><g transform="translate(12 15)">${spritePath(RB_BODY, SMALL_PALETTE)}` +
-  [0, 21].map((x, i) =>
-    `<g class="rbc" style="animation-delay:-${i * 150}ms"><g transform="translate(${x} 0)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g></g>`,
-  ).join('') +
-  `</g></g>` +
+  // 腿（最后 4 行）站着不动
+  `<g transform="translate(8 26)">${spritePath(RB_CLAWD.slice(16), SMALL_PALETTE)}</g>` +
+  `<g class="rbh"><g transform="translate(8 10)">${spritePath(RB_CLAWD.slice(0, 16), SMALL_PALETTE)}</g>` +
+  [8, 36].map((x, i) => mediumClawAt(`class="rbc" style="animation-delay:-${i * 150}ms"`, x, 11)).join('') +
+  `</g>` +
   RB_SPARKS.map(([x, y, rows, d]) => `<g class="rbs" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath(rows, RB_PALETTE)}</g></g>`).join('') +
   `</g>`
 
@@ -618,8 +605,8 @@ export const RAINBOW_STYLE =
   `@media (prefers-color-scheme:light){.rb-o{fill:#E0720F}.rb-y{fill:#C98A0A}.rb-g{fill:#2E9E62}.rb-b{fill:#2B6FC4}.rb-c{fill:#C9D6E3}.rb-c2{fill:#8FA6BC}}` +
   `.rbh,.rbc{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}.rbs{opacity:var(--o,1)}` +
   `.rbh{animation:rbh .6s steps(1,end) infinite}.rbc{animation:rbc .3s ease-in-out infinite alternate}.rbs{animation:rbs .9s steps(1,end) infinite}` +
-  // 起点都是静止的样子：站在地上，钳子举高，星星全亮（也是减少动态时看到的画面）
-  `@keyframes rbh{0%{--ty:0}50%,100%{--ty:-1}}@keyframes rbc{from{--ty:0}to{--ty:1}}@keyframes rbs{0%{--o:1}50%,100%{--o:.25}}`
+  // 起点都是静止的样子：站直，钳子举高，星星全亮（也是减少动态时看到的画面）
+  `@keyframes rbh{0%{--ty:0}50%,100%{--ty:1}}@keyframes rbc{from{--ty:0}to{--ty:1}}@keyframes rbs{0%{--o:1}50%,100%{--o:.25}}`
 
 // ───────── 火箭：主对话 git push 真的推出去之后，中号 Clawd 按下发射钮，火箭升空 ─────────
 // 61 宽、从 y=0 起：中号 Clawd 在左（x 0–31，身子 y 10–29），右钳子按在红色发射钮上（x 30–33、y 26–27）；火箭 11 × 23（x 40–50、y 2–24）站在发射台上
@@ -688,49 +675,68 @@ export const ROCKET_STYLE =
   `@keyframes rkc{0%,28%{--ty:0}36%,86%{--ty:-4}100%{--ty:0}}@keyframes rkd{0%,28%{--ty:0}36%,86%{--ty:-9}100%{--ty:0}}` +
   `@keyframes rks1{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:-3;--ty:-3}}@keyframes rks2{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:3;--ty:-3}}`
 
-// ───────── PR 已合并：主对话 gh pr merge 成功后，小号 Clawd 举着 GitHub 紫色的「已合并」牌子 ─────────
-// 48 宽、从 y=0 起：小号 Clawd 在正中（x 12–35，身子 y 15–29）；牌子 24 × 13，x 12–35、静止时 y 1–13，跳起来是 y 0–12。
-// 牌子是实心紫板（四个角各缺一格，最下一行深一点），板上正中是近白的 git-merge 图标（10 × 10，四周至少留一格紫）。
-// 钳子是普通钳子（身子两侧 x 12–14 和 33–35，顶边 y=14），正好顶在牌子下沿的两个角上，像两条举起来的手臂。
-// 彩纸在两侧（x 0–10 和 37–47），没有紫色；从不碰牌子和 Clawd。起点和减少动态时看到的就是静止的样子
-const MG_PALETTE: Palette = { ...SMALL_PALETTE, P: 'mg-p', D: 'mg-d', X: 'mg-w', G: 'mg-g', Y: 'mg-y', B: '#3B8EEA', R: '#E5484D' }
-const MG_PLATE = ['.' + 'P'.repeat(22) + '.', ...Array<string>(11).fill('P'.repeat(24)), '.' + 'D'.repeat(22) + '.']
+// ───────── PR 已合并：主对话 gh pr merge 成功后，中号 Clawd 挥着 GitHub 紫色的「已合并」旗子 ─────────
+// 59 宽、从 y=0 起：中号笑眼 Clawd 在左（x 0–31，身子 y 10–29），右钳子多伸出 2 像素握住旗杆（x 32–33，顶上一颗金色小球）。
+// 旗子 25 × 17（x 34–58，静止时 y 1–17）：实心紫布（四个角各缺一格，最下一行深一点），正中是近白的 git-merge 图标（13 × 13，四周至少留两格紫）。
+// 旗面分三段，按整像素上下起伏，图标跟着布走，4 帧一轮。左钳子跟着举起挥动，彩纸只在他头顶上方（y 0–9）。
+// 翻身时以 x=24 为轴镜像，右缘不超过 63 就不会出细条左缘。起点和减少动态时看到的就是静止的样子
+const MG_PALETTE: Palette = { P: 'mg-p', D: 'mg-d', X: 'mg-w', G: 'mg-g', Y: 'mg-y', Q: 'mg-q', B: '#3B8EEA', R: '#E5484D' }
+const MG_W = 25
+const MG_CLOTH = ['.' + 'P'.repeat(MG_W - 2) + '.', ...Array<string>(15).fill('P'.repeat(MG_W)), '.' + 'D'.repeat(MG_W - 2) + '.']
 // GitHub 的 git-merge 图标：左边上下两个点用一条竖线连起来，从竖线顶端分出一条斜线，接到右边稍低的第三个点上
 const MG_SIGN = [
-  '.XX.......',
-  'XXXX......',
-  'XXXX......',
-  '.XXXX.....',
-  '.XX.XXXXX.',
-  '.XX...XXXX',
-  '.XX...XXXX',
-  'XXXX...XX.',
-  'XXXX......',
-  '.XX.......',
+  '.XXX.........',
+  'XXXXX........',
+  'XXXXX........',
+  'XXXXX........',
+  '.XXXX........',
+  '..XXXX...XXX.',
+  '..XX.XXXXXXXX',
+  '..XX..XXXXXXX',
+  '..XX.....XXXX',
+  '.XXX......XX.',
+  'XXXXX........',
+  'XXXXX........',
+  '.XXX.........',
 ]
+const MG_SIGN_AT = [6, 2] as const // 图标在旗面里的左上角
+// 每帧里左、中、右三段旗面的上下偏移
+const MG_WAVE: [number, number, number][] = [[0, -1, 0], [0, 0, -1], [0, 1, 0], [0, 0, 1]]
+/** 一帧旗子（25 × 19，静止时布在第 1–17 行），图标逐列跟着布偏移 */
+const mgFlag = (wave: [number, number, number]) =>
+  Array.from({ length: MG_CLOTH.length + 2 }, (_, y) =>
+    Array.from({ length: MG_W }, (_, x) => {
+      const row = y - 1 - wave[x < 8 ? 0 : x < 17 ? 1 : 2]
+      const sign = MG_SIGN[row - MG_SIGN_AT[1]]?.[x - MG_SIGN_AT[0]]
+
+      return sign === 'X' ? 'X' : (MG_CLOTH[row]?.[x] ?? '.')
+    }).join(''),
+  )
 const MG_CONFETTI: [number, number, string, number][] = [
-  [1, 6, 'G', 0], [5, 2, 'Y', 600], [8, 10, 'B', 1200],
-  [38, 4, 'R', 300], [42, 11, 'G', 900], [45, 6, 'Y', 1500],
+  [1, 1, 'G', 0], [6, 3, 'Y', 600], [11, 0, 'B', 1200],
+  [17, 2, 'R', 300], [23, 0, 'G', 900], [28, 2, 'Y', 1500],
 ]
 
 export const MERGED =
   `<g class="scene merged" transform="${atPx(0, 0)}">` +
   MG_CONFETTI.map(([x, y, c, d]) => `<g class="mgf" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath([c + c, c + c], MG_PALETTE)}</g></g>`).join('') +
-  `<g class="mgh">` +
-  `<g transform="translate(12 15)">${spritePath(RB_BODY, SMALL_PALETTE)}</g>` +
-  [12, 33].map(x => `<g transform="translate(${x} 14)">${spritePath(SMALL_CLAW, SMALL_PALETTE)}</g>`).join('') +
-  `<g transform="translate(12 1)">${spritePath(MG_PLATE, MG_PALETTE)}<g transform="translate(7 1)">${spritePath(MG_SIGN, MG_PALETTE)}</g></g>` +
-  `</g></g>`
+  `<g transform="translate(32 0)">${spritePath(['YY', 'YY', ...Array<string>(28).fill('QQ')], MG_PALETTE)}</g>` +
+  `<g transform="translate(34 0)">${framesSvg(MG_WAVE.map(w => spritePath(mgFlag(w), MG_PALETTE)), 1200)}</g>` +
+  `<g transform="translate(0 10)">${spritePath(happyMediumClawd(0, 8, [], MEDIUM_CLAW), SMALL_PALETTE)}</g>` +
+  `<g transform="translate(30 18)">${spritePath(MEDIUM_CLAW, SMALL_PALETTE)}</g>` +
+  mediumClawAt('class="mgh"', 0, 16) +
+  `</g>`
 
 export const MERGED_STYLE =
   `.clawd .merged{transform-box:view-box;transform-origin:0 0}.merged,.merged *{shape-rendering:crispEdges}` +
-  // GitHub 的合并紫：浅色底上 #8250DF，深色底上稍亮一点；牌子上的图标近白；绿和金在浅色底上换深一点
-  `.mg-p{fill:#8957E5}.mg-d{fill:#6E40C9}.mg-w{fill:#F4F2EC}.mg-g{fill:#3DBE7A}.mg-y{fill:#F2C14E}` +
-  `@media (prefers-color-scheme:light){.mg-p{fill:#8250DF}.mg-d{fill:#6639BA}.mg-g{fill:#2E9E62}.mg-y{fill:#C98A0A}}` +
+  // GitHub 的合并紫：浅色底上 #8250DF，深色底上稍亮一点；旗上的图标近白；绿、金和旗杆在浅色底上换深一点
+  `.mg-p{fill:#8957E5}.mg-d{fill:#6E40C9}.mg-w{fill:#F4F2EC}.mg-g{fill:#3DBE7A}.mg-y{fill:#F2C14E}.mg-q{fill:#8A6A4A}` +
+  `@media (prefers-color-scheme:light){.mg-p{fill:#8250DF}.mg-d{fill:#6639BA}.mg-g{fill:#2E9E62}.mg-y{fill:#C98A0A}.mg-q{fill:#6B4F35}}` +
+  FRAMES_STYLE(4) +
   `.mgh,.mgf{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}.mgf{opacity:var(--o,1)}` +
   `.mgh{animation:mgh .6s steps(1,end) infinite}.mgf{animation:mgf 1.8s linear infinite}` +
-  `@keyframes mgh{0%{--ty:0}50%,100%{--ty:-1}}` +
-  `@keyframes mgf{0%{--ty:0;--tx:0;--o:1}35%{--tx:1}70%{--tx:-1;--ty:9;--o:1}100%{--tx:0;--ty:13;--o:0}}`
+  `@keyframes mgh{0%{--ty:0}50%,100%{--ty:-2}}` +
+  `@keyframes mgf{0%{--ty:0;--tx:0;--o:1}35%{--tx:1}70%{--tx:-1;--ty:4;--o:1}100%{--tx:0;--ty:5;--o:0}}`
 
 // ───────── 红笔：主对话在审代码时，中号 Clawd 拿红笔批一张写满代码的纸 ─────────
 // 56 宽、从 y=0 起：中号 Clawd 在左（x 0–31，身子 y 10–29），右钳子举起（x 28–31、y 13–17）握着笔；纸在右边（外框 x 38–55、y 4–28）。
