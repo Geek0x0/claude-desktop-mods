@@ -1,8 +1,9 @@
 import type { Activity, Bars, ReactionKind, Snap, ToolIcon } from '../types'
+import { BIG_HATS, BIG_SPROUT, HAT_PALETTE } from './hats'
 import { isAutumnDay, isSpringDay, isSummerDay, isWinterDay, type Mood } from './mood'
 import { type Lang, T, weekday } from './i18n'
 import { gearOf } from './pet'
-import { BELL, CAKE, CAKE_STYLE, CHARGE, CHARGE_STYLE, chargeClawd, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_STYLE, fireUntilIce, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, FISHING, FISHING_STYLE, ICE, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, REVIEW, REVIEW_STYLE, ROCKET, ROCKET_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, SURF, SURF_STYLE, skateSvg } from './scenes'
+import { atPx, spritePath, BELL, CAKE, CAKE_STYLE, CHARGE, CHARGE_STYLE, COCOA, FIRE, FIRE_BESIDE_ICE, FIRE_STYLE, fireUntilIce, FLOWERS, FLOWERS_STYLE, FRAMES_STYLE, GIFT, FISHING, FISHING_STYLE, ICE, ICE_CREAM, ICE_CREAM_HATTED, ICE_CREAM_STYLE, ICE_SHATTER, ICE_SHATTER_MS, ICE_STYLE, JUGGLE, JUGGLE_STYLE, KITE, KITE_CLAWD, KITE_STYLE, MERGED, MERGED_STYLE, RAINBOW, RAINBOW_STYLE, REVIEW, REVIEW_STYLE, ROCKET, ROCKET_STYLE, SCENE_STYLE, SNOWBOARD, SNOWBOARD_STYLE, SKATE_CHIPS, SKATE_ICE, SKATES_STYLE, SLEIGH, SNOWMAN, SNOWMAN_STYLE, SURF, SURF_STYLE, skateSvg, type SmallHead } from './scenes'
 
 const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -205,13 +206,13 @@ export const isOnFire = (session: { percent: number; resetsAt?: string } | undef
 // 充电：5 小时额度读到 ≥90% 而这个窗口已经重置（读数要等下一次回复才更新），没有别的额度告急，万圣节不算。冰块和碎冰都只看这一处
 export const isChargeReading = (session: { percent: number; resetsAt?: string } | undefined, now: number, isStressed: boolean, isHalloween: boolean) =>
   (session?.percent ?? 0) >= 90 && isWindowOver(session, now) && !isStressed && !isHalloween
-// 充电：Clawd 空闲或睡着（不干活、没有别的姿势）时是插着电池的中号 Clawd。身子、影子、效果和样式都只看这一处
+// 充电：Clawd 空闲或睡着（不干活、没有别的姿势）时接着电池。电池、让开位置的东西和样式都只看这一处
 export const isCharging = (session: { percent: number; resetsAt?: string } | undefined, now: number, isStressed: boolean, clawdWorking: boolean, pose: Activity['kind'] | undefined, isHalloween: boolean) =>
   isChargeReading(session, now, isStressed, isHalloween) && !clawdWorking && (pose === undefined || pose === 'idle' || pose === 'sleep')
 
 function moodForClawd(isWorking: boolean, activity: Activity | undefined, pet?: PetView): Mood | undefined {
   const pose = activity?.kind
-  // done 只在圣诞节保留装扮（戴帽子举礼物），其他日子仍是素 Clawd
+  // 只管手里的东西和两旁的布景：待机和睡觉时才有，done 只在圣诞节保留（举礼物）。帽子不看这里，各个状态都戴（pet.mood）
   const keeps = pose === undefined || pose === 'idle' || pose === 'sleep' || (pose === 'done' && pet?.mood?.holiday === 'christmas')
   if (isWorking || !keeps) return undefined
 
@@ -244,7 +245,7 @@ const HOLIDAY_ITEMS: Partial<Record<NonNullable<Mood['holiday']>, string>> = {
     `<rect x="1.1" y=".1" width=".4" height=".5" class="mood-string-fill"/></g>`,
 }
 
-// 秋天（非节日）10:00–16:00 空闲时放风筝：中号 Clawd、风筝、影子和样式都只看这一处。额度告急（出汗）和万圣节不放
+// 秋天（非节日）10:00–16:00 空闲时放风筝：Clawd、风筝、影子和样式都只看这一处。额度告急（出汗）和万圣节不放
 const hasKite = (mood: Mood | undefined, pose: Activity['kind'] | undefined, isStressed: boolean, isHalloween: boolean, charging = false) =>
   isAutumnDay(mood) && mood?.timeOfDay === 'day' && (pose === undefined || pose === 'idle') && !isStressed && !isHalloween && !charging
 
@@ -500,46 +501,21 @@ const CAP =
   px(4.2, -1.45, 2.2, 0.35, '#7FA3EC') +
   `<rect x="10.6" y="-.45" width="4.4" height=".6" rx=".25" fill="#2B57B3"/>` +
   `<rect x="7.6" y="-2.15" width=".8" height=".45" rx=".2" fill="#2B57B3"/>`
-// 细条里的版本（1/3 格 = 1 个屏幕像素）。小芽长在光头顶上；其余七顶帽子立在头上，戴着时头下移 HEAD_DROP（见 headDrop）
-const MINI_SPROUT = c3(19, 2, 4, 2, '#7BC163') + c3(25, 0, 5, 2, '#8ED073') + c3(23, 1, 2, 4, '#5E9E4B')
+// 细条里的版本（1/3 格 = 1 个屏幕像素）。帽子和小芽都立在头顶上，戴着时头下移 HEAD_DROP（见 headDrop）
+// sprite 像素画的帽子（hats.ts）：(x, 0) 是左上角
+const spriteHat = (name: string, rows: string[], x = 0) =>
+  `<g class="mood-hat ${name}"><g transform="${atPx(x, 0)}" style="transform-box:view-box;transform-origin:0 0" shape-rendering="crispEdges">${spritePath(rows, HAT_PALETTE)}</g></g>`
+const MINI_SPROUT = spriteHat('sprout', BIG_SPROUT, 18)
 const MINI_CAP =
   `<g class="mood-hat cap">${c3(21, 0, 5, 1, '#2B57B3')}${c3(15, 1, 18, 1, '#6C97EE')}${c3(11, 2, 26, 1, '#3E6FD8')}` +
   `${c3(8, 3, 32, 3, '#3E6FD8')}${c3(13, 3, 5, 1, '#8FB0F2')}${c3(6, 6, 36, 2, '#3260C4')}${c3(32, 6, 16, 2, '#234A9C')}</g>`
 const MINI_WITCH_HAT =
   `<g class="mood-hat witch">${c3(26, 0, 7, 1, '#9B78D3')}${c3(22, 1, 8, 1, '#7E5BB8')}${c3(19, 2, 11, 1, '#7E5BB8')}${c3(17, 3, 14, 1, '#7E5BB8')}` +
   `${c3(20, 2, 2, 1, '#9B78D3')}${c3(18, 3, 3, 1, '#9B78D3')}${c3(15, 4, 18, 2, '#4B3372')}${c3(1, 6, 46, 1, '#7E5BB8')}${c3(1, 7, 46, 1, '#5F4292')}</g>`
-const SANTA_HAT =
-  `<g class="mood-hat santa"><path d="M4.4-.25H12L10.5-2.1Q8.5-3.1 6.5-1.55Z" fill="#D94343"/>` +
-  `<rect x="3.7" y="-.65" width="9.2" height=".75" class="mood-paper-white"/>` +
-  `<circle cx="10.8" cy="-2.45" r=".62" class="mood-paper-white"/></g>`
-const PARTY_HAT =
-  `<g class="mood-hat party"><path d="M4.8-.2 8-4 11.4-.2Z" fill="#8F63CE"/>` +
-  `<rect x="5.5" y="-1.35" width="4.8" height=".4" class="mood-gold"/>` +
-  `<rect x="6.8" y="-2.4" width=".55" height=".55" class="mood-blue"/>` +
-  px(8.8, -3.25, 0.55, 0.55, '#E5484D') +
-  `<circle cx="8" cy="-4.1" r=".45" class="mood-gold"/></g>`
-const NIGHTCAP =
-  `<g class="mood-hat nightcap"><path d="M3.8-.2Q4.2-2.65 7.5-3.1 10.8-3.45 12-.2Z" fill="#4766B2"/>` +
-  `<path d="M9.2-2.7Q11.5-3.55 13.1-2.65L11.9-1.25Z" fill="#354F91"/>` +
-  px(3.6, -0.65, 8.8, 0.6, '#293F79') +
-  `<circle cx="13.2" cy="-2.65" r=".55" class="mood-paper-white"/></g>`
-const SPRING_HAT =
-  `<g class="mood-hat spring-festival"><path d="M4.4-.2Q4.6-2.4 8-2.5 11.4-2.4 11.6-.2Z" fill="#1E1B1A" stroke="#55504C" stroke-width=".15"/>` +
-  px(4.2, -0.65, 7.6, 0.6, '#322E2C') +
-  `<path d="M8-2.5V-.65" stroke="#55504C" stroke-width=".15" fill="none"/>` +
-  `<circle cx="8" cy="-2.75" r=".5" fill="#E5484D"/></g>`
-const MINI_SPRING_HAT =
-  `<g class="mood-hat spring-festival">${c3(21, 0, 6, 2, '#E5484D')}${c3(15, 2, 18, 1, '#5A5068')}${c3(11, 3, 26, 1, '#4A4258')}${c3(8, 4, 32, 2, '#4A4258')}` +
-  `${c3(17, 3, 1, 3, '#6D6280')}${c3(30, 3, 1, 3, '#6D6280')}${c3(5, 6, 38, 3, '#2F2A3A')}${c3(22, 5, 4, 3, '#F2C14E')}</g>`
 // 露在背景上的白绒球用 hat-fur：浅色模式下换深一档，不然在近白的细条上看不见
 const MINI_SANTA_HAT =
   `<g class="mood-hat santa">${c3(18, 0, 16, 1, '#E86A6A')}${c3(13, 1, 25, 1, '#D94343')}${c3(9, 2, 33, 2, '#D94343')}${c3(7, 4, 38, 2, '#D94343')}` +
   `${c3(41, 3, 5, 5, '#B83238')}${c3(42, 8, 5, 4, 'hat-fur')}${c3(5, 6, 38, 3, '#F4F2EC')}${c3(5, 8, 38, 1, '#D8D4CA')}</g>`
-// 圆锥帽故意比头窄
-const MINI_PARTY_HAT =
-  `<g class="mood-hat party">${c3(22, 0, 4, 2, '#F2C14E')}${c3(22, 2, 4, 1, '#8F63CE')}${c3(20, 3, 8, 1, '#8F63CE')}${c3(19, 4, 10, 1, '#8F63CE')}` +
-  `${c3(17, 5, 14, 1, '#8F63CE')}${c3(16, 6, 16, 1, '#8F63CE')}${c3(21, 3, 2, 1, '#69A9D0')}${c3(25, 4, 2, 1, '#E5484D')}${c3(19, 5, 2, 1, '#F2C14E')}` +
-  `${c3(27, 6, 2, 1, '#69A9D0')}${c3(14, 7, 20, 2, '#F2C14E')}${c3(14, 8, 20, 1, '#D9A32E')}</g>`
 const MINI_NIGHTCAP =
   `<g class="mood-hat nightcap">${c3(16, 0, 18, 1, '#5B7BC8')}${c3(12, 1, 27, 1, '#4766B2')}${c3(9, 2, 34, 2, '#4766B2')}${c3(7, 4, 38, 2, '#4766B2')}` +
   `${c3(41, 4, 5, 4, '#354F91')}${c3(42, 8, 5, 4, 'hat-fur')}${c3(15, 2, 2, 2, '#F2C14E')}${c3(24, 3, 2, 2, '#F2C14E')}${c3(32, 2, 2, 2, '#F2C14E')}` +
@@ -558,24 +534,27 @@ const PAIL =
   px(0.5, -0.15, 0.6, 0.45, '#E5484D') +
   `<rect x="1.9" y="-.2" width=".6" height=".5" class="halloween-blue"/>`
 
-function hatSvg(level: number, halloween: boolean, mood: Mood | undefined, mini: boolean): string {
-  const { head } = gearOf(level)
-  const moodHat = mood?.holiday === 'christmas'
-    ? mini ? MINI_SANTA_HAT : SANTA_HAT
-    : mood?.holiday === 'new-year'
-      ? mini ? MINI_PARTY_HAT : PARTY_HAT
-      : mood?.holiday === 'spring-festival'
-        ? mini ? MINI_SPRING_HAT : SPRING_HAT
-        : mood?.timeOfDay === 'night'
-          ? mini ? MINI_NIGHTCAP : NIGHTCAP
-          : isWinterDay(mood) && mini
-            ? MINI_BEANIE
-            : ''
-  const levelHat = mini
-    ? head === 'sprout' ? MINI_SPROUT : head === 'cap' ? MINI_CAP : ''
-    : head === 'sprout' ? SPROUT : head === 'cap' ? CAP : ''
+// 头上是什么（万圣节的巫师帽除外）：细条里的帽子和场景里的小 Clawd 都只看这一处
+const headKind = (level: number, mood?: Mood): SmallHead =>
+  mood?.holiday === 'christmas' ? 'santa'
+    : mood?.holiday === 'new-year' ? 'tophat'
+      : mood?.holiday === 'spring-festival' ? mood.zodiac
+        : mood?.timeOfDay === 'night' ? 'nightcap'
+          : isWinterDay(mood) ? 'beanie'
+            : gearOf(level).head ?? 'bare'
 
-  return halloween ? (mini ? MINI_WITCH_HAT : WITCH_HAT) : moodHat || levelHat
+const MINI_HATS = {
+  bare: '', sprout: MINI_SPROUT, cap: MINI_CAP, nightcap: MINI_NIGHTCAP, santa: MINI_SANTA_HAT, beanie: MINI_BEANIE,
+  ...Object.fromEntries(Object.entries(BIG_HATS).map(([name, rows]) => [name, spriteHat(name, rows)])),
+} as Record<SmallHead, string>
+// 原尺寸（战报卡）不带 mood，只有等级帽子
+const FULL_HATS = { sprout: SPROUT, cap: CAP }
+
+function hatSvg(level: number, halloween: boolean, mood: Mood | undefined, mini: boolean): string {
+  if (halloween) return mini ? MINI_WITCH_HAT : WITCH_HAT
+  const head = gearOf(level).head
+
+  return mini ? MINI_HATS[headKind(level, mood)] : head ? FULL_HATS[head] : ''
 }
 
 // 细条里戴着立起来的帽子时，脸下移 HEAD_DROP（单位 1/3 格）：胳膊和手里的东西少移 1，领结和身子底边移一半，脚不动
@@ -583,7 +562,7 @@ const HEAD_DROP = 4
 export function headDrop(level = 1, halloween = false, mood?: Mood): number {
   const hat = hatSvg(level, halloween, mood, true)
 
-  return hat && hat !== MINI_SPROUT ? HEAD_DROP : 0
+  return hat ? HEAD_DROP : 0
 }
 
 // 整组下移若干个 1/3 格；外面另包一层没有 class 的 <g>，不和 CSS 动画的 transform 抢
@@ -619,10 +598,10 @@ export function clawdBody(isStressed: boolean, level = 1, halloween = false, pai
     c3(tip, 12, 5, 6, '#D97757') + c3(tip, 12, 5, 1, '#E99B80') + c3(x, 13, 6, 2, '#D97757') + c3(x, 15, 6, 2, '#C96B4D') + c3(tip, 17, 5, 1, '#BC6448')
   const leg = (x: number, fill: string) => c3(x, 21, 3, 6, fill) + c3(x, 25, 3, 2, '#A8553C') + (skates ? skateSvg(x) : '')
 
-  // 戴立起来的帽子：除圆锥帽外，帽子底下的头顶不画（从第 7 行起），帽子两侧不露出橙色
+  // 戴立起来的帽子：除小芽外，帽子底下的头顶不画（从第 7 行起），帽子两侧不露出橙色
   const drop = mini ? headDrop(level, halloween, mood) : 0
   const low = drop / 2
-  const covered = drop > 0 && !(mood?.holiday === 'new-year' && !halloween)
+  const covered = drop > 0 && (halloween || headKind(level, mood) !== 'sprout')
   const top = covered ? 6 : drop
 
   const body =
@@ -741,11 +720,12 @@ function candyTimeline(askAgo: number) {
   }
 }
 
-function isClawdWorking(isWorking: boolean, activity?: Activity): boolean {
+// 主对话空闲但还有子代理在跑，也算干活
+function isClawdWorking(isWorking: boolean, activity: Activity | undefined, agents: number): boolean {
   const pose = activity?.kind
   const hasSpecialPose = pose === 'needs-you' || pose === 'reaction' || pose === 'done' || pose === 'compacting' || pose === 'sleep'
 
-  return !hasSpecialPose && (isWorking || (pose === 'working' && activity?.icon !== undefined))
+  return !hasSpecialPose && (isWorking || agents > 0 || (pose === 'working' && activity?.icon !== undefined))
 }
 
 // 冬天（非节日）干活时穿冰鞋滑冰；额度告急照滑，只是多出汗珠
@@ -754,10 +734,11 @@ const hasSkates = (clawdWorking: boolean, pet?: PetView, scene?: WorkingScene) =
 
 export type WorkingScene = 'review' | 'fishing' | 'juggle' | 'sleigh' | 'snowboard' | 'surf'
 
-const SCENE_SVG: Record<WorkingScene, string> = { review: REVIEW, fishing: FISHING, juggle: JUGGLE, sleigh: SLEIGH, snowboard: SNOWBOARD, surf: SURF }
+type SceneArt = (head: SmallHead, tie: boolean) => string
+const SCENE_SVG: Record<WorkingScene, SceneArt> = { review: REVIEW, fishing: FISHING, juggle: JUGGLE, sleigh: () => SLEIGH, snowboard: SNOWBOARD, surf: SURF }
 const SCENE_STYLES: Record<WorkingScene, string> = { review: REVIEW_STYLE, fishing: FISHING_STYLE, juggle: JUGGLE_STYLE, sleigh: SCENE_STYLE + FRAMES_STYLE(4), snowboard: SNOWBOARD_STYLE, surf: SURF_STYLE }
 
-// 干活时换掉 Clawd 的场景（雪橇之外都是中号），身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时钓鱼，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
+// 干活时换掉 Clawd 的场景（雪橇之外都是 3/4 大小的 Clawd），身子、影子、冰鞋和样式都只看这一处：审代码时拿红笔批纸，命令跑满一分钟时钓鱼，两个以上子代理时杂耍（都让位给万圣节的幽灵），圣诞节坐雪橇，冬天偶数日滑雪板，夏天（非节日）冲浪；额度告急（出汗）时仍是普通 Clawd
 export const workingScene = (clawdWorking: boolean, isStressed: boolean, pet: PetView | undefined, agents: number): WorkingScene | undefined =>
   !clawdWorking || isStressed
     ? undefined
@@ -791,8 +772,8 @@ function iceView(clawdWorking: boolean, pose: Activity['kind'] | undefined, pet:
   return { freezeMs: timer.remainMs }
 }
 
-// Reactions drawn as a scene instead of the plain Clawd (no shadow, no confetti), all at medium size; `wide` ones reach past x 48
-const REACTION_SCENES: Partial<Record<ReactionKind, { svg: string; style: string; wide?: true }>> = {
+// Reactions drawn as a scene instead of the plain Clawd (no shadow, no confetti), all at 3/4 size; `wide` ones reach past x 48
+const REACTION_SCENES: Partial<Record<ReactionKind, { svg: SceneArt; style: string; wide?: true }>> = {
   comeback: { svg: RAINBOW, style: RAINBOW_STYLE },
   pushed: { svg: ROCKET, style: ROCKET_STYLE, wide: true },
   merged: { svg: MERGED, style: MERGED_STYLE, wide: true },
@@ -814,8 +795,8 @@ function clawd(
 ): string {
   const pose = activity?.kind
   const reaction = pose === 'reaction' ? activity?.reaction : undefined
-  const mood = moodForClawd(isWorking, activity, pet)
-  const clawdWorking = isClawdWorking(isWorking, activity)
+  const clawdWorking = isClawdWorking(isWorking, activity, agentCount)
+  const mood = moodForClawd(isWorking || clawdWorking, activity, pet)
   const isHalloween = pet?.halloween === true
   const candy = isHalloween && !clawdWorking && pet?.askAgo !== undefined ? candyTimeline(pet.askAgo) : undefined
   const activityIcon = showActivityIcon ? activity?.icon : undefined
@@ -824,19 +805,21 @@ function clawd(
   const reactionFace = reactionFaceSvg(reaction)
   const scene = workingScene(clawdWorking, isStressed, pet, agentCount)
   const reactionScene = reaction ? REACTION_SCENES[reaction] : undefined
+  // 场景里的小 Clawd 戴什么；万圣节的巫师帽只有细条原尺寸的那只有，场景里就光着头
+  const head = isHalloween ? 'bare' : headKind(pet?.level ?? 1, pet?.mood)
+  const tie = gearOf(pet?.level ?? 1).bowtie
   const skating = hasSkates(clawdWorking, pet, scene)
   // 火中的 Clawd 不管有没有冰都是平常的脸、不出汗
   const frozen = ice?.freezeMs !== undefined
   const calm = onFire
-  const body = clawdBody(isStressed && !calm, pet?.level, isHalloween, candy?.pail, mood, true, skating)
+  const body = clawdBody(isStressed && !calm, pet?.level, isHalloween, candy?.pail, pet?.mood, true, skating)
   const kite = hasKite(mood, pose, isStressed, isHalloween, charging)
-  // 身子换成场景或中号 Clawd 时没有帽子，脸和手里的东西都不下移
-  const drop = reactionScene || charging || kite || scene ? 0 : headDrop(pet?.level, isHalloween, mood)
+  // 身子换成场景时，细条的帽子不画（场景里的小 Clawd 自带），脸和手里的东西都不下移
+  const drop = reactionScene || kite || scene ? 0 : headDrop(pet?.level, isHalloween, pet?.mood)
   const sleepEyes = isSleeping ? lower(`<g class="sleep-eyes">${c3(11, 9, 5, 2, '#231511')}${c3(32, 9, 5, 2, '#231511')}</g>`, drop) : ''
   const activityClass = pose && pose !== 'idle' && pose !== 'working' ? ` ${pose}${reaction ? ` ${reaction}` : ''}` : ''
   // 讨糖时：第一下点击是给糖，第二下才空翻
   const flipOn = candy ? 'hit2.click' : 'hit.click'
-  const turn = charging ? +(32 / 3).toFixed(4) : 16
 
   const drops = (isStressed || reaction === 'test-fail') && !isSleeping && !calm
     ? `<path class="sweat" d="M14.9-.4q.75 1.05.75 1.6a.75.75 0 0 1-1.5 0q0-.55.75-1.6z"/>` +
@@ -860,7 +843,7 @@ function clawd(
   const fireSvg = onFire ? `<g pointer-events="none" transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">${!frozen ? FIRE : ice!.freezeMs! <= 0 ? FIRE_BESIDE_ICE : fireUntilIce(atSeconds(ice!.freezeMs!))}</g>` : ''
 
   // The battery sits outside .clawd for the same reason
-  const chargeSvg = charging ? `<g pointer-events="none" transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">${CHARGE}</g>` : ''
+  const chargeSvg = charging ? `<g pointer-events="none" transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">${CHARGE(drop)}</g>` : ''
 
   // These reach into the space of the right two hearts (the sheet, the battery, the string, fishing's moved icon, the wide reaction scenes)
   const rightTaken = reactionScene?.wide || charging || kite || scene === 'review' || scene === 'fishing'
@@ -891,7 +874,8 @@ function clawd(
     )
   }).join('')
 
-  const hopClass = didChange || isDone ? 'hop once' : isSleeping ? 'hop sleep' : clawdWorking ? 'hop' : 'hop idle'
+  // 充电时不蹦：身子往下一蹲，接在右钳子上的电缆就脱开了（呼吸只下沉 1 像素，仍然接着）
+  const hopClass = charging ? 'hop' : didChange || isDone ? 'hop once' : isSleeping ? 'hop sleep' : clawdWorking ? 'hop' : 'hop idle'
 
   // 冰块画在 .clawd 外面：睡着时 .clawd 整组半透明，冰要保持原来的浓度。汗珠跟着挪出来，盖在冰上
   const iceSvg = ice?.shatterMs !== undefined
@@ -904,18 +888,17 @@ function clawd(
       : ''
 
   return (
-    `<g class="clawd${clawdWorking ? ' working' : ''}${isStressed ? ' stressed' : ''}${skating ? ' skating' : ''} mini${activityClass}${isChill ? ' chill' : ''}" ` +
+    `<g class="clawd${clawdWorking ? ' working' : ''}${isStressed ? ' stressed' : ''}${skating ? ' skating' : ''} mini${activityClass}${charging ? ' charging' : ''}${isChill ? ' chill' : ''}" ` +
     `transform="translate(${MINI_X} ${MINI_Y}) scale(${MINI_U})">` +
     (pet ? `<title>${agentCount > 0 ? escapeXml(pet.title) : pet.title}</title>` : '') +
     `<circle cx="8" cy="5" r="9.5" fill="url(#aura)" class="aura"/>` +
     `<g class="pace">` +
-    (skating ? SKATE_ICE + SKATE_CHIPS : scene || kite || charging || reactionScene ? '' : `<g class="shadow ${didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
+    (skating ? SKATE_ICE + SKATE_CHIPS : scene || kite || reactionScene ? '' : `<g class="shadow ${charging ? '' : didChange ? 'once' : clawdWorking ? '' : 'idle'}">${c3(8, 29, 32, 1)}${c3(11, 28, 26, 1)}</g>`) +
     // 绕 x=8 镜像 = 平移 16 再水平翻转；两个动画叠加，discrete 让朝向瞬间切换
-    // (the charging Clawd is centred on x 16px, not 24px, so his shift is 32px)
-    `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;${turn} 0;0 0;${turn} 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
+    `<g class="spin"><animateTransform attributeName="transform" type="translate" values="0 0;16 0;0 0;16 0;0 0" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1;-1 1;1 1" keyTimes="0;.25;.5;.75;1" calcMode="discrete" dur=".6s" begin="${flipOn}" additive="sum"/>` +
     `<g>${candy?.jump ?? ''}<g>${candy?.stomp ?? ''}` +
-    (reactionScene ? reactionScene.svg : charging ? chargeClawd(isSleeping) : kite ? KITE_CLAWD : scene ? SCENE_SVG[scene] : `<g class="${hopClass}"><g class="breath">${body}${lower(reactionFace, drop)}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${lower(candy?.face ?? '', drop)}</g></g>`) +
+    (reactionScene ? reactionScene.svg(head, tie) : kite ? KITE_CLAWD(head, tie) : scene ? SCENE_SVG[scene](head, tie) : `<g class="${hopClass}"><g class="breath">${body}${lower(reactionFace, drop)}${sleepEyes}${isHalloween && clawdWorking ? GHOST : ''}${lower(candy?.face ?? '', drop)}</g></g>`) +
     `</g></g>` +
     `</g>` +
     (frozen ? '' : sweat) +
@@ -1439,7 +1422,7 @@ export function bandSvgParts(
   const pct = (v: number | undefined) => (v === undefined ? '—' : `${Math.round(v)}%`)
   const timer = isWorking ? undefined : cacheTimer
   const chargeReading = isChargeReading(to?.session, now, isStressed, pet?.halloween === true)
-  const ice = iceView(isClawdWorking(isWorking, displayActivity), displayActivity?.kind, pet, cacheTimer, chargeReading)
+  const ice = iceView(isClawdWorking(isWorking, displayActivity, agents), displayActivity?.kind, pet, cacheTimer, chargeReading)
   const sessionReset = resetText(to?.session?.resetsAt, lang, now)
   const weeklyReset = resetText(to?.weekly?.resetsAt, lang, now)
   const fableReset = resetText(to?.fable?.resetsAt, lang, now)
@@ -1545,8 +1528,8 @@ export function bandSvgParts(
   const gauges = to?.noFiveHour ? allGauges.filter(g => g.id !== 's') : allGauges
   const cut = Math.ceil(MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE)
   const clawdChanged = isChanged && !isFirst
-  const mood = moodForClawd(isWorking, displayActivity, pet)
-  const working = isClawdWorking(isWorking, displayActivity)
+  const working = isClawdWorking(isWorking, displayActivity, agents)
+  const mood = moodForClawd(isWorking || working, displayActivity, pet)
   const charging = isCharging(to?.session, now, isStressed, working, displayActivity?.kind, pet?.halloween === true)
   const onFire = isOnFire(to?.session, now, working, displayActivity?.kind, pet?.halloween === true)
   const { content: gaugesContent, canShowActivityIcon, shown: shownGauges, hidden, hasPace } = miniGaugeContent(gauges, width, lang)

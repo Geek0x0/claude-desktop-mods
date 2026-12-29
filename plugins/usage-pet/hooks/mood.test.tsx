@@ -85,3 +85,36 @@ test('isSummerDay：夏季且不是节日', () => {
   expect(isSummerDay(moodAt(local(2027, 9, 1)))).toBe(false)
   expect(isSummerDay(undefined)).toBe(false)
 })
+
+const festival = (y: number, m: number, d: number) => {
+  const mood = moodAt(local(y, m, d))
+
+  return mood?.holiday === 'spring-festival' ? mood.zodiac : undefined
+}
+
+test('spring festival: exact first and last day, eve to day 7', () => {
+  const holiday = (y: number, m: number, d: number) => moodAt(local(y, m, d))?.holiday
+  // [eve, day 7], then the days just outside
+  for (const [first, last, before, after] of [
+    [[2026, 2, 16], [2026, 2, 23], [2026, 2, 15], [2026, 2, 24]],
+    [[2027, 2, 5], [2027, 2, 12], [2027, 2, 4], [2027, 2, 13]],
+    [[2028, 1, 25], [2028, 2, 1], [2028, 1, 24], [2028, 2, 2]],
+    [[2030, 2, 2], [2030, 2, 9], [2030, 2, 1], [2030, 2, 10]],
+  ] as [number, number, number][][]) {
+    const at = ([y, m, d]: number[]) => holiday(y!, m!, d!)
+    expect([at(first!), at(last!)]).toEqual(['spring-festival', 'spring-festival'])
+    expect([at(before!), at(after!)]).toEqual([undefined, undefined])
+  }
+})
+
+test('spring festival: the zodiac animal of the year, eve included, and none outside', () => {
+  // lunar new year's day of 2026 to 2037
+  const days: [number, number, number][] = [
+    [2026, 2, 17], [2027, 2, 6], [2028, 1, 26], [2029, 2, 13], [2030, 2, 3], [2031, 1, 23],
+    [2032, 2, 11], [2033, 1, 31], [2034, 2, 19], [2035, 2, 8], [2036, 1, 28], [2037, 2, 15],
+  ]
+  expect(days.map(([y, m, d]) => festival(y, m, d))).toEqual(
+    ['horse', 'goat', 'monkey', 'rooster', 'dog', 'pig', 'rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake'])
+  expect([festival(2026, 2, 16), festival(2028, 1, 25), festival(2030, 2, 2)]).toEqual(['horse', 'monkey', 'dog'])
+  for (const at of [local(2026, 2, 24), local(2026, 6, 19), local(2026, 12, 31), local(2027, 3, 6)]) expect(moodAt(at)).not.toHaveProperty('zodiac')
+})

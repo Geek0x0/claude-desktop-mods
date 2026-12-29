@@ -1,7 +1,10 @@
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn'
 export type TimeOfDay = 'morning' | 'day' | 'evening' | 'night'
 export type HolidayMood = 'christmas' | 'new-year' | 'spring-festival' | 'dragon-boat' | 'mid-autumn'
-export type Mood = { season: Season; timeOfDay?: TimeOfDay; holiday?: HolidayMood; snowboard?: true }
+const ZODIAC = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig'] as const
+export type Zodiac = (typeof ZODIAC)[number]
+export type Mood = { season: Season; timeOfDay?: TimeOfDay; snowboard?: true } &
+  ({ holiday?: Exclude<HolidayMood, 'spring-festival'> } | { holiday: 'spring-festival'; zodiac: Zodiac })
 
 // Lunar month/day via the runtime's Chinese calendar; leap months ("5bis") and any failure give undefined.
 function lunarOf(date: Date): { month: number; day: number } | undefined {
@@ -47,19 +50,18 @@ export function moodAt(date: Date, seasonal = true): Mood | undefined {
   const hour = date.getHours()
   const season: Season =
     month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn'
-  const mood: Mood = { season }
+  const timeOfDay: TimeOfDay = hour >= 22 || hour < 6 ? 'night' : hour < 10 ? 'morning' : hour < 16 ? 'day' : 'evening'
+  const holiday: HolidayMood | undefined =
+    month === 12 && day >= 20 && day <= 26 ? 'christmas'
+      : (month === 12 && day === 31) || (month === 1 && day === 1) ? 'new-year'
+        : lunarHoliday(date)
+  // Spring Festival falls in Jan/Feb of its year, eve included, so the Gregorian year names the animal
+  if (holiday === 'spring-festival') return { season, timeOfDay, holiday, zodiac: ZODIAC[(date.getFullYear() - 4) % 12]! }
 
-  mood.timeOfDay = hour >= 22 || hour < 6 ? 'night' : hour < 10 ? 'morning' : hour < 16 ? 'day' : 'evening'
-
-  if (month === 12 && day >= 20 && day <= 26) mood.holiday = 'christmas'
-  else if ((month === 12 && day === 31) || (month === 1 && day === 1)) mood.holiday = 'new-year'
-  else {
-    const lunar = lunarHoliday(date)
-    if (lunar) mood.holiday = lunar
-  }
-
+  const mood: Mood = { season, timeOfDay }
+  if (holiday) mood.holiday = holiday
   // Even days of a plain winter day: snowboarding instead of ice skating while Claude works
-  if (season === 'winter' && mood.holiday === undefined && day % 2 === 0) mood.snowboard = true
+  if (season === 'winter' && holiday === undefined && day % 2 === 0) mood.snowboard = true
 
   return mood
 }

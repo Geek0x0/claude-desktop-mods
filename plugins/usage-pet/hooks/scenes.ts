@@ -1,6 +1,8 @@
 // 节日小场景的像素画：用字符网格写 sprite，转成紧凑的 SVG path。
 // 1 个 sprite 像素 = 1/3 格 = 细条上的 1 个 CSS 像素。
 
+import { HAT_PALETTE, SMALL_HATS, SMALL_SPROUT, type SpriteHat } from './hats'
+
 /** 字符 → `#hex` 填色，或 CSS class 名（需要浅色模式配色时用 class） */
 export type Palette = Record<string, string>
 
@@ -29,7 +31,7 @@ export function spritePath(rows: string[], palette: Palette): string {
 }
 
 // 放到 Clawd 的格坐标里：(x, y) 是 sprite 左上角，单位是 sprite 像素
-const atPx = (x: number, y: number) => `translate(${+(x / 3).toFixed(3)} ${+(y / 3).toFixed(3)}) scale(.33333)`
+export const atPx = (x: number, y: number) => `translate(${+(x / 3).toFixed(3)} ${+(y / 3).toFixed(3)}) scale(.33333)`
 
 const BELL_ROWS = [
   '.....BB.....',
@@ -256,50 +258,133 @@ export const SCENE_STYLE =
 // Clawd 场景共用的配色
 export const SMALL_PALETTE: Palette = { O: '#D97757', H: '#E99B80', D: '#BC6448', E: '#231511', W: '#F6E7DC', L: '#B9644A', F: '#A8553C' }
 
-// ───────── 中号 Clawd（场景里的 Clawd 都是这一号） ─────────
-// 32 × 20 个 sprite 像素：正面、身子 24 宽、两只眼睛，两侧钳子各 4 宽，四条 3 宽的腿踩在最后一行
-const MEDIUM_LEGS = '......LLL.LLL......LLL.LLL......'
-/** 不带钳子的身子；两侧各 4 列（x 0–3 和 28–31）留给钳子。眼睛 3 × 5，带 2 × 2 的高光 */
-const MEDIUM_BODY = [
-  '....HHHHHHHHHHHHHHHHHHHHHHHH....',
-  ...Array<string>(2).fill('....OOOOOOOOOOOOOOOOOOOOOOOO....'),
-  ...Array<string>(2).fill('....OOOOWWEOOOOOOOOOOWWEOOOO....'),
-  ...Array<string>(3).fill('....OOOOEEEOOOOOOOOOOEEEOOOO....'),
-  ...Array<string>(5).fill('....OOOOOOOOOOOOOOOOOOOOOOOO....'),
-  ...Array<string>(3).fill('....DDDDDDDDDDDDDDDDDDDDDDDD....'),
-  MEDIUM_LEGS,
-  MEDIUM_LEGS,
-  ...Array<string>(2).fill(MEDIUM_LEGS.replaceAll('L', 'F')),
-]
-/** 一只中号钳子（4 宽 5 高）；每个场景可以换成别的样子 */
-export const MEDIUM_CLAW = ['HHHH', 'OOOO', 'OOOO', 'DDDD', 'DDDD']
+// ───────── 3/4 大小的发呆 Clawd（大多数场景里的 Clawd）：和细条里发呆时同一个样子（宽扁身子、同一顶帽子和领结） ─────────
+// 身子 36 × 20 个 sprite 像素、不带钳子：头顶有帽子时从第 5 行起（小芽第 3 行），露在帽子外的两列是绒球
+export type SmallHead = 'bare' | 'sprout' | 'cap' | 'nightcap' | 'santa' | 'beanie' | SpriteHat
+const SI_PALETTE: Palette = {
+  ...SMALL_PALETTE, d: '#C96B4D', R: '#E5484D', r: '#B83238', U: 'hat-fur', N: '#2E9E7E', M: '#3DB08F', I: '#8FD9C2', J: '#5FB79C',
+  a: '#5B7BC8', b: '#4766B2', c: '#354F91', i: '#C9D6F5', j: '#A9BCE8', y: '#F2C14E',
+  s: '#E86A6A', t: '#D94343', w: '#F4F2EC', x: '#D8D4CA',
+  p: '#6C97EE', P: '#3E6FD8', m: '#8FB0F2', n: '#3260C4', z: '#234A9C', e: '#2B57B3',
+}
+/** 一只钳子（5 宽 4 高） */
+export const SI_CLAW = ['HHHHH', 'OOOOO', 'ddddd', 'DDDDD']
+/** 一只单独的钳子，(x, y) 是左上角；attrs 给要自己动的那只外面包一层 */
+const clawAt = (x: number, y: number, attrs = '') => {
+  const claw = `<g transform="translate(${x} ${y})">${spritePath(SI_CLAW, SI_PALETTE)}</g>`
 
-/** 把钳子（顶边在第 lTop / rTop 行）贴在中号身子两侧 */
-export const mediumClawd = (lTop = 6, rTop = 6, lClaw = MEDIUM_CLAW, rClaw = MEDIUM_CLAW): string[] =>
-  MEDIUM_BODY.map((row, y) => (lClaw[y - lTop] ?? '....') + row.slice(4, 28) + (rClaw[y - rTop] ?? '....'))
+  return attrs ? `<g ${attrs}>${claw}</g>` : claw
+}
+/** 眼睛的顶行：头顶没有东西时高两行 */
+const eyeRow = (head: SmallHead) => (head === 'bare' ? 5 : 7)
+// 笑眼 "^"（5 × 4）
+const SI_HAPPY = ['..E..', '.EEE.', 'EE.EE', 'E...E']
 
-// 笑眼落在哪几列（按行）
-const MEDIUM_HAPPY_EYES: Record<number, number[]> = { 4: [8, 9, 10, 21, 22, 23], 5: [7, 8, 10, 11, 20, 21, 23, 24], 6: [7, 11, 20, 24] }
-/** 中号 Clawd，眼睛是弯弯的笑眼；参数同 mediumClawd */
-export const happyMediumClawd = (...args: Parameters<typeof mediumClawd>): string[] =>
-  mediumClawd(...args).map((row, y) =>
-    y < 3 || y > 7 ? row : [...row.replace(/[WE]/g, 'O')].map((c, x) => (MEDIUM_HAPPY_EYES[y]?.includes(x) ? 'E' : c)).join(''),
-  )
+type Face = 'open' | 'kite' | 'happy'
 
-/** 一只单独会动的中号钳子，(x, y) 是左上角 */
-const mediumClawAt = (attrs: string, x: number, y: number) =>
-  `<g ${attrs}><g transform="translate(${x} ${y})">${spritePath(MEDIUM_CLAW, SMALL_PALETTE)}</g></g>`
+/** 身子（不带钳子）。part 只给彩虹用：上半身（第 0–15 行，连帽子）和腿（第 16–19 行，画在原地高 16 行处）分开动 */
+export function smallIdleClawd(head: SmallHead, tie: boolean, face: Face = 'open', part?: 'upper' | 'legs'): string {
+  const g = Array.from({ length: 20 }, () => Array<string>(36).fill('.'))
+  const f = (x: number, y: number, w: number, h: number, c: string) => g.slice(y, y + h).forEach(row => row.fill(c, x, x + w))
+  const bare = head === 'bare'
+  const top = bare ? 0 : head === 'sprout' ? 3 : 5
+  const eye = eyeRow(head)
+  f(5, top, 26, 14 - top, 'O')
+  // 帽子只到第 5 行以上时露出头顶的高光和圆角
+  const open = top < 5 ? 1 : 0
+  if (open) {
+    f(5, top, 1, 1, '.')
+    f(30, top, 1, 1, '.')
+    f(6, top, 24, 1, 'H')
+  }
+  f(30, top + open, 1, 14 - top - open, 'd')
+  f(5, 13, 26, 1, 'd')
+  f(5, 14, 26, 2, 'D')
+  for (const x of [7, 11, 23, 27]) {
+    f(x, 16, 2, 2, 'L')
+    f(x, 18, 2, 2, 'F')
+  }
+  for (const x of [9, 24]) {
+    if (face === 'happy') SI_HAPPY.forEach((row, dy) => [...row].forEach((c, dx) => c === 'E' && f(x - 1 + dx, eye + dy, 1, 1, 'E')))
+    else {
+      f(x, eye, 3, 4, 'E')
+      // 看风筝时高光换到右上角：他抬头看着右边
+      const glint = face === 'kite' ? 1 : 0
+      f(x + glint, eye, 2, 1, 'W')
+      f(x + 2 * glint, eye + 1, 1, 1, 'W')
+    }
+  }
+  if (tie) {
+    const y = bare ? 10 : 11
+    f(14, y, 2, 3, 'R')
+    f(16, y + 1, 1, 1, 'R')
+    f(17, y + 1, 2, 1, 'r')
+    f(19, y + 1, 1, 1, 'R')
+    f(20, y, 2, 3, 'R')
+  }
+  if (head === 'beanie') {
+    f(16, 0, 4, 2, 'U')
+    f(11, 1, 5, 1, 'M')
+    f(20, 1, 5, 1, 'N')
+    f(7, 2, 22, 1, 'N')
+    f(5, 3, 26, 1, 'N')
+    f(7, 3, 4, 1, 'M')
+    f(4, 4, 28, 2, 'I')
+    for (let x = 6; x < 31; x += 4) f(x, 4, 1, 2, 'J')
+  } else if (head === 'cap') {
+    f(16, 0, 4, 1, 'e')
+    f(11, 1, 14, 1, 'p')
+    f(7, 2, 22, 1, 'P')
+    f(6, 3, 24, 1, 'P')
+    f(9, 2, 4, 1, 'm')
+    f(5, 4, 26, 2, 'n')
+    f(24, 4, 12, 2, 'z')
+  } else if (head === 'nightcap') {
+    f(12, 0, 13, 1, 'a')
+    f(8, 1, 21, 1, 'b')
+    f(6, 2, 25, 1, 'b')
+    f(5, 3, 28, 1, 'b')
+    f(31, 3, 3, 3, 'c')
+    f(32, 6, 3, 3, 'U')
+    f(11, 1, 2, 2, 'y')
+    f(18, 2, 1, 1, 'y')
+    f(24, 1, 2, 2, 'y')
+    f(4, 4, 28, 1, 'i')
+    f(4, 5, 28, 1, 'j')
+  } else if (head === 'santa') {
+    f(14, 0, 11, 1, 's')
+    f(9, 1, 19, 1, 't')
+    f(7, 2, 24, 1, 't')
+    f(5, 3, 28, 1, 't')
+    f(31, 3, 3, 3, 'r')
+    f(32, 6, 3, 3, 'U')
+    f(4, 4, 28, 1, 'w')
+    f(4, 5, 28, 1, 'x')
+  }
 
-// ───────── 杂耍：两个以上子代理时，中号 Clawd 在头顶上方抛三个球 ─────────
-// 48 宽、从 y=0 起：Clawd 在正中（x 8–39，身子 y 10–29），两只钳子举着随抛接上下。
+  const rows = g.map(row => row.join(''))
+  if (part === 'legs') return spritePath(rows.slice(16), SI_PALETTE)
+  const body = spritePath(part === 'upper' ? rows.slice(0, 16) : rows, SI_PALETTE)
+  if (head === 'sprout') return `${body}<g transform="translate(12 0)">${spritePath(SMALL_SPROUT, HAT_PALETTE)}</g>`
+
+  // the sprite hats have their own palette and paint over rows 0-5
+  return head in SMALL_HATS ? body + spritePath(SMALL_HATS[head as SpriteHat], HAT_PALETTE) : body
+}
+
+/** 身子放在 (x, y)：场景里的 Clawd 只有身子这一块每次现画（帽子和领结不同） */
+const bodyAt = (x: number, y: number, head: SmallHead, tie: boolean, face?: Face) =>
+  `<g transform="translate(${x} ${y})">${smallIdleClawd(head, tie, face)}</g>`
+
+// ───────── 杂耍：两个以上子代理时，3/4 大小的发呆 Clawd 在头顶上方抛三个球 ─────────
+// 48 宽、从 y=0 起：Clawd 在正中（身子 x 11–36、y 10–29），两只钳子举着随抛接上下。
 // 一个循环 1.2 秒：三个球在两只钳子间交替抛接，每 0.2 秒有一次抛出，每只钳子每 0.4 秒抛一次。
-// 球走整像素、每 25 毫秒一步：高弧去、低弧回。头顶只有 10 像素，低弧要擦过头顶两行（到不了眼睛），两条弧上的球才不会叠在一起
+// 球走整像素、每 25 毫秒一步：高弧去、低弧回。低弧要擦到帽子和头顶（到不了眼睛），两条弧上的球才不会叠在一起
 const JG_MS = 1200
 const JG_STEPS = 48
-const JG_X = 7 // 左手处球的左缘；右手处是它关于 x=24 的镜像
-const JG_Y = 8 // 钳子处球的顶边
-const JG_HAND = 29 // 两手之间球走的水平距离
-const JG_RISE = [8, 2] as const // 去程、回程的弧顶比钳子高多少；去程球顶到 y=0
+const JG_X = 4 // 左手处球的左缘；右手处是它关于 x=24 的镜像
+const JG_Y = 12 // 钳子处球的顶边
+const JG_HAND = 35 // 两手之间球走的水平距离
+const JG_RISE = [12, 6] as const // 去程、回程的弧顶比钳子高多少；去程球顶到 y=0
 const JG_START = 100 // 循环开始时第 0 个球已经飞出的毫秒数：开场就是三个球分散在弧上
 const JG_BALL = ['.BBB.', 'BHHBB', 'BHBBB', 'BBBBB', '.BBB.']
 const JG_BALLS: Palette[] = [{ B: '#E5484D', H: '#FF9A9E' }, { B: '#3B8EEA', H: '#9ACBFF' }, { B: 'jg-y', H: 'jg-yh' }]
@@ -312,11 +397,11 @@ const jgAt = (ms: number): [number, number] => {
   return [Math.round((out ? f : 1 - f) * JG_HAND), 0 - Math.round(JG_RISE[out ? 0 : 1] * 4 * f * (1 - f))]
 }
 
-export const JUGGLE =
+export const JUGGLE = (head: SmallHead, tie: boolean): string =>
   `<g class="scene juggle" transform="${atPx(0, 0)}">` +
-  `<g transform="translate(8 10)">${spritePath(mediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>` +
+  bodyAt(6, 10, head, tie) +
   // 左钳在循环开始前 0.1 秒抛过，右钳在开始后 0.1 秒抛
-  [8, 36].map((x, i) => mediumClawAt(`class="jc" style="--ty:0;animation-delay:-${i ? JG_MS / 3 - JG_START : JG_START}ms"`, x, 13)).join('') +
+  [6, 37].map((x, i) => clawAt(x, 18, `class="jc" style="--ty:0;animation-delay:-${i ? JG_MS / 3 - JG_START : JG_START}ms"`)).join('') +
   JG_BALLS.map((pal, k) => {
     const [tx, ty] = jgAt(jgLocal(k))
 
@@ -343,31 +428,28 @@ export const JUGGLE_STYLE =
   `}` +
   `@keyframes jcy{0%,100%{--ty:-1}50%{--ty:2}}`
 
-// ───────── 滑雪板：冬天偶数日干活时，中号 Clawd 在雪坡上滑 ─────────
+// ───────── 滑雪板：冬天偶数日干活时，Clawd 在雪坡上滑 ─────────
 // 48 宽的场景：他往右滑（板头在右，雪沫在左），整张画布被 .pace 绕 x=24 镜像时坡也跟着翻，所以坡画在场景里：向前下坡一级一级降 1 像素。
 // 从后往前：经过的松树和雪花（裁在场景内，进出画面不会突然出现）、雪坡（挡住雪花下落到底再回到顶上的那一下）、Clawd、雪沫、板（雪沫从板后面扬起，不盖在板上）。
 // 跳跃一个循环 2 秒，松树和雪花 4 秒，都按整像素走；静止（减少动态）时他站在板上，松树在右边，没有雪沫
 const SB_MS = 2000
-const SB_Y = 5 // 中号 Clawd 的头顶：脚底在 y=25，踩着板的上沿
+const SB_Y = 5 // Clawd 身子的顶行：脚底在 y=25，踩着板的上沿
 const SB_JUMP = 3 // 板离开雪面的高度
-const SB_CROUCH = 2 // 腾空时缩腿：身子只升 1 像素，绒球才不会顶出画面；缩进去的腿被板挡住
+const SB_CROUCH = 2 // 腾空时缩腿：身子只升 1 像素；缩进去的腿被板挡住
 const SB_TREE_MS = 2 * SB_MS
 const SB_TREE_REST = 39
 const SB_TREE_W = 9
 const SB_FALL = 32 // 雪花每轮从 y=-2 落 32 像素、向左漂一半
 const SB_PAINT: Palette = {
   R: 'sb-red', r: 'sb-red2', S: 'sb-snow', N: 'sb-snow2', k: 'sb-speck', f: 'sb-flake',
-  T: 'sb-teal', M: 'sb-mint', P: 'sb-pom', Y: 'sb-gold', B: 'sb-lens', b: 'sb-lens2', g: 'sb-glint',
+  Y: 'sb-gold', B: 'sb-lens', b: 'sb-lens2', g: 'sb-glint',
   G: 'sb-pine', w: 'sb-frost', K: 'sb-trunk',
 }
-// 毛线帽（24 宽，和头一样宽）：绒球立在帽顶上，帽檐上推着滑雪镜，镜子下面空一行才是眼睛
-const SB_HAT = [
-  '..........PPPP..........',
-  '..........PPPP..........',
-  '...TTTTTTTTTTTTTTTTTT...',
-  '.TTTYYYYYYYYYYYYYYYYTTT.',
-  'MMMYBggggBBBBBBBBBBBYMMM',
-  'MMMYbbbbbbbbbbbbbbbbYMMM',
+// 推到毛线帽帽顶上的滑雪镜（20 × 3）；帽子本身是身子的一部分，别的帽子不加镜子
+const SB_GOGGLES = [
+  '.YYYYYYYYYYYYYYYYYY.',
+  'YBggggBBBBBBBBBBBBBY',
+  'YbbbbbbbbbbbbbbbbbbY',
 ]
 const SB_TREE = [
   '....G....',
@@ -402,7 +484,7 @@ const SB_SPRAY: [number, number, number][] = [[5, 23, 2], [3, 24, 1], [7, 22, 1]
 // 松树树根跟着雪坡走：树走到第几步时（x = 48 - 步数）树干中心落到高一级的坡上
 const sbTreeStep = (x: number) => +(((48 - x) / (48 + SB_TREE_W)) * 100).toFixed(3)
 
-export const SNOWBOARD =
+const SB_BACK =
   `<g class="scene snowboard" transform="${atPx(0, 0)}">` +
   `<clipPath id="sb-clip"><rect width="48" height="30"/></clipPath><g clip-path="url(#sb-clip)">` +
   `<g class="sbt" style="--tx:${SB_TREE_REST}"><g transform="translate(0 14)">${spritePath(SB_TREE, SB_PAINT)}</g></g>` +
@@ -412,17 +494,22 @@ export const SNOWBOARD =
     `<g transform="translate(${x} -2)">${spritePath(Array<string>(size).fill('f'.repeat(size)), SB_PAINT)}</g></g>`,
   ).join('') +
   `</g>` +
-  `<g transform="translate(0 25)">${spritePath(cellRows(snowCell, 25, 30), SB_PAINT)}</g>` +
-  `<g class="sbb"><g transform="translate(8 ${SB_Y})">${spritePath(mediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>` +
-  `<g transform="translate(12 ${SB_Y - 4})">${spritePath(SB_HAT, SB_PAINT)}</g>` +
-  // 两只钳子张开保持平衡，一高一低，轮流上下 1 像素
-  [[8, SB_Y + 5], [36, SB_Y + 9]].map(([x, y], i) => mediumClawAt(`class="sbc" style="animation-delay:-${(i * SB_MS) / 4}ms"`, x!, y!)).join('') +
-  `</g>` +
+  `<g transform="translate(0 25)">${spritePath(cellRows(snowCell, 25, 30), SB_PAINT)}</g>`
+const SB_FRONT =
   SB_SPRAY.map(([x, y, w], i) =>
     `<g class="sbs" style="animation-delay:-${(i * SB_MS) / 4 + 100}ms"><g transform="translate(${x} ${y})">${spritePath([('S').repeat(w)], SB_PAINT)}</g></g>`,
   ).join('') +
   `<g class="sbj"><g transform="translate(0 24)">${spritePath(cellRows(boardCell, 24, 27), SB_PAINT)}</g></g>` +
   `</g>`
+
+export const SNOWBOARD = (head: SmallHead, tie: boolean): string =>
+  SB_BACK +
+  `<g class="sbb">${bodyAt(6, SB_Y, head, tie)}` +
+  (head === 'beanie' ? `<g transform="translate(14 ${SB_Y + 1})">${spritePath(SB_GOGGLES, SB_PAINT)}</g>` : '') +
+  // 两只钳子张开保持平衡，一高一低，轮流上下 1 像素
+  [[6, SB_Y + 8], [37, SB_Y + 11]].map(([x, y], i) => clawAt(x!, y!, `class="sbc" style="animation-delay:-${(i * SB_MS) / 4}ms"`)).join('') +
+  `</g>` +
+  SB_FRONT
 
 // 上升减速、下落加速；起点是站在板上
 const sbHop = (name: string, up: number) =>
@@ -431,10 +518,10 @@ const sbHop = (name: string, up: number) =>
 export const SNOWBOARD_STYLE =
   `.clawd .snowboard{transform-box:view-box;transform-origin:0 0}.snowboard,.snowboard *{shape-rendering:crispEdges}` +
   `.sb-red{fill:#E5484D}.sb-red2{fill:#A8282E}.sb-snow{fill:#FFFFFF}.sb-snow2{fill:#E3F0FA}.sb-speck{fill:#B9D6EC}.sb-flake{fill:#EAF5FF}` +
-  `.sb-teal{fill:#2E9E7E}.sb-mint{fill:#8FD9C2}.sb-pom{fill:#F4F2EC}.sb-gold{fill:#F2C14E}.sb-lens{fill:#58B0F0}.sb-lens2{fill:#2F6FD8}.sb-glint{fill:#DDF1FF}` +
+  `.sb-gold{fill:#F2C14E}.sb-lens{fill:#58B0F0}.sb-lens2{fill:#2F6FD8}.sb-glint{fill:#DDF1FF}` +
   `.sb-pine{fill:#2F7D5B}.sb-frost{fill:#F4FAFF}.sb-trunk{fill:#8A5A33}` +
   `@media (prefers-color-scheme:light){.sb-red{fill:#D23B40}.sb-red2{fill:#8E2025}.sb-snow{fill:#79AED8}.sb-snow2{fill:#B5D3EC}.sb-speck{fill:#6A9CCB}.sb-flake{fill:#6FA3CF}` +
-  `.sb-teal{fill:#1F7A60}.sb-mint{fill:#4FAE92}.sb-pom{fill:#8C8A84}.sb-gold{fill:#B07A1E}.sb-lens{fill:#3C8FD0}.sb-lens2{fill:#2458AE}.sb-glint{fill:#A9D4F5}` +
+  `.sb-gold{fill:#B07A1E}.sb-lens{fill:#3C8FD0}.sb-lens2{fill:#2458AE}.sb-glint{fill:#A9D4F5}` +
   `.sb-pine{fill:#24664A}.sb-frost{fill:#8FBADF}.sb-trunk{fill:#6B4326}}` +
   `.sbj,.sbb,.sbc,.sbs,.sbt,.sbf{transform:translate(calc(var(--tx,0)*1px),calc(var(--ty,0)*1px))}` +
   `.sbj{animation:sbj ${SB_MS}ms infinite}.sbb{animation:sbb ${SB_MS}ms infinite}.sbc{animation:sbc ${SB_MS / 2}ms ease-in-out infinite}` +
@@ -451,13 +538,13 @@ export const SNOWBOARD_STYLE =
   `@keyframes sbty{0%{--ty:0}${sbTreeStep(27)}%{--ty:-1}${sbTreeStep(11)}%,100%{--ty:-2}}` +
   `@keyframes sbfx{0%{--tx:0}100%{--tx:-${SB_FALL / 2}}}@keyframes sbfy{0%{--ty:0}100%{--ty:${SB_FALL}}}`
 
-// ───────── 冲浪：夏天（非节日）干活时，中号 Clawd 戴墨镜踩着冲浪板 ─────────
+// ───────── 冲浪：夏天（非节日）干活时，Clawd 戴墨镜踩着冲浪板 ─────────
 // 48 宽的场景，整张画布被 .pace 绕 x=24 镜像时浪也跟着翻：和他一样高的浪头在身后左侧（x 0–18），板头在右。
 // 从后往前：经过的棕榈树小岛（裁在场景内，进出画面不会突然出现）、浪和浪花卷、水、Clawd、板尾的水花、板。
 // 浪、水、人、板在同一组里每秒上下 1 像素，所以脚不离板、板不离水；小岛不动，停在水线上。
 // 静止（减少动态）和每个循环的开头是同一幅：浪在低处，小岛在右边
 const SF_MS = 2000
-const SF_Y = 4 // 中号 Clawd 的头顶：脚底在 y=23，踩着板的上沿
+const SF_Y = 4 // Clawd 身子的顶行：脚底在 y=23，踩着板的上沿
 const SF_ISLE_MS = 3 * SF_MS
 const SF_ISLE_REST = 39
 const SF_ISLE_W = 9
@@ -481,7 +568,7 @@ const SF_PALM = [
 ]
 // 浪头顶上往前卷的白沫
 const SF_LIP = ['..www....', 'wwwwwww..', 'wwwwwwwww', '.....wwww', '.......ww', '........w']
-// 墨镜（24 宽，和头一样宽）：一道横梁、两片 7 × 5 的镜片盖住眼睛
+// 墨镜（24 宽）：一道横梁、两片镜片盖住眼睛；高度跟着眼睛走
 const SF_SHADES = [
   'K'.repeat(24),
   '..KggKKKK......KggKKKK..',
@@ -518,7 +605,7 @@ const SF_SPRAY = [
   ['..w..', 'w..w.', '.ww.w', 'wwwww'],
 ]
 
-export const SURF =
+const SF_BACK =
   `<g class="scene surf" transform="${atPx(0, 0)}">` +
   `<clipPath id="sf-clip"><rect width="48" height="30"/></clipPath><g clip-path="url(#sf-clip)">` +
   `<g class="sfi" style="--tx:${SF_ISLE_REST}"><g transform="translate(0 14)">${spritePath(SF_PALM, SF_PAINT)}</g></g>` +
@@ -526,15 +613,20 @@ export const SURF =
   spritePath(Array.from({ length: 30 }, (_, y) => Array.from({ length: 19 }, (_, x) => waveCell(x, y)).join('')), SF_PAINT) +
   `<g class="sfl"><g transform="translate(0 3)">${spritePath(SF_LIP, SF_PAINT)}</g></g>` +
   `<g transform="translate(0 26)">${spritePath(cellRows(waterCell, 26, 31), SF_PAINT)}</g>` +
-  `<clipPath id="sf-water"><rect width="45" height="31"/></clipPath><g clip-path="url(#sf-water)"><g class="sfw">${SF_STREAKS}</g></g>` +
-  `<g transform="translate(9 ${SF_Y})">${spritePath(mediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>` +
-  `<g transform="translate(13 ${SF_Y + 3})">${spritePath(SF_SHADES, SF_PAINT)}</g>` +
-  // 两只钳子张开保持平衡：静止时右边高一点，一只往上时另一只往下
-  mediumClawAt('class="sfc"', 9, SF_Y + 7) +
-  mediumClawAt('class="sfd"', 37, SF_Y + 6) +
+  `<clipPath id="sf-water"><rect width="45" height="31"/></clipPath><g clip-path="url(#sf-water)"><g class="sfw">${SF_STREAKS}</g></g>`
+const SF_FRONT =
   SF_SPRAY.map((rows, i) => `<g class="sfs sfs${i}" style="--o:${1 - i}"><g transform="translate(0 22)">${spritePath(rows, SF_PAINT)}</g></g>`).join('') +
   `<g transform="translate(0 22)">${spritePath(cellRows(surfCell, 22, 26), SF_PAINT)}</g>` +
   `</g></g></g>`
+
+export const SURF = (head: SmallHead, tie: boolean): string =>
+  SF_BACK +
+  bodyAt(7, SF_Y, head, tie) +
+  `<g transform="translate(13 ${SF_Y + eyeRow(head) - 1})">${spritePath(SF_SHADES, SF_PAINT)}</g>` +
+  // 两只钳子张开保持平衡：静止时右边高一点，一只往上时另一只往下
+  clawAt(7, SF_Y + 9, 'class="sfc"') +
+  clawAt(38, SF_Y + 8, 'class="sfd"') +
+  SF_FRONT
 
 export const SURF_STYLE =
   `.clawd .surf{transform-box:view-box;transform-origin:0 0}.surf,.surf *{shape-rendering:crispEdges}` +
@@ -556,9 +648,9 @@ export const SURF_STYLE =
   `@keyframes sfc{0%,100%{--ty:0}50%{--ty:-2}}@keyframes sfd{0%,100%{--ty:0}50%{--ty:2}}` +
   `@keyframes sfs0{0%,100%{--o:1}50%{--o:0}}@keyframes sfs1{0%,100%{--o:0}50%{--o:1}}`
 
-// ───────── 彩虹：主对话的测试在失败之后通过时，中号 Clawd 在彩虹前庆祝 ─────────
+// ───────── 彩虹：主对话的测试在失败之后通过时，Clawd 在彩虹前庆祝 ─────────
 // 48 宽、从 y=0 起：五道 2 像素宽的色带，顶部是半椭圆（宽 24、高 20），往下是竖直的两条腿，每只脚踩一朵云。
-// 中号 Clawd（x 8–39）在彩虹前面，头顶 y=10 正好在内圈下面；他只往下蹲 1 像素（腿不动），不盖住头顶的色带。
+// Clawd（身子 x 11–36，钳子到 x 6 和 41）在彩虹前面，头顶 y=10 正好在内圈下面；他只往下蹲 1 像素（腿不动），不盖住头顶的色带。
 // 彩虹一开始就是完整的，只有 Clawd 和几颗星星在动
 const RB_KEYS = 'ROYGB'
 const RB_PALETTE: Palette = { R: 'rb-r', O: 'rb-o', Y: 'rb-y', G: 'rb-g', B: 'rb-b', C: 'rb-c', c: 'rb-c2', S: 'rb-y' }
@@ -578,7 +670,6 @@ const RB_ARCH = Array.from({ length: 27 }, (_, y) =>
   }).join(''),
 )
 const RB_CLOUD = ['....CCC....', '..CCCCCCCC.', '.CCCCCCCCCC', 'CCCCCCCCCCC', '.ccccccccc.']
-const RB_CLAWD = happyMediumClawd(0, 0, [], [])
 const RB_SPARKS: [number, number, string[], number][] = [
   [1, 1, ['.S.', 'SSS', '.S.'], 0],
   [44, 1, ['.S.', 'SSS', '.S.'], 300],
@@ -586,18 +677,23 @@ const RB_SPARKS: [number, number, string[], number][] = [
   [46, 6, ['S'], 150],
 ]
 
-export const RAINBOW =
+const RB_BACK =
   `<g class="scene rainbow" transform="${atPx(0, 0)}">` +
   spritePath(RB_ARCH, RB_PALETTE) +
   `<g transform="translate(0 25)">${spritePath(RB_CLOUD, RB_PALETTE)}</g>` +
-  `<g transform="translate(37 25)">${spritePath(RB_CLOUD.map(r => [...r].reverse().join('')), RB_PALETTE)}</g>` +
-  // 腿（最后 4 行）站着不动
-  `<g transform="translate(8 26)">${spritePath(RB_CLAWD.slice(16), SMALL_PALETTE)}</g>` +
-  `<g class="rbh"><g transform="translate(8 10)">${spritePath(RB_CLAWD.slice(0, 16), SMALL_PALETTE)}</g>` +
-  [8, 36].map((x, i) => mediumClawAt(`class="rbc" style="animation-delay:-${i * 150}ms"`, x, 11)).join('') +
-  `</g>` +
+  `<g transform="translate(37 25)">${spritePath(RB_CLOUD.map(r => [...r].reverse().join('')), RB_PALETTE)}</g>`
+const RB_FRONT =
   RB_SPARKS.map(([x, y, rows, d]) => `<g class="rbs" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath(rows, RB_PALETTE)}</g></g>`).join('') +
   `</g>`
+
+export const RAINBOW = (head: SmallHead, tie: boolean): string =>
+  RB_BACK +
+  // 腿（最后 4 行）站着不动
+  `<g transform="translate(6 26)">${smallIdleClawd(head, tie, 'happy', 'legs')}</g>` +
+  `<g class="rbh"><g transform="translate(6 10)">${smallIdleClawd(head, tie, 'happy', 'upper')}</g>` +
+  [6, 37].map((x, i) => clawAt(x, 11, `class="rbc" style="animation-delay:-${i * 150}ms"`)).join('') +
+  `</g>` +
+  RB_FRONT
 
 export const RAINBOW_STYLE =
   `.clawd .rainbow{transform-box:view-box;transform-origin:0 0}.rainbow,.rainbow *{shape-rendering:crispEdges}` +
@@ -608,8 +704,8 @@ export const RAINBOW_STYLE =
   // 起点都是静止的样子：站直，钳子举高，星星全亮（也是减少动态时看到的画面）
   `@keyframes rbh{0%{--ty:0}50%,100%{--ty:1}}@keyframes rbc{from{--ty:0}to{--ty:1}}@keyframes rbs{0%{--o:1}50%,100%{--o:.25}}`
 
-// ───────── 火箭：主对话 git push 真的推出去之后，中号 Clawd 按下发射钮，火箭升空 ─────────
-// 61 宽、从 y=0 起：中号 Clawd 在左（x 0–31，身子 y 10–29），右钳子按在红色发射钮上（x 30–33、y 26–27）；火箭 11 × 23（x 40–50、y 2–24）站在发射台上
+// ───────── 火箭：主对话 git push 真的推出去之后，Clawd 按下发射钮，火箭升空 ─────────
+// 61 宽、从 y=0 起：Clawd 在左（钳子到 x -3 和 32，身子 y 10–29），右钳子按在红色发射钮上（x 30–33、y 26–27）；火箭 11 × 23（x 40–50、y 2–24）站在发射台上
 // （x 37–53，台顶 y=28）。翻身时以 x=24 为轴镜像，右缘不超过 63 就不会出细条左缘。
 // 一个循环 3 秒：静止点着火 → 抖一下 → 加速冲出上沿（只有火箭可以飞出上沿）→ 台两侧冒烟，Clawd 举起双钳 → 火箭淡入回到台上。
 // 起点和减少动态时看到的都是火箭站在台上、火苗亮着、钳子按着钮，没有烟
@@ -641,22 +737,27 @@ const RK_PUFF = ['.QQQ.', 'QQQQQ']
 // [x, y, 往哪边飘, 延迟]
 const RK_PUFFS: [number, number, 1 | 2, number][] = [[33, 24, 1, 0], [34, 21, 1, 250], [51, 24, 2, 0], [52, 21, 2, 250]]
 
-export const ROCKET =
+const RK_BACK =
   `<g class="scene rocket" transform="${atPx(0, 0)}">` +
   // 发射钮（红帽 x 30–33，灰座 x 29–34）、线和发射台
   `<g transform="translate(30 26)">${spritePath(['RRRR', 'RRRR'], RK_PALETTE)}</g>` +
   `<g transform="translate(29 28)">${spritePath(['PPPPPP'], RK_PALETTE)}</g>` +
   `<g transform="translate(31 29)">${spritePath(['D'.repeat(30)], RK_PALETTE)}</g>` +
   `<g transform="translate(37 28)">${spritePath(['P'.repeat(17)], RK_PALETTE)}</g>` +
-  RK_PUFFS.map(([x, y, side, d]) => `<g class="rks${side}" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath(RK_PUFF, RK_PALETTE)}</g></g>`).join('') +
-  `<g transform="translate(0 10)">${spritePath(happyMediumClawd(0, 0, [], []), SMALL_PALETTE)}</g>` +
-  mediumClawAt('class="rkc" style="animation-delay:-0ms"', 0, 16) +
-  mediumClawAt('class="rkd" style="animation-delay:-80ms"', 28, 21) +
+  RK_PUFFS.map(([x, y, side, d]) => `<g class="rks${side}" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath(RK_PUFF, RK_PALETTE)}</g></g>`).join('')
+const RK_FRONT =
   `<g class="rkr"><g transform="translate(${RK_X} ${RK_Y})">${spritePath(RK_BODY, RK_PALETTE)}` +
   `<g class="rkfa" transform="translate(3 23)">${spritePath(RK_FLAME[0]!, RK_PALETTE)}</g>` +
   `<g class="rkfb" transform="translate(3 23)">${spritePath(RK_FLAME[1]!, RK_PALETTE)}</g>` +
   `<g class="rkfl" transform="translate(3 23)">${spritePath(RK_FLAME_LONG, RK_PALETTE)}</g></g></g>` +
   `</g>`
+
+export const ROCKET = (head: SmallHead, tie: boolean): string =>
+  RK_BACK +
+  bodyAt(-3, 10, head, tie, 'happy') +
+  clawAt(-3, 18, 'class="rkc" style="animation-delay:-0ms"') +
+  clawAt(28, 22, 'class="rkd" style="animation-delay:-80ms"') +
+  RK_FRONT
 
 export const ROCKET_STYLE =
   `.clawd .rocket{transform-box:view-box;transform-origin:0 0}.rocket,.rocket *{shape-rendering:crispEdges}` +
@@ -671,12 +772,12 @@ export const ROCKET_STYLE =
   `@keyframes rkr{0%,18%{--tx:0;--ty:0;--o:1}21%{--tx:1}24%{--tx:-1}27%{--tx:1}30%{--tx:0;--ty:0;animation-timing-function:cubic-bezier(.55,0,1,.6)}62%{--tx:0;--ty:-40;--o:1}62.1%,90%{--tx:0;--ty:0;--o:0}100%{--tx:0;--ty:0;--o:1}}` +
   `@keyframes rkfa{0%{--o:1}50%,100%{--o:0}}@keyframes rkfb{0%{--o:0}50%,100%{--o:1}}` +
   `@keyframes rkfl{0%,29.9%{--o:0}30%,62%{--o:1}62.1%,100%{--o:0}}` +
-  // 钳子：按着钮 → 发射时举起 → 回来按钮；右钳从按钮上起步，要多抬 5 格，两只钳子才一样高（顶都在 y=12）
-  `@keyframes rkc{0%,28%{--ty:0}36%,86%{--ty:-4}100%{--ty:0}}@keyframes rkd{0%,28%{--ty:0}36%,86%{--ty:-9}100%{--ty:0}}` +
+  // 钳子：按着钮 → 发射时举起 → 回来按钮；右钳从按钮上起步，要多抬 4 格，两只钳子才一样高（顶都在 y=14）
+  `@keyframes rkc{0%,28%{--ty:0}36%,86%{--ty:-4}100%{--ty:0}}@keyframes rkd{0%,28%{--ty:0}36%,86%{--ty:-8}100%{--ty:0}}` +
   `@keyframes rks1{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:-3;--ty:-3}}@keyframes rks2{0%,29.9%{--o:0;--tx:0;--ty:0}30%{--o:1}70%,100%{--o:0;--tx:3;--ty:-3}}`
 
-// ───────── PR 已合并：主对话 gh pr merge 成功后，中号 Clawd 挥着 GitHub 紫色的「已合并」旗子 ─────────
-// 59 宽、从 y=0 起：中号笑眼 Clawd 在左（x 0–31，身子 y 10–29），右钳子多伸出 2 像素握住旗杆（x 32–33，顶上一颗金色小球）。
+// ───────── PR 已合并：主对话 gh pr merge 成功后，Clawd 挥着 GitHub 紫色的「已合并」旗子 ─────────
+// 59 宽、从 y=0 起：笑眼 Clawd 在左（钳子到 x -3 和 32，身子 y 10–29），右钳子多伸出 1 像素握住旗杆（x 32–33，顶上一颗金色小球）。
 // 旗子 25 × 17（x 34–58，静止时 y 1–17）：实心紫布（四个角各缺一格，最下一行深一点），正中是近白的 git-merge 图标（13 × 13，四周至少留两格紫）。
 // 旗面分三段，按整像素上下起伏，图标跟着布走，4 帧一轮。左钳子跟着举起挥动，彩纸只在他头顶上方（y 0–9）。
 // 翻身时以 x=24 为轴镜像，右缘不超过 63 就不会出细条左缘。起点和减少动态时看到的就是静止的样子
@@ -717,14 +818,19 @@ const MG_CONFETTI: [number, number, string, number][] = [
   [17, 2, 'R', 300], [23, 0, 'G', 900], [28, 2, 'Y', 1500],
 ]
 
-export const MERGED =
+const MG_BACK =
   `<g class="scene merged" transform="${atPx(0, 0)}">` +
   MG_CONFETTI.map(([x, y, c, d]) => `<g class="mgf" style="animation-delay:-${d}ms"><g transform="translate(${x} ${y})">${spritePath([c + c, c + c], MG_PALETTE)}</g></g>`).join('') +
   `<g transform="translate(32 0)">${spritePath(['YY', 'YY', ...Array<string>(28).fill('QQ')], MG_PALETTE)}</g>` +
-  `<g transform="translate(34 0)">${framesSvg(MG_WAVE.map(w => spritePath(mgFlag(w), MG_PALETTE)), 1200)}</g>` +
-  `<g transform="translate(0 10)">${spritePath(happyMediumClawd(0, 8, [], MEDIUM_CLAW), SMALL_PALETTE)}</g>` +
-  `<g transform="translate(30 18)">${spritePath(MEDIUM_CLAW, SMALL_PALETTE)}</g>` +
-  mediumClawAt('class="mgh"', 0, 16) +
+  `<g transform="translate(34 0)">${framesSvg(MG_WAVE.map(w => spritePath(mgFlag(w), MG_PALETTE)), 1200)}</g>`
+
+export const MERGED = (head: SmallHead, tie: boolean): string =>
+  MG_BACK +
+  bodyAt(-3, 10, head, tie, 'happy') +
+  // 右钳子是叠着错开 1 像素的两只，够到旗杆
+  clawAt(28, 19) +
+  clawAt(29, 19) +
+  clawAt(-3, 18, 'class="mgh"') +
   `</g>`
 
 export const MERGED_STYLE =
@@ -738,8 +844,8 @@ export const MERGED_STYLE =
   `@keyframes mgh{0%{--ty:0}50%,100%{--ty:-2}}` +
   `@keyframes mgf{0%{--ty:0;--tx:0;--o:1}35%{--tx:1}70%{--tx:-1;--ty:4;--o:1}100%{--tx:0;--ty:5;--o:0}}`
 
-// ───────── 红笔：主对话在审代码时，中号 Clawd 拿红笔批一张写满代码的纸 ─────────
-// 56 宽、从 y=0 起：中号 Clawd 在左（x 0–31，身子 y 10–29），右钳子举起（x 28–31、y 13–17）握着笔；纸在右边（外框 x 38–55、y 4–28）。
+// ───────── 红笔：主对话在审代码时，Clawd 拿红笔批一张写满代码的纸 ─────────
+// 56 宽、从 y=0 起：Clawd 在左（钳子到 x -3 和 32，身子 y 10–29），右钳子举起（x 28–32、y 13–16）握着笔；纸在右边（外框 x 38–55、y 4–28）。
 // 笔 2 格粗：红色笔身从钳子斜着伸到 x 37，深色笔尖 x 38–39 落在纸上，顶着红线的起点（x 40）。
 // 纸上的灰条是代码，每条 2 格高：第 2 条（y 11–12）被红线划掉（红线 y 12–13，比灰条右边多出一格），红线下面隔一行（y 15–16）冒出一条绿条。
 // 一个循环 4 秒：起点（和减少动态时）红线、绿条都在；1.8 秒时两样一起消失，2 秒起笔，红线一段一段划出来，2.8 秒绿条出现，之后停着看。Clawd 站着不动（.pace 不走也不翻）
@@ -761,16 +867,20 @@ const rvBar = (len: number, ch: string) => spritePath([ch.repeat(len), ch.repeat
 // 笔：左上角在 (31, 12)；笔身 2 格粗、每 2 列升 1 行，最右两列是深色笔尖
 const RV_PEN = ['....RRRTT', '..RRRRRTT', 'RRRR.....', 'RR.......']
 
-export const REVIEW =
+const RV_BACK =
   `<g class="scene review" transform="${atPx(0, 0)}">` +
   `<g transform="translate(38 4)">${spritePath(RV_SHEET, RV_PALETTE)}</g>` +
   RV_BARS.map(([x, y, len]) => `<g transform="translate(${x} ${y})">${rvBar(len, 'G')}</g>`).join('') +
   // 动画用的 CSS transform 会盖掉 transform 属性，所以位置放在里面一层
   `<g class="rvl"><g transform="translate(40 12)">${rvBar(12, 'R')}</g></g>` +
-  `<g class="rvg"><g transform="translate(42 15)">${rvBar(9, 'N')}</g></g>` +
-  `<g transform="translate(0 10)">${spritePath(mediumClawd(6, 3, MEDIUM_CLAW, []), SMALL_PALETTE)}</g>` +
+  `<g class="rvg"><g transform="translate(42 15)">${rvBar(9, 'N')}</g></g>`
+
+export const REVIEW = (head: SmallHead, tie: boolean): string =>
+  RV_BACK +
+  bodyAt(-3, 10, head, tie) +
+  clawAt(-3, 18) +
   // 举起的右钳子和笔一起动：划线时上下抖一格
-  `<g class="rvp">${mediumClawAt('class="rv-claw"', 28, 13)}` +
+  `<g class="rvp">${clawAt(28, 13, 'class="rv-claw"')}` +
   `<g transform="translate(31 12)">${spritePath(RV_PEN, RV_PALETTE)}</g></g>` +
   `</g>`
 
@@ -789,8 +899,8 @@ export const REVIEW_STYLE =
   `@keyframes rvp{0%,50%{--ty:0}54%{--ty:-1}58%{--ty:0}62%{--ty:-1}66%,100%{--ty:0}}` +
   `@keyframes rvg{0%{--o:1}45%{--o:0}70%,100%{--o:1}}`
 
-// ───────── 钓鱼：主对话的 Bash / PowerShell 命令跑满 1 分钟后，中号 Clawd 站着钓鱼 ─────────
-// 单位是细条像素，原点是 Clawd 左缘：中号 Clawd 在 x 0–31（脚踩 y=29），鱼竿从右钳子斜到竿尖 (43, 4)，鱼线在 x=45，小水塘在 x 33–49、y 26–29。
+// ───────── 钓鱼：主对话的 Bash / PowerShell 命令跑满 1 分钟后，Clawd 站着钓鱼 ─────────
+// 单位是细条像素：Clawd 的钳子在 x -3–1 和 28–32（脚踩 y=29），鱼竿从右钳子斜到竿尖 (43, 4)，鱼线在 x=45，小水塘在 x 33–49、y 26–29。
 // 所有格子都在 x 54 以内，工具图标在这个场景里挪到 x=57（band.ts）。
 // 一个循环 6 秒：起点（和减少动态时）浮漂在水面、鱼线垂着；浮漂点两下 → 沉下去溅起水花（咬钩）→ 收短鱼线把鱼提出水面 → 举着 1.2 秒 → 回到起点
 const FS_MS = 6000
@@ -832,7 +942,7 @@ const FS_FRAMES: [number, FsRun[]][] = [
 ]
 // 竿（2 像素宽，从右钳子到竿尖）和水塘不动
 const FS_STILL: FsRun[] = [
-  ...Array.from({ length: 13 }, (_, i): FsRun => [31 + i, 16 - i, 2, 'R']),
+  ...Array.from({ length: 15 }, (_, i): FsRun => [29 + i, 18 - i, 2, 'R']),
   [34, 26, 15, 'V'],
   [33, 27, 17, 'W'],
   [33, 28, 17, 'W'],
@@ -841,12 +951,17 @@ const FS_STILL: FsRun[] = [
   [43, 28, 4, 'V'],
 ]
 
-export const FISHING =
-  `<g class="scene fishing" transform="${atPx(0, 0)}">` +
-  `<g transform="translate(0 10)">${spritePath(mediumClawd(), SMALL_PALETTE)}</g>` +
+const FS_SCENERY =
   fsSprite(FS_STILL) +
   FS_FRAMES.map(([, runs], i) => `<g class="fsf fs${i}" style="--o:${i === 0 ? 1 : 0}">${fsSprite(runs)}</g>`).join('') +
   `</g>`
+
+export const FISHING = (head: SmallHead, tie: boolean): string =>
+  `<g class="scene fishing" transform="${atPx(0, 0)}">` +
+  bodyAt(-3, 10, head, tie) +
+  clawAt(-3, 18) +
+  clawAt(28, 18) +
+  FS_SCENERY
 
 export const FISHING_STYLE =
   `.clawd .fishing{transform-box:view-box;transform-origin:0 0}.fishing,.fishing *{shape-rendering:crispEdges}` +
@@ -862,15 +977,15 @@ export const FISHING_STYLE =
     return `.fs${i}{animation-name:fs${i}}@keyframes fs${i}{${from === 0 ? '0%' : `0%{--o:0}${pct(from)}%`}{--o:1}${to === FS_MS ? '100%{--o:1}' : `${pct(to)}%,100%{--o:0}`}}`
   }).join('')
 
-// ───────── 风筝：秋天（非节日）白天空闲时，中号 Clawd 站在地上放风筝 ─────────
-// 单位是 sprite 像素，原点是 Clawd 左缘；中号 Clawd 在 x 8–39，右钳子举在头旁（x 36–39、y 12–16），线从钳子顶端拉到右边 x=70 的风筝尖。
+// ───────── 风筝：秋天（非节日）白天空闲时，Clawd 站在地上放风筝 ─────────
+// 单位是 sprite 像素；Clawd 的钳子在 x 6–10 和 37–41，右钳子举在头旁（y 14–17），线从钳子顶端拉到右边 x=70 的风筝尖。
 // 风筝在 x 63–77，细条左边的冰块墙在 57.25，所以冰块不会盖到风筝，只有线从墙里穿出去
 // 眼神光换到右上角：他抬头看着风筝。
 // 线和风筝尖在同一个转动的组里：整组绕钳子转（钳子不动），线始终两头连着；风筝再绕自己的尖摆，尾巴再绕尖甩
-const KT_CLAW = [38, 12] as const // 线的起点：钳子顶边中点
-const KT_TIP = [32, 0] as const // 风筝尖，相对钳子
-export const KITE_CLAWD =
-  `<g class="kite-clawd" transform="${atPx(0, 0)}"><g transform="translate(8 10)">${spritePath(mediumClawd(6, 2).map(r => r.replaceAll('WWE', 'EWW')), SMALL_PALETTE)}</g></g>`
+const KT_CLAW = [39, 14] as const // 线的起点：钳子顶边中点
+const KT_TIP = [31, -2] as const // 风筝尖，相对钳子
+export const KITE_CLAWD = (head: SmallHead, tie: boolean): string =>
+  `<g class="kite-clawd" transform="${atPx(0, 0)}">` + bodyAt(6, 10, head, tie, 'kite') + clawAt(6, 18) + clawAt(37, 14) + `</g>`
 
 const KT_BOW = (y: number, cls: string) => `<path class="${cls}" d="M-1.5 ${y}L0 ${y - 1}L1.5 ${y}L0 ${y + 1}Z"/>`
 export const KITE =
@@ -1086,46 +1201,40 @@ export const FIRE_STYLE =
   `@media (prefers-color-scheme:light){.fire-r{fill:#C92A12}.fire-o{fill:#F26A0A}.fire-y{fill:#F7B500}}` +
   FRAMES_STYLE(3)
 
-// ───────── 充电：5 小时窗口重置之后，中号 Clawd 插着电池充电 ─────────
-// 单位是 sprite 像素，原点是 Clawd 的左缘。中号 Clawd 在 x 0–31（脚踩 y=29），右钳子在 x 28–31、y 16–20，电缆从钳子右边（x 32）拉到电池：
-// 2 格粗，y 18–19，到 x 51。电池 13 宽（x 52–64）、和他一样高（y 10–29，顶上 2 行是帽），2 格粗的外框，里面三块 7 × 3 的绿块（块间留 1 格）。
-// 闪电在电池右边（x 67–74、y 14–21）。睡着时 Zs 在 x 40–51、y 10 以上飘，电池的左缘在它们右边。电池、电缆和闪电画在 .clawd 外面：睡着时 .clawd 整组半透明，电池要保持原来的浓度
+// ───────── 充电：5 小时窗口重置之后，Clawd 插着电池充电 ─────────
+// 单位是 sprite 像素，x 从 Clawd 左缘算起。Clawd 就是细条里发呆的那只（右钳子到 x 48），电缆从钳子右边拉到电池：
+// 2 格粗、x 48–53，光头时 y 14–15，戴帽子或小芽时跟着胳膊下移 3。电池 17 × 24（x 54–70），脚踩 y=29：顶上 2 行是帽，2 格粗的外框，
+// 里面三块 11 × 4 的绿块（块间和左右、底下都留 1 格）。闪电在电池右边（sprite 放在 x 73，画到 x 75–80、y 12–19），停在子代理徽章（x 81）左边。
+// 睡着时的 Zs 到 x 51、y 10 为止，在电池左边、电缆上面。电池、电缆和闪电画在 .clawd 外面：睡着时 .clawd 整组半透明，电池要保持原来的浓度
 const CG_PALETTE: Palette = { ...SMALL_PALETTE, K: 'cg-k', G: 'cg-g', Y: 'cg-y' }
-const CG_BATTERY_X = 52
-const CG_BATTERY_Y = 10
-const CG_BLOCK_TOPS = [14, 10, 6] // 相对电池顶边，从下往上
+const CG_BATTERY_X = 54
+const CG_BATTERY_Y = 6
+const CG_BLOCK_TOPS = [17, 12, 7] // 相对电池顶边，从下往上
 const CG_MS = 3000
 const cgPct = (ms: number) => +((ms / CG_MS) * 100).toFixed(3)
-// 睡着的眼睛：两条 5 × 2 的横线；醒着用笑眼
-const CG_SLEEP_BODY = mediumClawd().map((row, y) => {
-  const open = row.replace(/[WE]/g, 'O')
-
-  return y === 5 || y === 6 ? [...open].map((c, x) => ((x >= 7 && x <= 11) || (x >= 20 && x <= 24) ? 'E' : c)).join('') : open
-})
 const CG_BATTERY = [
-  ...Array<string>(2).fill('....KKKKK....'),
-  ...Array<string>(2).fill('K'.repeat(13)),
-  ...Array<string>(14).fill('KK' + '.'.repeat(9) + 'KK'),
-  ...Array<string>(2).fill('K'.repeat(13)),
+  ...Array<string>(2).fill('....KKKKKKKKK....'),
+  ...Array<string>(2).fill('K'.repeat(17)),
+  ...Array<string>(18).fill('KK' + '.'.repeat(13) + 'KK'),
+  ...Array<string>(2).fill('K'.repeat(17)),
 ]
 const CG_BOLT = ['.....YYY', '....YYY.', '...YYY..', '..YYYYYY', '.....YY.', '....YY..', '...YY...', '...Y....']
 
-/** 中号 Clawd（放在 .clawd 里面，睡着时跟着变淡） */
-export const chargeClawd = (asleep: boolean) =>
-  `<g class="charge-clawd" transform="${atPx(0, 0)}"><g transform="translate(0 10)">${spritePath(asleep ? CG_SLEEP_BODY : happyMediumClawd(), SMALL_PALETTE)}</g></g>`
-
-/** 电缆、电池和闪电；第 0 块在最下面。一个循环 3 秒：起点（和减少动态时）三块都在，保持 1.5 秒，然后清空，每半秒多一块 */
-export const CHARGE =
+/** 电缆、电池和闪电；drop 是细条里的头部下移（headDrop），电缆跟胳膊一样少移 1。第 0 块在最下面。
+ * 一个循环 3 秒：起点（和减少动态时）三块都在，保持 1.5 秒，然后清空，每半秒多一块 */
+export const CHARGE = (drop: number): string =>
   `<g class="scene charge" transform="${atPx(0, 0)}">` +
-  `<g transform="translate(32 18)">${spritePath(['K'.repeat(20), 'K'.repeat(20)], CG_PALETTE)}</g>` +
+  `<g transform="translate(48 ${14 + (drop && drop - 1)})">${spritePath(['KKKKKK', 'KKKKKK'], CG_PALETTE)}</g>` +
   `<g transform="translate(${CG_BATTERY_X} ${CG_BATTERY_Y})">${spritePath(CG_BATTERY, CG_PALETTE)}` +
-  CG_BLOCK_TOPS.map((top, i) => `<g class="cgb cg${i}"><g transform="translate(3 ${top})">${spritePath(Array<string>(3).fill('G'.repeat(7)), CG_PALETTE)}</g></g>`).join('') +
+  CG_BLOCK_TOPS.map((top, i) => `<g class="cgb cg${i}"><g transform="translate(3 ${top})">${spritePath(Array<string>(4).fill('G'.repeat(11)), CG_PALETTE)}</g></g>`).join('') +
   `</g>` +
-  `<g transform="translate(67 14)">${spritePath(CG_BOLT, CG_PALETTE)}</g>` +
+  `<g transform="translate(73 12)">${spritePath(CG_BOLT, CG_PALETTE)}</g>` +
   `</g>`
 
 export const CHARGE_STYLE =
-  `.charge-clawd,.charge{transform-box:view-box;transform-origin:0 0;shape-rendering:crispEdges}` +
+  `.charge{transform-box:view-box;transform-origin:0 0;shape-rendering:crispEdges}` +
+  // 充电时醒着的 Clawd 和完成时一样眯眼笑，也不戴墨镜；睡着时照常
+  `.charging:not(.sleep) .eyes{opacity:0;animation:none}.charging:not(.sleep) .happy{opacity:1}.charging:not(.sleep) .shades{opacity:0;animation:none}` +
   `.cg-k{fill:#D9D4C7}.cg-g{fill:#4CD27A}.cg-y{fill:#FFD43B}` +
   `@media (prefers-color-scheme:light){.cg-k{fill:#3F3B36}.cg-g{fill:#1F9D55}.cg-y{fill:#D99A00}}` +
   `.cgb{opacity:var(--o,1)}` +
@@ -1171,13 +1280,13 @@ export const ICE_CREAM_STYLE =
   `@media (prefers-color-scheme:light){.ic-pink{fill:#E8458A}.ic-hi{fill:#F58DB6}.ic-mint{fill:#1DAF80}.ic-waffle{fill:#C98A2E}.ic-waffle-dk{fill:#80501A}}` +
   FRAMES_STYLE(4)
 
-// ───────── 升级的蛋糕：主对话这一轮让 Clawd 升了级，中号 Clawd 对着生日蛋糕吹蜡烛 ─────────
-// 63 宽、从 y=0 起：中号 Clawd 在左（x 0–31，笑眼，身子 y 10–29）；右边两层蛋糕（x 37–60，y 17–28）放在盘子上（x 36–61，盘面就是 y=29 的地面线），
+// ───────── 升级的蛋糕：主对话这一轮让 Clawd 升了级，Clawd 对着生日蛋糕吹蜡烛 ─────────
+// 63 宽、从 y=0 起：Clawd 在左（钳子到 x -3 和 32，笑眼，身子 y 10–29）；右边两层蛋糕（x 37–60，y 17–28）放在盘子上（x 36–61，盘面就是 y=29 的地面线），
 // 下层 24 × 7、上层 14 × 5（x 42–55），上层顶上三支 2 × 4 的蜡烛（x 44–45、48–49、52–53）各顶一朵 2 宽的火苗（y 10–12）。
-// 盘子、蛋糕和蜡烛画一次，其余一个循环 3 秒、六幅各 0.5 秒：火苗高 → 火苗矮 → 凑过去（整个人往右挪 2 格，脚还在地上，右钳最右 x 33，离盘子 x 36 隔两格）→ 火灭冒烟 → 退回来、烟升高、彩纸往下落 → 火苗刚回来、彩纸落到最低。
+// 盘子、蛋糕和蜡烛画一次，其余一个循环 3 秒、六幅各 0.5 秒：火苗高 → 火苗矮 → 凑过去（整个人往右挪 2 格，脚还在地上，右钳最右 x 34，离盘子 x 36 隔一格）→ 火灭冒烟 → 退回来、烟升高、彩纸往下落 → 火苗刚回来、彩纸落到最低。
 // 第 0 幅（也是减少动态时看到的）是三朵火苗都亮着、彩纸停在最低处；彩纸只在 y < 9 落，从不碰人和蛋糕。6 秒正好两轮。翻身时右缘不超过 63 就不出细条
 const CK_MS = 3000
-const CK_PALETTE: Palette = { ...SMALL_PALETTE, P: 'ck-p', C: 'ck-c', S: 'ck-s', T: 'ck-t', b: 'ck-b', r: '#E5484D', Y: 'ck-y', N: 'ck-n', Q: 'ck-q', g: 'ck-g' }
+const CK_PALETTE: Palette = { P: 'ck-p', C: 'ck-c', S: 'ck-s', T: 'ck-t', b: 'ck-b', r: '#E5484D', Y: 'ck-y', N: 'ck-n', Q: 'ck-q', g: 'ck-g' }
 const CK_BODY = [
   'P'.repeat(24),
   'C'.repeat(24),
@@ -1217,17 +1326,24 @@ const ckFrame = (i: number) => ckLayer(stamp => {
     if (lit) stamp(i === 1 || i === 5 ? CK_FLAME_SHORT : CK_FLAME_TALL, x, i === 1 || i === 5 ? 11 : 10)
     if (i === 3 || i === 4) stamp(['QQ', 'QQ'], x + CK_DRIFT[k]! * (i - 3), i === 3 ? 10 : 7)
   })
-  stamp(happyMediumClawd(), i === 2 || i === 3 ? 2 : 0, 10)
   // 彩纸分三档落下；第 0 幅接着第 5 幅，停在最低一档
   const fall = i === 0 ? 2 : i - 3
   if (fall >= 0) CK_CONFETTI.forEach(([x, y, c], k) => stamp([c.repeat(2), c.repeat(2)], x + (k % 2) * fall, y + 3 * fall))
 })
 
-export const CAKE = `<g class="scene cake" transform="${atPx(0, 0)}">` + CK_STILL + framesSvg([0, 1, 2, 3, 4, 5].map(ckFrame), CK_MS) + `</g>`
+const CK_FRAMES = framesSvg([0, 1, 2, 3, 4, 5].map(ckFrame), CK_MS)
+
+// 他有自己的配色，不盖进蛋糕那几层里；凑过去的那 1 秒（第 2、3 幅）由 .ckh 挪
+export const CAKE = (head: SmallHead, tie: boolean): string =>
+  `<g class="scene cake" transform="${atPx(0, 0)}">` + CK_STILL +
+  `<g class="ckh">` + bodyAt(-3, 10, head, tie, 'happy') + clawAt(-3, 18) + clawAt(28, 18) + `</g>` +
+  CK_FRAMES + `</g>`
 
 export const CAKE_STYLE =
   `.clawd .cake{transform-box:view-box;transform-origin:0 0}.cake,.cake *{shape-rendering:crispEdges}` +
   // 奶油色在白底上太淡：浅色模式换成自己的深一档；烟和盘子是灰的，也各有浅色配色
   `.ck-p{fill:#FF8DB8}.ck-c{fill:#F6E7C8}.ck-s{fill:#D9BE8A}.ck-t{fill:#E9E5DA}.ck-b{fill:#3B8EEA}.ck-y{fill:#F2C14E}.ck-n{fill:#F28C28}.ck-q{fill:#C9C5BC}.ck-g{fill:#3DBE7A}` +
   `@media (prefers-color-scheme:light){.ck-p{fill:#E8458A}.ck-c{fill:#E6C98C}.ck-s{fill:#B8935A}.ck-t{fill:#8A877F}.ck-b{fill:#2B6FC4}.ck-y{fill:#C98A0A}.ck-n{fill:#E0720F}.ck-q{fill:#8F8C84}.ck-g{fill:#2E9E62}}` +
-  FRAMES_STYLE(6)
+  FRAMES_STYLE(6) +
+  `.ckh{transform:translate(calc(var(--tx,0)*1px),0);animation:ckh ${CK_MS}ms steps(1,end) infinite}` +
+  `@keyframes ckh{0%{--tx:0}33.333%{--tx:2}66.667%,100%{--tx:0}}`

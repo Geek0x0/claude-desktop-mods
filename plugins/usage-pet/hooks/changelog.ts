@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.17.0',
+    notes: {
+      zh: ['除雪橇和充电外，各场景里换成 3/4 大小的发呆 Clawd，戴着当下那顶帽子和领结（Lv.3 起）；万圣节的场景里仍不戴帽子', '充电改为细条里发呆的原尺寸 Clawd，用一根短线接着一块更大的电池', '时段、节日和等级帽子现在各个状态都戴着；手里的东西和布景仍只在空闲或睡着时出现', '新帽子：新年是金带礼帽，春节是当年生肖的帽子（共 12 款，每年自动换）；Lv.2–4 的小芽长到头顶上', '滑雪时毛线帽上推着雪镜，夜里换成夜帽、不戴雪镜；冲浪时墨镜和帽子一起戴', '主对话空闲、子代理还在跑时，Clawd 保持干活的样子（两个以上时杂耍），不再在干活和空闲之间来回闪'],
+      en: ['Every scene but the sleigh and charging now shows the idle Clawd at three-quarter size, in the hat he is wearing and his bow tie (Lv.3+); at Halloween the scenes stay without a hat', 'Charging now shows the full-size idle Clawd, plugged by a short cable into a bigger battery', 'Season, night, holiday and level hats now stay on in every state; held items and scenery still show only while idle or asleep', 'New hats: a top hat with a gold band for New Year and the year’s zodiac animal for Spring Festival (12 designs, changing by itself each year); the Lv.2–4 sprout now grows on top of his head', 'Snowboarding pushes ski goggles up on the beanie, or at night the nightcap without goggles; surfing wears sunglasses together with his hat', 'While a subagent runs and the main conversation is idle, Clawd keeps working (juggling with two or more) instead of flickering between working and idle'],
+    },
+  },
+  {
     version: '2.16.0',
     notes: {
       zh: ['杂耍、彩虹和 PR 已合并三个场景改用中号的 Clawd 重画：杂耍的三个球在他头顶上方抛接，彩虹在他身后，合并牌子换成一面挥动的旗子，对勾图标右移让出位置；出现的时机、时长和优先级不变', '万圣节干活时，趁 Clawd 走到左端点他，工具图标不再伸出细条左缘'],
