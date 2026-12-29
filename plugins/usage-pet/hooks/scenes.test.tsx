@@ -175,13 +175,13 @@ test('JUGGLE stays inside x 0–48 and y 0–30 at every moment of the loop, and
   // the measurement can fail: a ball thrown further or higher leaves the strip
   const { svg } = JUGGLERS[0]!
   expect(measure(svg, JUGGLE_STYLE.replace('--tx:35;', '--tx:49;')).x1).toBeGreaterThan(48)
-  expect(measure(svg, JUGGLE_STYLE.replace('--ty:-12}', '--ty:-20}')).y0).toBeLessThan(0)
+  expect(measure(svg, JUGGLE_STYLE.replace('--ty:-11}', '--ty:-20}')).y0).toBeLessThan(0)
   expect(JUGGLE_STYLE).toContain('.clawd .juggle{transform-box:view-box;transform-origin:0 0}')
   for (const { head, tie, svg } of JUGGLERS) {
     expect(svg.startsWith('<g class="scene juggle" transform="')).toBe(true)
     // hat-fur's fill comes with the document, not with the scene (see band.test)
     themed(svg.replaceAll('<path class="hat-fur"', '<path'), JUGGLE_STYLE)
-    expect(svg).toContain(`<g transform="translate(6 10)">${smallIdleClawd(head, tie)}</g>`)
+    expect(svg).toContain(`<g transform="translate(6 8)">${smallIdleClawd(head, tie, 'open', undefined, true)}</g>`)
     expect(svg).not.toContain('mood-hat')
   }
 })
@@ -195,9 +195,9 @@ test('JUGGLE: at every step the three balls stay apart, under the top edge and o
   const balls = [...svg.matchAll(/<g class="jb" style="--tx:(-?\d+);--ty:(-?\d+);animation-delay:-([\d.]+)ms"><g transform="translate\((\d+) (\d+)\)">(.*?)<\/g><\/g>/g)]
   expect(balls.length).toBe(3)
   // two 3 × 4 eyes, two rows higher on the bare head
-  const top = 10 + (head === 'bare' ? 5 : 7)
+  const top = 8 + (head === 'bare' ? 6 : 8)
   const eyes = new Set([15, 30].flatMap(x => Array.from({ length: 12 }, (_, i) => `${x + (i % 3)},${top + Math.floor(i / 3)}`)))
-  const dark = new Set(cellsAt(/<g transform="translate\(6 10\)">(.*?)<\/g>/.exec(svg)![1]!, 6, 10).filter(c => (c.cls === '#231511' || c.cls === '#F6E7DC') && (!(head in SMALL_HATS) || c.y >= 16)).map(c => `${c.x},${c.y}`))
+  const dark = new Set(cellsAt(/<g transform="translate\(6 8\)">(.*?)<\/g>/.exec(svg)![1]!, 6, 8).filter(c => (c.cls === '#231511' || c.cls === '#F6E7DC') && (!(head in SMALL_HATS) || c.y >= 14)).map(c => `${c.x},${c.y}`))
   expect(dark).toEqual(eyes)
   const at = (i: number, step: number) => {
     const [, , , delay, x, y, art] = balls[i]!
@@ -1175,11 +1175,11 @@ test('FISHING: a 6 s loop of frame opacity that ends on the resting frame, every
 const ALL_HEADS = ['bare', 'sprout', 'cap', 'nightcap', 'santa', 'tophat', 'rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig', 'beanie'] as const
 const LEVEL_HEADS = ['bare', 'sprout', 'cap'] as const
 type Art = (head: (typeof ALL_HEADS)[number], tie: boolean) => string
-// art, the heads it can meet, where the body stands, its face, the claws' top-left corners as drawn
-const SCENES: Record<string, { art: Art; heads: readonly (typeof ALL_HEADS)[number][]; at: [number, number]; face: 'open' | 'kite' | 'happy'; claws: [number, number][] }> = {
+// art, the heads it can meet, where the body stands, its face, the claws' top-left corners as drawn; tall is the juggler's 22-row body
+const SCENES: Record<string, { art: Art; heads: readonly (typeof ALL_HEADS)[number][]; at: [number, number]; face: 'open' | 'kite' | 'happy'; claws: [number, number][]; tall?: boolean }> = {
   review: { art: reviewArt, heads: ALL_HEADS, at: [-3, 10], face: 'open', claws: [[-3, 18], [28, 13]] },
   fishing: { art: fishingArt, heads: ALL_HEADS, at: [-3, 10], face: 'open', claws: [[-3, 18], [28, 18]] },
-  juggle: { art: JUGGLE, heads: ALL_HEADS, at: [6, 10], face: 'open', claws: [[6, 18], [37, 18]] },
+  juggle: { art: JUGGLE, heads: ALL_HEADS, at: [6, 8], face: 'open', claws: [[6, 17], [37, 17]], tall: true },
   // winter non-holiday days only: the beanie, or the nightcap after 22:00
   snowboard: { art: snowboardArt, heads: ['beanie', 'nightcap'], at: [6, 5], face: 'open', claws: [[6, 13], [37, 16]] },
   surf: { art: surfArt, heads: [...LEVEL_HEADS, 'nightcap'], at: [7, 4], face: 'open', claws: [[7, 13], [38, 12]] },
@@ -1193,21 +1193,21 @@ const SCENES: Record<string, { art: Art; heads: readonly (typeof ALL_HEADS)[numb
 // the topmost colour of every painted pixel
 const picture = (svg: string) => new Map(cellsAt(svg).map(c => [`${c.x},${c.y}`, c.cls]))
 
-for (const [name, { art, heads, at: [bx, by], face, claws }] of Object.entries(SCENES)) {
+for (const [name, { art, heads, at: [bx, by], face, claws, tall }] of Object.entries(SCENES)) {
   test(`${name}: the idle Clawd at 3/4 size with the current hat and tie, eyes showing, claws on the body`, () => {
     const bad: string[] = []
     for (const head of heads) for (const tie of [false, true]) {
       const svg = art(head, tie)
       const at = `${head}${tie ? '+tie' : ''}`
-      const eye = head === 'bare' ? 5 : 7
+      const eye = (head === 'bare' ? 5 : 7) + (tall ? 1 : 0)
       // the body appears once, where the scene puts it (the rainbow draws it as upper body and legs)
       const parts = name === 'rainbow'
         ? [`<g transform="translate(6 10)">${smallIdleClawd(head, tie, face, 'upper')}</g>`, `<g transform="translate(6 26)">${smallIdleClawd(head, tie, face, 'legs')}</g>`]
-        : [`<g transform="translate(${bx} ${by})">${smallIdleClawd(head, tie, face)}</g>`]
+        : [`<g transform="translate(${bx} ${by})">${smallIdleClawd(head, tie, face, undefined, tall)}</g>`]
       for (const part of parts) if (svg.split(part).length !== 2) bad.push(`${at}: body`)
       // the same hat, tie and body as the idle picture: only the eye boxes may differ
-      const idle = picture(smallIdleClawd(head, tie))
-      const own = picture(smallIdleClawd(head, tie, face))
+      const idle = picture(smallIdleClawd(head, tie, 'open', undefined, tall))
+      const own = picture(smallIdleClawd(head, tie, face, undefined, tall))
       for (const key of new Set([...idle.keys(), ...own.keys()])) {
         const [x, y] = key.split(',').map(Number) as [number, number]
         const inEye = ((x >= 8 && x <= 12) || (x >= 23 && x <= 27)) && y >= eye && y <= eye + 3
@@ -1242,6 +1242,38 @@ for (const [name, { art, heads, at: [bx, by], face, claws }] of Object.entries(S
     expect([...new Set(bad)].slice(0, 12)).toEqual([])
   })
 }
+
+// What separates a 22-row body from the 20-row one besides a plain row above the eyes (row e of the short body) and one below them
+function tallDiff(short: Map<string, string>, tall: Map<string, string>, e: number) {
+  const want = new Map<string, string>()
+  for (const [key, cls] of short) {
+    const [x, y] = key.split(',').map(Number) as [number, number]
+    // the body is columns 5-30; the hat's tip and pompom hang right of it and must not move
+    want.set(`${x},${x > 30 || y < e ? y : y < e + 4 ? y + 1 : y + 2}`, cls)
+  }
+  // the added rows are bare body with its shaded side: no gap, no face, no tie
+  for (const y of [e, e + 5]) for (let x = 5; x <= 30; x++) want.set(`${x},${y}`, x === 30 ? '#C96B4D' : '#D97757')
+
+  return [...new Set([...want.keys(), ...tall.keys()])].filter(key => want.get(key) !== tall.get(key))
+}
+
+test('smallIdleClawd tall: two plain rows more, around the eyes; hat, pompom, eyes, tie and legs unchanged', () => {
+  for (const head of ALL_HEADS) for (const tie of [false, true]) {
+    const e = head === 'bare' ? 5 : 7
+    const short = picture(smallIdleClawd(head, tie))
+    expect(tallDiff(short, picture(smallIdleClawd(head, tie, 'open', undefined, true)), e)).toEqual([])
+  }
+  // the comparison can fail: repeating whole rows would also stretch the pompom (rows 6-8, columns 32-34)
+  for (const head of ['nightcap', 'santa'] as const) {
+    const short = picture(smallIdleClawd(head, true))
+    const stretched = new Map([...short].flatMap(([key, cls]) => {
+      const [x, y] = key.split(',').map(Number) as [number, number]
+
+      return (y < 7 ? [y] : y === 7 ? [7, 8] : y < 10 ? [y + 1] : y === 10 ? [11, 12] : [y + 2]).map(to => [`${x},${to}`, cls] as const)
+    }))
+    expect(tallDiff(short, stretched, 7).some(key => +key.split(',')[0]! > 30)).toBe(true)
+  }
+})
 
 test('each prop still meets the claw that holds it', () => {
   const has = (cells: { x: number; y: number }[], x: number, y: number) => cells.some(c => c.x === x && c.y === y)

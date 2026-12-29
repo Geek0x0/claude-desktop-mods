@@ -282,14 +282,18 @@ const SI_HAPPY = ['..E..', '.EEE.', 'EE.EE', 'E...E']
 
 type Face = 'open' | 'kite' | 'happy'
 
-/** 身子（不带钳子）。part 只给彩虹用：上半身（第 0–15 行，连帽子）和腿（第 16–19 行，画在原地高 16 行处）分开动 */
-export function smallIdleClawd(head: SmallHead, tie: boolean, face: Face = 'open', part?: 'upper' | 'legs'): string {
-  const g = Array.from({ length: 20 }, () => Array<string>(36).fill('.'))
+/** 身子（不带钳子）。part 只给彩虹用：上半身（第 0–15 行，连帽子）和腿（第 16–19 行，画在原地高 16 行处）分开动。
+ *  tall 只给杂耍用（不和 part 同用）：眼睛上下各多一行身子，共 22 行；帽子（连垂下的尖和绒球）不变 */
+export function smallIdleClawd(head: SmallHead, tie: boolean, face: Face = 'open', part?: 'upper' | 'legs', tall = false): string {
+  const add = tall ? 1 : 0
+  const g = Array.from({ length: 20 + 2 * add }, () => Array<string>(36).fill('.'))
   const f = (x: number, y: number, w: number, h: number, c: string) => g.slice(y, y + h).forEach(row => row.fill(c, x, x + w))
   const bare = head === 'bare'
   const top = bare ? 0 : head === 'sprout' ? 3 : 5
-  const eye = eyeRow(head)
-  f(5, top, 26, 14 - top, 'O')
+  const eye = eyeRow(head) + add
+  // 眼睛以下的部分整体下移两行
+  const low = 2 * add
+  f(5, top, 26, 14 + low - top, 'O')
   // 帽子只到第 5 行以上时露出头顶的高光和圆角
   const open = top < 5 ? 1 : 0
   if (open) {
@@ -297,12 +301,12 @@ export function smallIdleClawd(head: SmallHead, tie: boolean, face: Face = 'open
     f(30, top, 1, 1, '.')
     f(6, top, 24, 1, 'H')
   }
-  f(30, top + open, 1, 14 - top - open, 'd')
-  f(5, 13, 26, 1, 'd')
-  f(5, 14, 26, 2, 'D')
+  f(30, top + open, 1, 14 + low - top - open, 'd')
+  f(5, 13 + low, 26, 1, 'd')
+  f(5, 14 + low, 26, 2, 'D')
   for (const x of [7, 11, 23, 27]) {
-    f(x, 16, 2, 2, 'L')
-    f(x, 18, 2, 2, 'F')
+    f(x, 16 + low, 2, 2, 'L')
+    f(x, 18 + low, 2, 2, 'F')
   }
   for (const x of [9, 24]) {
     if (face === 'happy') SI_HAPPY.forEach((row, dy) => [...row].forEach((c, dx) => c === 'E' && f(x - 1 + dx, eye + dy, 1, 1, 'E')))
@@ -315,7 +319,7 @@ export function smallIdleClawd(head: SmallHead, tie: boolean, face: Face = 'open
     }
   }
   if (tie) {
-    const y = bare ? 10 : 11
+    const y = (bare ? 10 : 11) + low
     f(14, y, 2, 3, 'R')
     f(16, y + 1, 1, 1, 'R')
     f(17, y + 1, 2, 1, 'r')
@@ -372,19 +376,19 @@ export function smallIdleClawd(head: SmallHead, tie: boolean, face: Face = 'open
 }
 
 /** 身子放在 (x, y)：场景里的 Clawd 只有身子这一块每次现画（帽子和领结不同） */
-const bodyAt = (x: number, y: number, head: SmallHead, tie: boolean, face?: Face) =>
-  `<g transform="translate(${x} ${y})">${smallIdleClawd(head, tie, face)}</g>`
+const bodyAt = (x: number, y: number, head: SmallHead, tie: boolean, face?: Face, tall?: boolean) =>
+  `<g transform="translate(${x} ${y})">${smallIdleClawd(head, tie, face, undefined, tall)}</g>`
 
 // ───────── 杂耍：两个以上子代理时，3/4 大小的发呆 Clawd 在头顶上方抛三个球 ─────────
-// 48 宽、从 y=0 起：Clawd 在正中（身子 x 11–36、y 10–29），两只钳子举着随抛接上下。
+// 48 宽、从 y=0 起：Clawd 在正中（身子 x 11–36、y 8–29，比别的场景高 2 行，不显得扁），两只钳子举着随抛接上下。
 // 一个循环 1.2 秒：三个球在两只钳子间交替抛接，每 0.2 秒有一次抛出，每只钳子每 0.4 秒抛一次。
 // 球走整像素、每 25 毫秒一步：高弧去、低弧回。低弧要擦到帽子和头顶（到不了眼睛），两条弧上的球才不会叠在一起
 const JG_MS = 1200
 const JG_STEPS = 48
 const JG_X = 4 // 左手处球的左缘；右手处是它关于 x=24 的镜像
-const JG_Y = 12 // 钳子处球的顶边
+const JG_Y = 11 // 钳子处球的顶边
 const JG_HAND = 35 // 两手之间球走的水平距离
-const JG_RISE = [12, 6] as const // 去程、回程的弧顶比钳子高多少；去程球顶到 y=0
+const JG_RISE = [11, 5] as const // 去程、回程的弧顶比钳子高多少；去程球顶到 y=0
 const JG_START = 100 // 循环开始时第 0 个球已经飞出的毫秒数：开场就是三个球分散在弧上
 const JG_BALL = ['.BBB.', 'BHHBB', 'BHBBB', 'BBBBB', '.BBB.']
 const JG_BALLS: Palette[] = [{ B: '#E5484D', H: '#FF9A9E' }, { B: '#3B8EEA', H: '#9ACBFF' }, { B: 'jg-y', H: 'jg-yh' }]
@@ -399,9 +403,9 @@ const jgAt = (ms: number): [number, number] => {
 
 export const JUGGLE = (head: SmallHead, tie: boolean): string =>
   `<g class="scene juggle" transform="${atPx(0, 0)}">` +
-  bodyAt(6, 10, head, tie) +
+  bodyAt(6, 8, head, tie, 'open', true) +
   // 左钳在循环开始前 0.1 秒抛过，右钳在开始后 0.1 秒抛
-  [6, 37].map((x, i) => clawAt(x, 18, `class="jc" style="--ty:0;animation-delay:-${i ? JG_MS / 3 - JG_START : JG_START}ms"`)).join('') +
+  [6, 37].map((x, i) => clawAt(x, 17, `class="jc" style="--ty:0;animation-delay:-${i ? JG_MS / 3 - JG_START : JG_START}ms"`)).join('') +
   JG_BALLS.map((pal, k) => {
     const [tx, ty] = jgAt(jgLocal(k))
 

@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.17.2',
+    notes: {
+      zh: ['杂耍时 Clawd 的身子高了 2 像素，看着不那么扁'],
+      en: ['While juggling, Clawd’s body is 2 px taller so he looks less flat'],
+    },
+  },
+  {
     version: '2.17.1',
     notes: {
       zh: ['在旧版 Claude Code 上，2027 和 2030 年的春节装扮现在也按公布的日期出现'],

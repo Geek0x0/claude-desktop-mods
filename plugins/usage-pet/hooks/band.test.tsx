@@ -1902,7 +1902,7 @@ test('sprite hats: top hat, twelve animals and sprout, idle and juggling, once e
     expect(juggle.split(art).length).toBe(2)
     expect(juggle).toContain(JUGGLE(name, pet.level >= 3))
     for (const c of spriteCells(art)) {
-      // drawn at translate(6 10), the sprout 12 further right; eyes start at row 7 of the small Clawd
+      // drawn at translate(6 8), the sprout 12 further right; eyes start at row 8 of the taller small Clawd
       const x = c.x + (sprout ? 12 : 0)
       expect(x + 6 >= 0 && x + 6 < 48 && c.y >= 0 && c.y < 7).toBe(true)
       if (sprout) expect(c.y < 3 || (c.y === 3 && (x === 16 || x === 17))).toBe(true)
