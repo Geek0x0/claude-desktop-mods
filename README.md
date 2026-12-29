@@ -24,7 +24,7 @@ Each mod is a separate plugin; install only the ones you want. Features, setting
 | [`zh-reply`](plugins/zh-reply) | 1.1.0 | 对话回复一律用中文，代码、提交、PR、Jira、Slack 保持英文<br>Keeps conversational replies in Chinese; code, commits, PRs and tickets stay in English |
 | [`pr-status`](plugins/pr-status) | 1.8.0 | 输入框上方的栏和 `/pr-status` 面板列出会话碰过的 GitHub PR（状态、合并情况、评审结论、CI）<br>A band above the prompt and a `/pr-status` pane for the GitHub PRs the session touched (state, merge status, review decision, CI) |
 | [`commit-guard`](plugins/commit-guard) | 0.2.0 | 守住模型经 Bash 执行的 git 操作：禁止一把梭暂存，推送、建 PR 和合并 PR 前先问你<br>Guards git run through Bash: blocks blanket staging and asks before a push or a PR create/merge |
-| [`oncall`](plugins/oncall) | 0.5.1 | 输入框上方的栏和 `/oncall` 面板显示你的 PagerDuty 值班状态和分配给你的 incident<br>A band above the prompt and an `/oncall` pane for your PagerDuty on-call shift and assigned incidents |
+| [`oncall`](plugins/oncall) | 0.5.2 | 输入框上方的栏和 `/oncall` 面板显示你的 PagerDuty 值班状态和分配给你的 incident<br>A band above the prompt and an `/oncall` pane for your PagerDuty on-call shift and assigned incidents |
 
 ## 需要什么 / Requirements
 

@@ -158,14 +158,14 @@ test('band hidden when on call with no incidents; footer carries it', async ($, 
   expect(statuses.at(-1)).toBe('☎️ Linux L2 4d')
 })
 
-test('footer text: quiet, level, incidents, acked omitted at 0, off call, idle, no repeats', async ($, on) => {
+test('footer text: quiet, level, incidents, acked omitted at 0, off call, idle', async ($, on) => {
   const w = world({ oncalls: [{ ...SHIFT, escalation_level: 1, end: '2026-12-04T00:30:00Z' }] })
   const { clock, statuses } = setup(on, w)
   await start($, clock)
   expect(statuses).toEqual(['☎️ Linux 12h'])
 
-  await clock.advance(90_000) // unchanged data: no repeat call
-  expect(statuses.length).toBe(1)
+  await clock.advance(90_000) // unchanged data: sent again
+  expect(statuses).toEqual(['☎️ Linux 12h', '☎️ Linux 12h'])
 
   w.incidents.push(inc('A', 'triggered'), inc('C', 'triggered'))
   await clock.advance(90_000)
@@ -174,6 +174,35 @@ test('footer text: quiet, level, incidents, acked omitted at 0, off call, idle, 
   w.incidents.push(inc('B', 'acknowledged'))
   await clock.advance(90_000)
   expect(statuses.at(-1)).toBe('🚨 Linux 12h  2 triggered  1 acked')
+})
+
+test('the footer is sent again on every poll tick, even unchanged', async ($, on) => {
+  const { clock, statuses } = setup(on, world({ oncalls: [SHIFT] }))
+  await start($, clock)
+  await clock.advance(90_000)
+  await clock.advance(90_000)
+  expect(statuses).toEqual(Array(3).fill('☎️ Linux L2 4d'))
+})
+
+test('submitting a prompt sends the footer at once and leaves the prompt alone', async ($, on) => {
+  const { clock, statuses, prompts } = setup(on, world({ oncalls: [SHIFT] }))
+  await start($, clock)
+  const r: any = await $.prompt.submit({ text: 'hi', asUser: true } as never)
+  await clock.settle()
+  expect(statuses).toEqual(Array(2).fill('☎️ Linux L2 4d'))
+  expect(prompts).toEqual(['hi'])
+  expect(r.text).toBe('hi')
+})
+
+test('a stuck footer read does not hold up the prompt', async ($, on) => {
+  const { clock, prompts } = setup(on, world({ oncalls: [SHIFT] }))
+  let stuck = false
+  on('state.get', ($: any, e: any, next: any) => (stuck ? new Promise(() => {}) : next(e)))
+  await start($, clock)
+  stuck = true
+  const r: any = await $.prompt.submit({ text: 'hi', asUser: true } as never)
+  expect(prompts).toEqual(['hi'])
+  expect(r.text).toBe('hi')
 })
 
 test('footer: off call with incidents is counts only; idle clears it', async ($, on) => {

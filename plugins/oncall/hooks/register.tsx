@@ -170,13 +170,10 @@ const toastNew = async ($: EngineInterface, list: Incident[]) => {
   }
 }
 
-// Footer status, set from hooks only (never a render hook); an unchanged text is not set again.
-let lastStatus: string | undefined | null = null
+// Footer status, set from hooks only (never a render hook). Always sent, even unchanged: the desktop
+// app can lose one sent before it binds the session to a window.
 const pushStatus = async ($: EngineInterface) => {
-  const t = statusText(await read($, data))
-  if (t === lastStatus) return
-  lastStatus = t
-  $.ui.status(t)
+  $.ui.status(statusText(await read($, data)))
 }
 
 const pollIncidents = async ($: EngineInterface, server: string, force: boolean, push = true) => {
@@ -265,10 +262,17 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'oncall', description: 'Show on-call pane; /oncall investigate <number> asks Claude to investigate' })
-    lastStatus = null
     void pollAll($, server, false).catch(() => {})
     $.clock.every(INC_EVERY, () => void pollIncidentsTick($, server).catch(() => {}))
     $.clock.every(OC_EVERY, () => void pollOncall($, server, false).catch(() => {}))
+
+    return next(e)
+  })
+
+  // The person is in this session now, so don't wait for the next poll. Not awaited: the footer must not
+  // delay or fail the prompt.
+  on('prompt.submit', ($, e, next) => {
+    void pushStatus($).catch(() => {})
 
     return next(e)
   })

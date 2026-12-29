@@ -2,7 +2,7 @@
 
 中文在前，English below.
 
-为 **Claude 桌面 App 的 Code 页** 做的 mod：输入框上方的栏和页脚状态行显示你的 PagerDuty 值班状态和分配给你的 incident，`/oncall` 打开面板。当前版本：**0.5.1**。
+为 **Claude 桌面 App 的 Code 页** 做的 mod：输入框上方的栏和页脚状态行显示你的 PagerDuty 值班状态和分配给你的 incident，`/oncall` 打开面板。当前版本：**0.5.2**。
 
 > 非官方项目，与 Anthropic、PagerDuty 无关。
 
@@ -50,7 +50,7 @@
 
 # oncall (English)
 
-For the **Code tab of Claude Desktop**: a footer status line and a band above the prompt show your PagerDuty on-call state and assigned incidents, and `/oncall` opens a pane. Current version: **0.5.1**.
+For the **Code tab of Claude Desktop**: a footer status line and a band above the prompt show your PagerDuty on-call state and assigned incidents, and `/oncall` opens a pane. Current version: **0.5.2**.
 
 > Unofficial fan project. Not affiliated with or endorsed by Anthropic or PagerDuty.
 
