@@ -6,6 +6,9 @@ export type Zodiac = (typeof ZODIAC)[number]
 export type Mood = { season: Season; timeOfDay?: TimeOfDay; snowboard?: true } &
   ({ holiday?: Exclude<HolidayMood, 'spring-festival'> } | { holiday: 'spring-festival'; zodiac: Zodiac })
 
+// Published lunar new year's days (month is 0-based): older Claude Code versions put these two a day off
+const NEW_YEAR_FIX: Record<number, [number, number]> = { 2027: [1, 6], 2030: [1, 3] }
+
 // Lunar month/day via the runtime's Chinese calendar; leap months ("5bis") and any failure give undefined.
 function lunarOf(date: Date): { month: number; day: number } | undefined {
   try {
@@ -18,14 +21,21 @@ function lunarOf(date: Date): { month: number; day: number } | undefined {
   }
 }
 
-function lunarHoliday(date: Date): HolidayMood | undefined {
-  const l = lunarOf(date)
+// `calendar` is a parameter only so the tests can hand in a wrong one
+export function lunarHoliday(date: Date, calendar = lunarOf): HolidayMood | undefined {
+  const year = date.getFullYear()
+  const fix = NEW_YEAR_FIX[year]
+  // eve (-1) to day 7 (+6); in a fixed year the table alone decides the festival
+  const sinceFix = fix && (Date.UTC(year, date.getMonth(), date.getDate()) - Date.UTC(year, ...fix)) / 86400000
+  if (sinceFix !== undefined && sinceFix >= -1 && sinceFix <= 6) return 'spring-festival'
+  const l = calendar(date)
   if (!l) return undefined
-  if (l.month === 1 && l.day <= 7) return 'spring-festival'
   if (l.month === 5 && l.day >= 4 && l.day <= 6) return 'dragon-boat'
   if (l.month === 8 && l.day >= 14 && l.day <= 16) return 'mid-autumn'
+  if (fix) return undefined
+  if (l.month === 1 && l.day <= 7) return 'spring-festival'
   // Eve is the last day of lunar month 12 (29th or 30th): tomorrow is 1/1.
-  const next = lunarOf(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 12))
+  const next = calendar(new Date(year, date.getMonth(), date.getDate() + 1, 12))
   return next?.month === 1 && next.day === 1 ? 'spring-festival' : undefined
 }
 

@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.17.0**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.17.1**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 

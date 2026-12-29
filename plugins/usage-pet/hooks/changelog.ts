@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.17.1',
+    notes: {
+      zh: ['在旧版 Claude Code 上，2027 和 2030 年的春节装扮现在也按公布的日期出现'],
+      en: ['Spring Festival looks now follow the published dates in 2027 and 2030 on older Claude Code versions too'],
+    },
+  },
+  {
     version: '2.17.0',
     notes: {
       zh: ['除雪橇和充电外，各场景里换成 3/4 大小的发呆 Clawd，戴着当下那顶帽子和领结（Lv.3 起）；万圣节的场景里仍不戴帽子', '充电改为细条里发呆的原尺寸 Clawd，用一根短线接着一块更大的电池', '时段、节日和等级帽子现在各个状态都戴着；手里的东西和布景仍只在空闲或睡着时出现', '新帽子：新年是金带礼帽，春节是当年生肖的帽子（共 12 款，每年自动换）；Lv.2–4 的小芽长到头顶上', '滑雪时毛线帽上推着雪镜，夜里换成夜帽、不戴雪镜；冲浪时墨镜和帽子一起戴', '主对话空闲、子代理还在跑时，Clawd 保持干活的样子（两个以上时杂耍），不再在干活和空闲之间来回闪'],

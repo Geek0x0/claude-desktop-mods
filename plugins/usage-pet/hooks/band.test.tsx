@@ -1009,6 +1009,8 @@ test('一分钟内 AbovePrompt 的 pose-only 重画复用 gauges source 字节�
 })
 
 test('Clawd：干活时进入 working 姿势，额度 ≥90% 冒汗', ZH, async ($, on) => {
+  // a plain spring day: on a winter day the working class gains ' skating'. A past one, so measure()'s resets stay ahead
+  mock.clock(on, { now: new Date(2026, 3, 6, 12).getTime() })
   on('session.measure', ($, e) => ({ changed: e.changed }))
   const idle = await $.ui.mount({ ...BAND(false), surface: 'desktop' })
   const busy = await $.ui.mount({ ...BAND(true), surface: 'desktop' })
@@ -3338,7 +3340,8 @@ test('Charging: the same body, hat and tie as idle and asleep on every head; hap
 })
 
 test('This is fine: the reset timer redraws the strip and puts the fire out without a new reading', ZH, async ($, on) => {
-  const now = Date.now()
+  // a plain spring day: at Halloween the strip has no fire. A past one, so measure()'s resets stay ahead
+  const now = new Date(2026, 3, 6, 12).getTime()
   const writes: number[] = []
   on('state.set', ($, e, next) => {
     if (e.key === 'reset') writes.push(e.value as number)
@@ -3375,7 +3378,8 @@ test('This is fine: the reset timer redraws the strip and puts the fire out with
 })
 
 test('This is fine: with a warm cache two renders seconds apart reuse the same Clawd source', ZH, async ($, on) => {
-  const now = Date.now()
+  // a plain spring day: at Halloween the strip has no fire. A past one, so measure()'s resets stay ahead
+  const now = new Date(2026, 3, 6, 12).getTime()
   mock.store(on, {})
   const clock = mock.clock(on, { now })
   on('session.start', ($, e) => ({ cwd: e.cwd }))

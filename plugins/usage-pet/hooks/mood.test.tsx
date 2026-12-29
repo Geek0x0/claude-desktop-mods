@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { isAutumnDay, isSummerDay, isWinterDay, moodAt, type Mood } from './mood'
+import { isAutumnDay, isSummerDay, isWinterDay, lunarHoliday, moodAt, type Mood } from './mood'
 
 const local = (year: number, month: number, day: number, hour = 12, minute = 0) => new Date(year, month - 1, day, hour, minute)
 
@@ -117,4 +117,12 @@ test('spring festival: the zodiac animal of the year, eve included, and none out
     ['horse', 'goat', 'monkey', 'rooster', 'dog', 'pig', 'rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake'])
   expect([festival(2026, 2, 16), festival(2028, 1, 25), festival(2030, 2, 2)]).toEqual(['horse', 'monkey', 'dog'])
   for (const at of [local(2026, 2, 24), local(2026, 6, 19), local(2026, 12, 31), local(2027, 3, 6)]) expect(moodAt(at)).not.toHaveProperty('zodiac')
+})
+
+// this machine's runtime already has these two right, older Claude Code versions do not: hand in calendars that are wrong
+test('spring festival: in 2027 and 2030 the published dates hold whatever the runtime calendar says', () => {
+  for (const [y, first, last] of [[2027, 5, 12], [2030, 2, 9]] as const) {
+    for (const d of [first, last]) expect(lunarHoliday(local(y, 2, d), () => ({ month: 12, day: 20 }))).toBe('spring-festival')
+    for (const d of [first - 1, last + 1]) expect(lunarHoliday(local(y, 2, d), () => ({ month: 1, day: 3 }))).toBe(undefined)
+  }
 })
