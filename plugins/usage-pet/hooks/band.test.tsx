@@ -1723,16 +1723,18 @@ test('细条：5 小时额度消耗过快时，弧后面直接显示 ~HH:MM（�
     const svg = bandSvg(paceBars(), false, 1100, lang, undefined, undefined, undefined, PACE_NOW)
 
     expect(svg).toContain(`<g class="tm" transform="translate(`)
-    expect(svg).toContain(`<text class="warn">~${time}</text>`)
+    // the 5-hour reset is ahead, so the mark and the time are separate texts (see the reset time tests)
+    expect(svg).toContain(tag('~', time, 'warn'))
     expect(svg).toContain(T[lang].paceWarning(time))
     expect(svg).toContain('.tm .warn{fill:#FFCB7A}')
     expect(svg).toContain('.tm .warn{fill:#B26E12}')
-    expect(svg.match(/class="warn">~/g)).toHaveLength(1)
+    expect(svg.match(/class="warn"[^>]*>~/g)).toHaveLength(1)
   }
 })
 
 test('细条：没有预测耗尽告警就没有提示元素，输出和宽度不变', () => {
-  const calm = bandSvg(paceBars(10), false, 1100, 'en', undefined, undefined, undefined, PACE_NOW)
+  // no reset time either: it is a hint of its own
+  const calm = bandSvg(resetBars({ sessionIn: '' }), false, 1100, 'en', undefined, undefined, undefined, PACE_NOW)
 
   expect(calm).not.toContain('class="warn"')
   expect(calm).not.toContain('class="tm"')
@@ -1761,6 +1763,86 @@ test('细条：窄窗口先去掉预测耗尽提示，再降档，不会少一�
   const narrow = bandSvgParts(bars, false, 270, 'en', undefined, undefined, undefined, PACE_NOW).gauges
   expect(narrow).not.toContain('class="warn"')
   expect(itemCount(narrow)).toBeGreaterThanOrEqual(2)
+})
+
+// ───────── reset time on the strip ─────────
+
+const clockOf = (ms: number) => {
+  const at = new Date(ms)
+  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+}
+// The notes after the arcs, as [y, contents]
+const notesOf = (svg: string) => [...svg.matchAll(/<g class="tm" transform="translate\([\d.]+ ([\d.]+)\)" style="font-size:10.5px">(.*?)<\/g>/g)].map(m => [m[1], m[2]])
+const tag = (mark: string, time: string, cls: string) => `<text class="${cls}" x="9.5" text-anchor="end">${mark}</text><text class="${cls}" x="10">${time}</text>`
+// 5-hour and weekly readings; the 5-hour one resets `sessionIn` ms after PACE_NOW
+const resetBars = ({ session = 10, weekly = 10, sessionIn = 4 * 3600000 as number | string } = {}) => {
+  const bars = paceBars()
+  bars.to!.session = { percent: session, resetsAt: typeof sessionIn === 'number' ? new Date(PACE_NOW + sessionIn).toISOString() : sessionIn }
+  bars.to!.weekly = { percent: weekly, resetsAt: new Date(PACE_NOW + 3 * 86400000).toISOString() }
+  return bars
+}
+const stripAt = (bars: Bars, width = 1100, now = PACE_NOW) => bandSvgParts(bars, false, width, 'en', undefined, undefined, undefined, now)
+
+test('strip: the 5-hour gauge shows its reset time as ↻HH:MM in muted grey, on the single-line baseline', () => {
+  const svg = stripAt(resetBars({ weekly: 10 })).gauges
+  expect(notesOf(svg)).toEqual([['18.80', tag('↻', clockOf(PACE_NOW + 4 * 3600000), 'rst')]])
+  expect(svg).toContain('.tm .rst{fill:#A8A59C;font-weight:500}')
+  expect(svg).toContain('@media (prefers-color-scheme:light){.tm .rst{fill:#77746C}}')
+  // on the 5-hour gauge
+  expect(svg).toMatch(/<title>5-hour 10%[^<]*<\/title>(?:(?!<title>).)*class="rst"/)
+  // a run-out time on another gauge keeps its own drawing
+  expect(notesOf(stripAt(resetBars({ weekly: 90 })).gauges)[1]?.[1]).toMatch(/^<text class="warn">~[A-Z]\w\w \d\d:\d\d<\/text>$/)
+})
+
+test('strip: with a run-out time too, the two stack with their first digits at the same x', () => {
+  const svg = stripAt(resetBars({ session: 50 })).gauges
+  expect(notesOf(svg)).toEqual([
+    ['12.60', tag('~', clockOf(PACE_NOW + 3600000), 'warn')],
+    ['25.00', tag('↻', clockOf(PACE_NOW + 4 * 3600000), 'rst')],
+  ])
+  const xs = [...svg.matchAll(/<g class="tm" transform="translate\(([\d.]+) /g)].map(m => m[1])
+  expect(xs[0]).toBe(xs[1])
+})
+
+test('strip: no reset time once it has passed or without a valid one', () => {
+  for (const sessionIn of [0, -60000, 'soon', '']) {
+    expect(stripAt(resetBars({ sessionIn })).gauges).not.toContain('class="rst"')
+  }
+})
+
+test('strip: the gauges memo key changes when the reset time goes out', () => {
+  const bars = resetBars({ sessionIn: 3600000 })
+  const before = stripAt(bars, 1100, PACE_NOW + 3600000 - 1)
+  expect(stripAt(bars, 1100, PACE_NOW + 3600000 - 60000).gaugesKey).toBe(before.gaugesKey)
+  expect(stripAt(bars, 1100, PACE_NOW + 3600000 + 1000).gaugesKey).not.toBe(before.gaugesKey)
+})
+
+test('strip: a narrow window drops a lone reset time before any run-out time, and never a gauge for a note', () => {
+  const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0
+  // a weekly run-out time on another day starts with the weekday
+  const weeklyOut = /class="warn">~[A-Z]/g
+  for (const [session, weekly] of [[50, 10], [10, 90], [50, 90]] as const) {
+    let resetDroppedFirst = false
+    for (let width = 800; width >= 270; width -= 1) {
+      const svg = stripAt(resetBars({ session, weekly }), width).gauges
+      const without = stripAt(resetBars({ session, weekly, sessionIn: -60000 }), width).gauges
+      for (const re of [/height="30" fill="transparent"/g, /class="mlab"/g, /class="mtrack"/g]) expect(count(svg, re)).toBe(count(without, re))
+      // calm 5-hour limit: the weekly run-out time shows wherever it shows without a reset time
+      if (session === 10) expect(count(svg, weeklyOut)).toBe(count(without, weeklyOut))
+      // paced 5-hour limit: the stacked pair is one slot, so its run-out time never shows without the reset time
+      else expect(count(svg, /class="warn">~\d/g)).toBe(0)
+      if (!svg.includes('class="rst"') && svg.includes('class="warn"')) resetDroppedFirst = true
+    }
+    if (session === 10) expect(resetDroppedFirst).toBe(true)
+  }
+})
+
+test('strip: the note slot is as wide as the wider of its two lines, measured as text', () => {
+  const widthOf = (bars: Bars) => Number(/<title>5-hour[^<]*<\/title>(?:<mask.*?<\/mask>)?<rect x="[\d.]+" y="0" width="([\d.]+)"/.exec(stripAt(bars).gauges)![1])
+  const plain = widthOf(resetBars({ sessionIn: '' }))
+  const slot = 6 + textWidth(`↻${clockOf(PACE_NOW + 4 * 3600000)}`, 10.5)
+  expect(Math.abs(widthOf(resetBars()) - plain - slot)).toBeLessThan(0.11)
+  expect(Math.abs(widthOf(resetBars({ session: 50 })) - plain - slot)).toBeLessThan(0.11)
 })
 
 // Cells of spritePath output, in its own sprite pixels
@@ -2120,10 +2202,10 @@ test('标签、不带弧的数值和弧旁小字在细条里上下居中；弧�
   expect(gauges).toMatch(/ y="19\.7" class="mval mcost">\$5\.68</)
   // 弧内数字不动
   expect(gauges).toMatch(/ y="25\.35" text-anchor="middle" class="mval marc/)
-  // 倒计时和预测耗尽小字（10.5px）按中线对齐标签：19.7 - (13 - 10.5) × 0.36 = 18.80
+  // 单行小字（10.5px）按中线对齐标签：19.7 - (13 - 10.5) × 0.36 = 18.80；预测耗尽和重置时间两行在它上下各 6.2
   const notes = [...gauges.matchAll(/<g class="tm"[^>]* transform="translate\([\d.]+ ([\d.]+)\)"/g)].map(m => m[1])
-  expect(notes.length).toBeGreaterThanOrEqual(1)
-  for (const y of notes) expect(y).toBe('18.80')
+  // 5-hour run-out time over its reset time, then the cache timer
+  expect(notes).toEqual(['12.60', '25.00', '18.80'])
 })
 
 
@@ -3370,11 +3452,43 @@ test('This is fine: the reset timer redraws the strip and puts the fire out with
   expect(writes).toEqual([now + 30 * 60000])
   expect(await source()).not.toContain('class="fire"')
   expect(await source()).not.toContain('class="sweat"')
-  // 89%: no timer; the reset in the past: no timer
-  await $.session.measure(reading(89, now + 90 * 60000))
+  // any reading with a reset ahead arms it (the strip's reset time has to go out); the reset in the past: no timer
+  await $.session.measure(reading(10, now + 90 * 60000))
+  await ui.redraw()
+  expect(await source()).toContain('class="rst"')
+  await clock.advance(60 * 60000)
+  expect(writes).toEqual([now + 30 * 60000, now + 90 * 60000])
+  expect(await source()).not.toContain('class="rst"')
   await $.session.measure(reading(99, now - 1000))
   await clock.advance(2 * 3600000)
-  expect(writes).toEqual([now + 30 * 60000])
+  expect(writes).toEqual([now + 30 * 60000, now + 90 * 60000])
+})
+
+test('the reset timer is armed again at session.start from the reading the strip holds', ZH, async ($, on) => {
+  const now = new Date(2026, 3, 6, 12).getTime()
+  const writes: number[] = []
+  on('state.set', ($, e, next) => {
+    if (e.key === 'reset') writes.push(e.value as number)
+
+    return next(e)
+  })
+  mock.store(on, {})
+  const clock = mock.clock(on, { now })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  // no usage to seed from: the kept reading is all there is
+  on('session.usage', () => {
+    throw new Error('no usage')
+  })
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  on('command.register', ($, e) => ({ value: { command: e.name } }))
+  await $.session.measure({
+    context: { window: 200000, tokens: 40000, percent: 20 },
+    rateLimits: [{ kind: 'five_hour', percentUsed: 30, resetsAt: new Date(now + 10 * 60000).toISOString() }],
+    changed: ['context', 'rateLimits'],
+  })
+  await $.session.start(START as never)
+  await clock.advance(10 * 60000 + 1000)
+  expect(writes).toEqual([now + 10 * 60000])
 })
 
 test('This is fine: with a warm cache two renders seconds apart reuse the same Clawd source', ZH, async ($, on) => {
@@ -3573,4 +3687,108 @@ test('scenes and reactions draw the small Clawd with the day\'s hat and the bow 
   const rainbow = draw(xmas, reaction('comeback'))
   for (const part of ['upper', 'legs'] as const) expect(rainbow.split(smallIdleClawd('santa', true, 'happy', part)).length).toBe(2)
   expect(rainbow).toContain('.hat-fur{fill:')
+})
+
+// ───────── the notification when the 5-hour limit resets ─────────
+
+const RESET_AT = new Date(2026, 3, 6, 12, 10).getTime()
+
+// A session with one 5-hour reading whose window ends 10 minutes from now. `claim` is what $.store already holds
+async function resetSession($: UsagePetHarness[0], on: UsagePetHarness[1], percent: number, { system = 'Linux', exitCode = 0, throws = false, claim = undefined as unknown } = {}) {
+  const runs: string[][] = []
+  const toasts: string[] = []
+  const { data: store } = testStore(on, claim === undefined ? {} : { resetNotified: claim })
+  const clock = mock.clock(on, { now: RESET_AT - 10 * 60000 })
+  on('session.id', () => ({ value: 'me' }))
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  on('process.run', ($, e) => {
+    runs.push([...e.argv])
+    if (e.argv[0] === 'notify-send' && throws) return { deny: 'no notify-send' }
+    const stdout = e.argv[0] === 'uname' ? `${system}\n` : ''
+    return { value: { exitCode: e.argv[0] === 'uname' ? 0 : exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('ui.toast', ($, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  const reading = (used: number, resetsAt: number) =>
+    $.session.measure({
+      context: { window: 200000, tokens: 40000, percent: 20 },
+      rateLimits: [{ kind: 'five_hour', percentUsed: used, resetsAt: new Date(resetsAt).toISOString() }],
+      changed: ['context', 'rateLimits'],
+    })
+  await reading(percent, RESET_AT)
+  const sent = () => runs.filter(argv => argv[0] === 'notify-send')
+  // past the longest random delay and the read-back wait
+  const reset = () => clock.advance(10 * 60000 + 10000)
+
+  return { clock, runs, toasts, store, sent, reading, reset }
+}
+const ARGV_ZH = ['notify-send', '--app-name=Claude', '5 小时额度已重置', '可以继续用了']
+
+test('reset notification: 80% sends one notify-send on Linux', ZH, async ($, on) => {
+  const s = await resetSession($, on, 80)
+  expect(s.sent()).toEqual([])
+  await s.reset()
+  expect(s.sent()).toEqual([ARGV_ZH])
+  expect(s.toasts).toEqual([])
+  expect(s.store.get('resetNotified')).toEqual({ by: 'me', at: expect.any(Number) })
+})
+
+test('reset notification: English', { options: { language: 'en' } }, async ($, on) => {
+  const s = await resetSession($, on, 95)
+  await s.reset()
+  expect(s.sent()).toEqual([['notify-send', '--app-name=Claude', '5-hour limit has reset', 'You can keep going']])
+})
+
+test('reset notification: 79% says nothing', ZH, async ($, on) => {
+  const s = await resetSession($, on, 79)
+  await s.reset()
+  expect(s.runs).toEqual([])
+  expect(s.toasts).toEqual([])
+  expect(s.store.get('resetNotified')).toBeUndefined()
+})
+
+for (const [name, how] of [['notify-send exits non-zero', { exitCode: 1 }], ['notify-send throws', { throws: true }], ['not Linux', { system: 'Darwin' }]] as const) {
+  test(`reset notification: ${name}, so a toast says it`, ZH, async ($, on) => {
+    const s = await resetSession($, on, 90, how)
+    await s.reset()
+    expect(s.sent()).toHaveLength('system' in how ? 0 : 1)
+    expect(s.toasts).toEqual(['5 小时额度已重置 · 可以继续用了'])
+  })
+}
+
+test('reset notification: a recent claim by another session blocks it', ZH, async ($, on) => {
+  const s = await resetSession($, on, 90, { claim: { by: 'other', at: RESET_AT - 59 * 60000 } })
+  await s.reset()
+  expect(s.sent()).toEqual([])
+  expect(s.toasts).toEqual([])
+})
+
+for (const [name, claim] of [['an old claim', { by: 'other', at: RESET_AT - 61 * 60000 }], ['a claim that is not an object', 'junk'], ['a claim stamped far ahead', { by: 'other', at: 1e20 }]] as const) {
+  test(`reset notification: ${name} does not block`, ZH, async ($, on) => {
+    const s = await resetSession($, on, 90, { claim })
+    await s.reset()
+    expect(s.sent()).toEqual([ARGV_ZH])
+  })
+}
+
+test('reset notification: a claim overwritten during the wait means none', ZH, async ($, on) => {
+  const s = await resetSession($, on, 90)
+  await s.clock.advance(10 * 60000 + 1000)
+  // step up to the moment this session writes its claim, then another session writes over it
+  for (let i = 0; i < 100 && s.store.get('resetNotified') === undefined; i++) await s.clock.advance(100)
+  expect(s.store.get('resetNotified')).toEqual({ by: 'me', at: expect.any(Number) })
+  s.store.set('resetNotified', { by: 'other', at: RESET_AT })
+  await s.clock.advance(10000)
+  expect(s.sent()).toEqual([])
+  expect(s.toasts).toEqual([])
+})
+
+test('reset notification: a new reading replaces the timer, and the old one says nothing', ZH, async ($, on) => {
+  const s = await resetSession($, on, 90)
+  await s.reading(10, RESET_AT + 3600000)
+  await s.clock.advance(2 * 3600000)
+  expect(s.runs).toEqual([])
+  expect(s.toasts).toEqual([])
 })

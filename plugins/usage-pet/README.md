@@ -2,7 +2,7 @@
 
 [中文说明](#中文)
 
-A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.17.2**.
+A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-hour limit, weekly limit and cache hit rate, plus an optional Fable weekly reading, in a slim 30px strip with Clawd, a pixel pet who keeps you company while Claude works. Current version: **2.18.0**.
 
 ![The usage-pet strip in light and dark mode: Clawd next to bottom-open gauge arcs with the value in the gap, a tick on Context, amber run-out times and a sweat drop on each side of Clawd near the limit, a muted grey Cost, and a terminal icon, purple dither and “×2” subagent badge while Claude works](https://raw.githubusercontent.com/Geek0x0/claude-desktop-mods/main/assets/usage-pet-preview.png)
 
@@ -18,11 +18,12 @@ A usage band above the prompt in the **Code tab of Claude Desktop**: context, 5-
   - Context stays orange, amber from 80% and red from 95%, and its number follows.
   - Cache hit is neutral grey (higher is better) and turns amber below 50%.
 - **Compaction mark**: the Context arc shows where auto-compaction kicks in as a notch cut through the arc (hidden when auto-compact is off).
-- **Run-out time**: when a 5-hour, weekly or Fable weekly limit is on pace to run out before reset, the expected run-out time (for example `~14:30`, or `~Wed 16:21` for the weekly windows) appears in amber next to the arc; hover for the full sentence (hidden in the first 10% of a window).
+- **Run-out time**: when a 5-hour, weekly or Fable weekly limit is on pace to run out before reset, the expected run-out time (for example `~14:30`, or `~Wed 16:21` for the weekly windows) appears in amber next to the arc; hover for the full sentence (hidden in the first 10% of a window). The 5-hour arc also shows when its limit resets, as `↻15:10` in muted grey until that time passes; when both times show, the run-out time sits above the reset time.
+- **Reset notification**: when a 5-hour window whose last reading was 80% or more resets, you get one notification: `5-hour limit has reset` / `You can keep going`. On Linux it is a desktop notification sent with `notify-send`; elsewhere, or if `notify-send` fails, it is a toast inside Claude. At least one session must be open at the reset time, and with several open you should get only one.
 - **Optional Fable weekly reading**: appears after Weekly when the account has that allowance, with percent used and reset time; its arc and number change colour the same way as the 5-hour and Weekly arcs. It appears only with an eligible first-party OAuth Claude subscription login. API keys, Bedrock/Vertex, gateways, no login or a failed request leave it hidden; a failed later refresh keeps the last good value.
 - **Cache countdown**: hidden while Claude works; appears next to Cache hit after the first reply (about 1 hour on a subscription, 5 minutes on an API key). It sits next to the cache reading, turns amber in the last 5 minutes and says "cold" once expired. All year, whatever `seasonal` says, once it has expired Clawd is frozen in ice (idle or asleep, with what he holds) until the next main turn starts and the ice shatters; he does not freeze while trick-or-treating on Halloween, and while charging (see Charging) the battery takes the place of the ice.
 - **Session cost**: shown after Cache hit as `Cost $…` in muted grey, with `This session` in its hover; also shown in the terminal status line and as a `/clawd-card` tile. It matches `/cost`'s API-equivalent total; subscription amounts are estimates, not bills. Hidden when the host reports no cost.
-- **Stays out of the way**: the band is always a 30px strip; there is nothing to expand. In narrow windows the run-out time goes first, then lower-priority readings are hidden in this order: Cost, Fable weekly, Cache hit, Weekly, so the rest keep their labels and arcs; only with two readings left do the arcs and labels shrink. Context and 5-hour stay visible (Context and Weekly on plans without a 5-hour limit).
+- **Stays out of the way**: the band is always a 30px strip; there is nothing to expand. In narrow windows the reset time goes first, then the run-out time, then lower-priority readings are hidden in this order: Cost, Fable weekly, Cache hit, Weekly, so the rest keep their labels and arcs; only with two readings left do the arcs and labels shrink. Context and 5-hour stay visible (Context and Weekly on plans without a 5-hour limit).
 - **Crisp at 100% and 120% zoom**: Clawd and the dither adapt to the app's zoom by themselves, so their pixels land on whole screen pixels at both, with nothing to configure. Other zoom levels can look slightly uneven.
 - English and Chinese, light and dark appearance; macOS, Windows and Linux.
 
@@ -100,23 +101,25 @@ Then run `/reload-plugins` or start a new session.
 **Stores** (in the plugin's local store on your machine):
 
 - Clawd's XP, level, streak and achievements, whether your plan has no 5-hour limit (so a new session doesn't start with an empty reading), and token counts per session and hour for the "last 7 days" figure (four numbers per hour: uncached input, cache writes, cache reads, output; keyed by the session's id; a session's counts are deleted 8 days after its last turn).
+- Which session last sent the reset notification and when (the session id and a timestamp, key `resetNotified`), so that several open sessions do not all send it.
 - Recent frustration-hit timestamps are kept in process memory only for the 20-minute tantrum window.
 - No prompt text, replies, tool output or file contents are stored.
 
 **Runs**:
 
 - Language detection when `language` is `auto`, at session start and again after `/clear`, `/resume` or `/branch`: `defaults read -g AppleLanguages` on macOS; on Windows: `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Sta -Command (Get-UICulture).Name`.
+- The reset notification, when a 5-hour window last read at 80% or more resets: `uname -s`, then on Linux `notify-send --app-name=Claude <title> <body>`.
 - `/clawd-card` on macOS: `/bin/sh` with Quick Look (`qlmanage`) and `sips` to turn the card SVG into a PNG in a temporary folder, `osascript` to put it on the clipboard. It saves the PNG to `~/Pictures/Clawd Reports` and moves cards beyond the newest 20 (only files named `Clawd-report-*.png` in that folder) to the Trash.
 - `/clawd-card` on Windows runs `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Sta -File <plugin-root>\hooks\export-card.ps1 -Svg <svgPath> -Name <name> -Keep 20`. The script opens the local SVG in headless Edge, or Chrome if Edge is missing, takes a 1200×675 screenshot, copies it to the clipboard, saves it to `Pictures\Clawd Reports`, moves older matching cards to the Recycle Bin, and deletes temporary files.
 - `/clawd-card` on Linux runs `uname -s` to pick the script, then `/bin/sh <plugin-root>/hooks/export-card.sh <name> 20` with the card SVG on stdin. The script looks up Chrome, Chromium or Edge on PATH (Flatpak browsers are not found), takes a 1200×675 headless screenshot under `timeout` in a temporary folder inside the pictures folder, copies it to the clipboard with wl-copy (Wayland) or xclip (X11) when available, saves the PNG to the `Clawd Reports` folder inside the pictures folder from `xdg-user-dir PICTURES`, moves older matching cards to the Trash with `gio trash`, and deletes temporary files.
 
 ## Hooks and commands
 
-The mod is one hooks module, `hooks/register.tsx`. Its hooks on Claude Code's own events only watch them and pass them on unchanged; it answers only its own commands and draws only its own band and pane:
+The mod is one hooks module, `hooks/register.tsx`. Its hooks on Claude Code's own events only watch them and pass them on unchanged; it answers only its own commands and draws only its own band and pane (apart from the reset notification):
 
 - `session.start`: fetch Fable weekly usage (when eligible; throttled to once per five minutes), register `/clawd-card`, detect the language, and read Clawd's progress from the local store. Release notes remain in the project's `hooks/changelog.ts` record and are not shown as a pop-up.
 - `prompt.submit`: first, if the session id changed since the data was loaded (`/clear`, `/resume` and `/branch` give the session a new id but reset the band's in-session state without firing `session.start`), the plugin repeats the `session.start` loading (Fable usage, language, Clawd's progress, saved choices, usage readings, last-7-days tally) without registering the commands again, so the band shows defaults from the `/clear` until the next prompt is submitted. This works in every environment, including managed ones. Then it passes the prompt through unchanged.
-- `session.measure` and `turn.complete`: read the usage numbers to redraw the band; refresh Fable weekly usage after replies (when eligible; throttled to once per five minutes); add XP after each reply of the main conversation (not subagents), add each turn's token counts (main conversation and subagents) to the hourly tally for the "last 7 days" figure, note when that reply finished for the cache countdown (kept for the session only), and start the Halloween candy animation in season.
+- `session.measure` and `turn.complete`: read the usage numbers to redraw the band; refresh Fable weekly usage after replies (when eligible; throttled to once per five minutes); add XP after each reply of the main conversation (not subagents), add each turn's token counts (main conversation and subagents) to the hourly tally for the "last 7 days" figure, note when that reply finished for the cache countdown (kept for the session only), and start the Halloween candy animation in season. These two and `session.start` also set a timer for the 5-hour reset time, which redraws the band and sends the reset notification.
 - `classic.PermissionRequest`: shows "!" for permission requests and passes the request through unchanged; it never answers or changes it.
 - `prompt.submit`: checks every prompt for a leading `/` after trimming whitespace; when `tantrums` is on, also checks composer text locally for frustration and keeps only hit timestamps in memory. It passes the prompt through unchanged.
 - `tool.call`: shows the working look and tool icon; `AskUserQuestion` shows "?", `ExitPlanMode` shows "!". Clears a permission look when the requested tool finishes or is denied; counts non-denied calls and remembers edited paths. Reads Bash/PowerShell `command` to spot test runs and result/exit-code data for pass/fail and errors. It passes calls through unchanged and never denies them.
@@ -149,11 +152,12 @@ For `seasonal` and `tantrums`, `off` (case-insensitive, surrounding spaces ignor
   - 上下文保持橙色，80% 起琥珀色，95% 起红色，数字也跟着变
   - 缓存命中用中性灰（越高越好），低于 50% 变琥珀色
 - **压缩位置**：上下文的弧上用一道切口标出自动压缩位置（关闭自动压缩时不显示）
-- **预计用完时间**：5 小时、每周和 Fable 每周额度若可能在重置前用完，预计用完的时间（如 `~14:30`，每周类不在今天时如 `~周三 16:21`）会用琥珀色直接显示在弧旁边，悬停可看完整说明（窗口前 10% 不显示）
+- **预计用完时间**：5 小时、每周和 Fable 每周额度若可能在重置前用完，预计用完的时间（如 `~14:30`，每周类不在今天时如 `~周三 16:21`）会用琥珀色直接显示在弧旁边，悬停可看完整说明（窗口前 10% 不显示）。5 小时的弧旁还会用灰色显示重置时间（如 `↻15:10`），到点后消失；两个时间同时出现时，预计用完时间在上、重置时间在下
+- **重置通知**：5 小时窗口重置时，如果它最后一次读数在 80% 或以上，会通知一次：`5 小时额度已重置` / `可以继续用了`。Linux 上用 `notify-send` 发桌面通知；其他系统或 `notify-send` 失败时，改为 Claude 里的弹出提示。到点时至少要有一个会话开着；开着多个会话时通常只通知一次
 - **Fable 每周（可选第五项）**：有额度时显示在每周之后，弧和数字的变色方式与 5 小时、每周额度弧相同。仅当符合条件的 Claude 订阅 OAuth 登录有 Fable 每周额度时显示；API 密钥、Bedrock/Vertex、网关、未登录或请求失败时不显示，刷新失败保留上次读数。插件在会话开始、`/clear`、`/resume`、`/branch` 之后和回复后自行 GET Anthropic 用量接口（`https://api.anthropic.com/api/oauth/usage`），最多每 5 分钟一次；宿主添加凭据，插件看不到令牌，也不发送提示词、回复或遥测。策略 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` 或组织网页请求限制可能会阻止获取
 - **缓存倒计时**：Claude 工作时隐藏，首轮回复后才显示在缓存命中旁（订阅约 1 小时、API 密钥 5 分钟，每次回复重新计时），剩 5 分钟变色，过期显示「已过期」。全年不受 `seasonal` 控制：过期后 Clawd（空闲或睡着，连同手里的东西）被冻进冰块，下一轮主对话开始时冰块碎开；万圣节讨糖时不会冻住，充电时（见「充电」）电池取代冰块。缓存过期后下一轮要把整段对话重新写入缓存，更耗额度
 - **本会话费用**：在 Cache hit 后以柔和的灰色显示「费用 $…」，悬停可看「本会话」。终端在页脚状态行显示费用，`/clawd-card` 也显示费用。金额与 `/cost` 的 API 等价总额一致；订阅金额是估算，不是账单；宿主未提供费用时隐藏
-- **始终是细条**：信息栏固定为 30px 的细条，没有展开 / 收起。窗口变窄时，先收掉预计用完时间，再依次隐藏费用、Fable 每周、缓存命中和每周额度，剩下的读数保留标签和弧；只剩两项时才缩小弧和标签。上下文与 5 小时额度始终保留（没有 5 小时额度的套餐保留上下文与每周额度）
+- **始终是细条**：信息栏固定为 30px 的细条，没有展开 / 收起。窗口变窄时，先收掉重置时间，再收掉预计用完时间，然后依次隐藏费用、Fable 每周、缓存命中和每周额度，剩下的读数保留标签和弧；只剩两项时才缩小弧和标签。上下文与 5 小时额度始终保留（没有 5 小时额度的套餐保留上下文与每周额度）
 - **缩放**：Clawd 和点阵会自己适应 App 的缩放，100% 和 120% 下像素都对齐，不用设置；其他缩放档位可能略有不齐
 - **浅色 / 深色**：跟着 Claude App 的外观设置自动切换，背景始终透明
 - **中英双语**：默认跟随系统语言（macOS 读系统首选语言，Windows 读显示语言）；`language` 只认小写 `auto` / `zh` / `en`，其他值按 `auto` 处理

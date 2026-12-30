@@ -39,6 +39,8 @@ export const T = {
     compactingSoon: '即将压缩',
     paceWarning: (time: string) => `约 ${time} 用完`,
     reset: (time: string) => `${time} 重置`,
+    resetTitle: '5 小时额度已重置',
+    resetBody: '可以继续用了',
     resetDay: (day: string, time: string) => `${day} ${time} 重置`,
     left: (n: number, unit: 'm' | 'hm' | 'dh', n2 = 0) =>
       unit === 'm' ? `还剩 ${n} 分钟` : unit === 'hm' ? `还剩 ${n} 小时 ${n2} 分` : `还剩 ${n} 天 ${n2} 小时`,
@@ -111,6 +113,8 @@ export const T = {
     compactingSoon: 'compacting soon',
     paceWarning: (time: string) => `Out ~${time}`,
     reset: (time: string) => `Resets ${time}`,
+    resetTitle: '5-hour limit has reset',
+    resetBody: 'You can keep going',
     resetDay: (day: string, time: string) => `Resets ${day} ${time}`,
     left: (n: number, unit: 'm' | 'hm' | 'dh', n2 = 0) =>
       unit === 'm' ? `${n} min left` : unit === 'hm' ? `${n} h ${n2} m left` : `${n} d ${n2} h left`,

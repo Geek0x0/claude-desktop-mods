@@ -531,7 +531,7 @@ const askAtom = atom(askRef, 0) as UsagePetAtom<'ask', number>
 const warmAtom = atom(warmRef, 0) as UsagePetAtom<'warm', number>
 // The main conversation is reviewing code (a review skill or command ran): from then until its turn ends the strip shows the red pen
 const reviewAtom = atom(reviewRef, false) as UsagePetAtom<'review', boolean>
-// The 5-hour reset time (ms) the last timer fired for. Nothing else reads the value: writing it makes the strip render again, so a fire that was on at 98%+ goes out
+// The 5-hour reset time (ms) the last timer fired for. Nothing else reads the value: writing it makes the strip render again, so the reset time (and a fire that was on at 98%+) goes out
 const resetAtom = atom(resetRef, 0) as UsagePetAtom<'reset', number>
 
 function cancelResetTimer() {
@@ -540,10 +540,39 @@ function cancelResetTimer() {
   resetTimer = undefined
 }
 
-// One timer at the 5-hour reset time + 1 s, only while the reading is 90%+ and the reset is still ahead; a new reading or a new session replaces it
+// The last session that claimed the reset notification: { by: session id, at: ms }. Every open session's timer fires at once
+const RESET_CLAIM_KEY = 'resetNotified'
+const RESET_CLAIM_MS = 60 * 60_000
+const RESET_NOTIFY_PERCENT = 80
+
+async function notifyReset($: EngineInterface) {
+  // ponytail: $.store has no atomic update, so two sessions can still both notify if their writes and read-backs interleave; the random delay makes that unlikely
+  await $.clock.sleep(Math.random() * 5000)
+  const now = await clockNow($)
+  const last = (await $.store.get(RESET_CLAIM_KEY)) as { by?: unknown; at?: unknown } | null | undefined
+  // Math.abs: a stamp far in the future is as malformed as a missing one, and must not block for good
+  if (typeof last?.by === 'string' && typeof last.at === 'number' && Math.abs(now - last.at) < RESET_CLAIM_MS) return
+  const by = await $.session.id()
+  await $.store.set(RESET_CLAIM_KEY, { by, at: now })
+  await $.clock.sleep(500)
+  if (((await $.store.get(RESET_CLAIM_KEY)) as { by?: unknown } | null | undefined)?.by !== by) return
+
+  const t = T[await langOf($, statusChoice)]
+  if (await isLinux($)) {
+    try {
+      const { exitCode } = await $.process.run(['notify-send', '--app-name=Claude', t.resetTitle, t.resetBody], { timeoutMs: 5000 })
+      if (exitCode === 0) return
+    } catch {
+      // notify-send is missing or did not start: the toast below says it
+    }
+  }
+  $.ui.toast(`${t.resetTitle} · ${t.resetBody}`)
+}
+
+// One timer at the 5-hour reset time + 1 s, for any reading whose reset is still ahead; a new reading or a new session replaces it
 async function armResetTimer($: EngineInterface, session: Window | undefined) {
   cancelResetTimer()
-  const at = session && session.percent >= 90 && session.resetsAt ? Date.parse(session.resetsAt) : NaN
+  const at = session?.resetsAt ? Date.parse(session.resetsAt) : NaN
   if (!Number.isFinite(at)) return
   const now = await clockNow($)
   if (at <= now) return
@@ -556,6 +585,7 @@ async function armResetTimer($: EngineInterface, session: Window | undefined) {
       void safeBookkeeping($, 'reset timer redraw failed', async () => {
         await updateIfChanged($, resetAtom, () => at)
       })
+      if (session!.percent >= RESET_NOTIFY_PERCENT) void safeBookkeeping($, 'reset notification failed', () => notifyReset($))
     })
   } catch {
     resetTimer = undefined
@@ -1402,6 +1432,11 @@ async function loadSession($: EngineInterface, choice: LangChoice, registerComma
       }))
     }
     await record($, { ...toSnap(u.context, u.rateLimits, u.cost), ...(compactAt === undefined ? {} : { compactAt }), fable: fableState.value }, true)
+  })
+
+  // A hot reload loses the timer. If the usage seed above failed, the strip still holds the old reading: arm from that
+  await safeBookkeeping($, 'session.start reset timer arm failed', async () => {
+    await armResetTimer($, (await read($, barsAtom)).to?.session)
   })
 
   await safeBookkeeping($, '读近 7 天用量失败', async () => {

@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.18.0',
+    notes: {
+      zh: ['5 小时的弧旁用灰色显示重置时间（如 ↻15:10），到点后消失；窗口变窄时最先收掉它', '最后一次读数在 80% 或以上的 5 小时窗口重置时，会通知一次（Linux 用 notify-send，其他系统用弹出提示）；需要至少开着一个会话'],
+      en: ['The 5-hour arc now shows when its limit resets (for example ↻15:10) in muted grey until that time passes; in narrow windows it is the first thing to go', 'When a 5-hour window last read at 80% or more resets, you get one notification (notify-send on Linux, a toast elsewhere); at least one session must be open'],
+    },
+  },
+  {
     version: '2.17.2',
     notes: {
       zh: ['杂耍时 Clawd 的身子高了 2 像素，看着不那么扁'],

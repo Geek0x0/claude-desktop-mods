@@ -116,7 +116,10 @@ const bandSource = async ($: Harness[0]) => String((await (await $.ui.mount(BAND
 
 test('订阅（有额度读数）：答完一轮后按 1 小时倒计时；过 20 分钟重画，从 40 分钟接着倒', { options: { language: 'en' } }, async ($, on) => {
   const clock = await setup($, on, true)
-  expect(await bandSource($)).not.toContain('class="tm')
+  // no countdown yet: the only note is the 5-hour reset time
+  const before = await bandSource($)
+  expect(before.match(/<g class="tm"/g)).toHaveLength(1)
+  expect(before).toContain('class="rst"')
   await $.turn.complete(TURN)
   const fresh = await bandSource($)
   expect(visibleFrom(fresh, '60m')?.[1]).toBe('0.00')

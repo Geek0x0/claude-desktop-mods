@@ -350,13 +350,6 @@ function paceText(window: { percent: number; resetsAt?: string } | undefined, le
   return when === undefined ? undefined : T[lang].paceWarning(when)
 }
 
-// 细条上紧挨着弧的短提示，如「~14:30」；完整句子留在悬停提示里
-function paceCompact(window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, weekly: boolean, lang: Lang, now: number): string | undefined {
-  const when = paceWhen(window, lengthMs, weekly, lang, now)
-
-  return when === undefined ? undefined : `~${when}`
-}
-
 function leftText(resetsAt: string | undefined, lang: Lang, now: number): string {
   if (!resetsAt) {
     return ''
@@ -452,8 +445,10 @@ type Gauge = {
   timerMs?: number
   timerTtlMs?: number
   timerStartedAt?: number
-  // 细条上的预测耗尽短提示（如 ~14:30）；没有告警就不设
+  // Run-out time next to the arc (14:30, drawn as ~14:30; the full sentence stays in the hover title); unset without a warning
   pace?: string
+  // Reset time next to the arc (15:10, drawn as ↻15:10); 5-hour limit only, while the reset is still ahead
+  reset?: string
 }
 
 const GAUGE_DROP_ORDER = ['cost', 'f', 'k', 'w']
@@ -1018,7 +1013,8 @@ const MINI_GAUGE_STYLE =
 
 const TIMER_STYLE =
   `.tm{font-weight:600;fill:#F3B18F;font-variant-numeric:tabular-nums}.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}` +
-  `@media (prefers-color-scheme:light){.tm,.tm.cold{fill:#C2603F}.tm .warn{fill:#B26E12}.tm .cold{fill:#B4B1A8}}`
+  `@media (prefers-color-scheme:light){.tm,.tm.cold{fill:#C2603F}.tm .warn{fill:#B26E12}.tm .cold{fill:#B4B1A8}}` +
+  `.tm .rst{fill:#A8A59C;font-weight:500}@media (prefers-color-scheme:light){.tm .rst{fill:#77746C}}`
 
 export const HALLOWEEN_COLOR_STYLE =
   `.halloween-paper{fill:#F4F2EC}.halloween-neutral{fill:#C9C6BE}.halloween-pink{fill:#F7909F}.halloween-gold{fill:#F2C14E}.halloween-orange{fill:#F28C28}.halloween-blue{fill:#5FB0F0}`
@@ -1251,12 +1247,22 @@ function sweepSvg(width: number, height: number, cut: number, bands: number): st
 
 // ───────────────────────── 整条 ─────────────────────────
 
-// 预测耗尽提示：和缓存倒计时同一个槽位、同一条基线（按中线对齐），用 .tm 里的告警色
-function paceSvg(x: number, text: string): string {
-  const y = (MINI_LABEL_BASELINE - (MINI_VALUE_SIZE - TIMER_SIZE) * 0.36).toFixed(2)
+// Small text after an arc: same slot and baseline as the cache timer (centre lines aligned)
+function noteSvg(x: number, texts: string, dy = 0): string {
+  const y = (MINI_LABEL_BASELINE - (MINI_VALUE_SIZE - TIMER_SIZE) * 0.36 + dy).toFixed(2)
 
-  return `<g class="tm" transform="translate(${x.toFixed(1)} ${y})" style="font-size:${TIMER_SIZE}px"><text class="warn">${text}</text></g>`
+  return `<g class="tm" transform="translate(${x.toFixed(1)} ${y})" style="font-size:${TIMER_SIZE}px">${texts}</g>`
 }
+
+// Run-out time, in the warning colour of .tm
+const paceSvg = (x: number, text: string) => noteSvg(x, `<text class="warn">${text}</text>`)
+
+// With a reset time, two columns: mark right-aligned and time left-aligned at one boundary, so the first digits of both lines
+// line up. Stacked, the run-out time is TAG_DY above the single-line baseline and the reset time TAG_DY below it
+const TAG_TIME_X = 10
+const TAG_DY = 6.2
+const tagSvg = (x: number, mark: string, time: string, cls: string, dy: number) =>
+  noteSvg(x, `<text class="${cls}" x="${TAG_TIME_X - 0.5}" text-anchor="end">${mark}</text><text class="${cls}" x="${TAG_TIME_X}">${time}</text>`, dy)
 
 // 收起后的细条：所有可用读数的「标签 细进度条 百分比」，靠间距分组。
 function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
@@ -1264,10 +1270,11 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   canShowActivityIcon: boolean
   shown: Gauge[]
   hidden: Gauge[]
-  hasPace: boolean
+  hasNote: boolean
 } {
   // 窄窗口同样逐级收：标签 + 细条 + 百分比 → 标签 + 百分比 → 短标签 + 百分比 → 只剩百分比（完整标签在悬停提示里）
-  const measure = (shown: Gauge[], showBar: boolean, showLabel: boolean, isShort = false, withPace = false) =>
+  // notes: 0 = none, 1 = run-out time, 2 = run-out and reset time
+  const measure = (shown: Gauge[], showBar: boolean, showLabel: boolean, isShort = false, notes: 0 | 1 | 2 = 0) =>
     shown.map(g => {
       const value = g.kind === 'cost' ? g.sub : g.to === undefined ? '—' : `${Math.round(g.to)}%`
       const label = isShort ? (g.short ?? g.label) : g.label
@@ -1275,23 +1282,26 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
       const valueW = textWidth(value, MINI_VALUE_SIZE) * 1.05
       const showProgress = showBar && g.kind !== 'cost'
 
-      const pace = withPace ? g.pace : undefined
-      const paceW = pace === undefined ? 0 : 6 + textWidth(pace, TIMER_SIZE)
+      const pace = notes > 0 ? g.pace : undefined
+      const reset = notes > 1 ? g.reset : undefined
+      // The two lines share one slot, as wide as the wider one
+      const noteW = Math.max(pace === undefined ? 0 : 6 + textWidth(`~${pace}`, TIMER_SIZE), reset === undefined ? 0 : 6 + textWidth(`↻${reset}`, TIMER_SIZE))
 
-      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, pace, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) + paceW }
+      return { g, value, label, labelW, valueW, showBar: showProgress, showLabel, pace, reset, w: (showLabel ? labelW + 8 : 0) + (showProgress ? MINI_ARC_W : valueW) + timerWidth(g, TIMER_SIZE, lang) + noteW }
     })
   // 间距至少 24px：Clawd 干活时会往右跑 20px，不能撞上第一项。图标空间一直预留。
   const fits = (list: { w: number }[]) =>
     2 * MINI_X + MINI_LAYOUT_W + MINI_ACTIVITY_RESERVE + list.reduce((a, b) => a + b.w, 0) + list.length * 24 <= width
   // 放不下时先收起次要的读数（费用、Fable、缓存命中、每周额度），保住剩下读数的标签和弧：
   // 少而清楚，好过全都在但只剩一排分不清的数字。只剩两项还放不下，才去掉弧、缩短标签
-  const rich = (shown: Gauge[]) => [measure(shown, true, true, false, true), measure(shown, true, true)].find(list => fits(list))
+  const rich = (shown: Gauge[]) => [measure(shown, true, true, false, 2), measure(shown, true, true, false, 1), measure(shown, true, true)].find(list => fits(list))
   const selection = dropGauges(gauges, shown => rich(shown) !== undefined)
   const compact = measure(selection.shown, false, false)
-  // 预测耗尽的短提示只在「标签 + 细条」和「标签 + 百分比」两档里画，而且比降档先收：
-  // 每一档先试带提示的，放不下就去掉提示再试同一档，之后才降到下一档；它不会把任何读数挤出去
+  // The run-out and reset notes are drawn only in the label + arc and label + percent tiers, and go before the tier does:
+  // each tier tries both, then without the reset time, then without either. They never push a gauge out
   const layouts = [
-    measure(selection.shown, false, true, false, true),
+    measure(selection.shown, false, true, false, 2),
+    measure(selection.shown, false, true, false, 1),
     measure(selection.shown, false, true),
     measure(selection.shown, false, true, true),
     compact,
@@ -1303,7 +1313,7 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   const gap = Math.max(24, (width - 2 * MINI_X - layoutWidth - selected.reduce((a, b) => a + b.w, 0)) / selected.length)
   let x = MINI_X + layoutWidth + gap
   const parts: string[] = []
-  selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, w }, gi) => {
+  selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, reset, w }, gi) => {
     // limit gauges (5h / weekly / Fable) use a continuous colour ramp; no reading stays ok
     const ramp = g.tier === undefined && g.to !== undefined && ['s', 'w', 'f'].includes(g.id) ? rampColors(g.to) : undefined
     const rampStyle = ramp ? ` style="--cd:${ramp.dark};--cl:${ramp.light}"` : ''
@@ -1315,6 +1325,13 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
     const arc = `M${(cx - MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}A${MINI_ARC_R} ${MINI_ARC_R} 0 1 1 ${(cx + MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}`
     const cutId = showBar && g.tickAt !== undefined ? `compact-cut-${gi}` : undefined
     const cutAttr = cutId ? ` mask="url(#${cutId})"` : ''
+    const noteX = barX + (showBar ? MINI_ARC_W : valueW) + 6
+    const note =
+      reset === undefined
+        ? pace === undefined ? '' : paceSvg(noteX, `~${pace}`)
+        : pace === undefined
+          ? tagSvg(noteX, '↻', reset, 'rst', 0)
+          : tagSvg(noteX, '~', pace, 'warn', -TAG_DY) + tagSvg(noteX, '↻', reset, 'rst', TAG_DY)
     const cutDeg = (MINI_ARC_START_DEG + 210 * Math.min(1, Math.max(0, g.tickAt ?? 0))).toFixed(2)
     parts.push(
       `<g><title>${g.title}</title>` +
@@ -1331,7 +1348,7 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
           ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}${ramp ? ((g.to ?? 0) >= 80 ? ' ramp' : '') : t === 'warn' || t === 'danger' ? ` ${t}` : ''}"${ramp && (g.to ?? 0) >= 80 ? rampStyle : ''}>${arcValue}</text>`
           : `<text x="${barX.toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
         (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_LABEL_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
-        (pace === undefined ? '' : paceSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, pace)) +
+        note +
         `</g>`,
     )
     x += w + gap
@@ -1342,7 +1359,7 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
     canShowActivityIcon,
     shown: selection.shown,
     hidden: selection.hidden,
-    hasPace: selected.some(item => item.pace !== undefined),
+    hasNote: selected.some(item => item.pace !== undefined || item.reset !== undefined),
   }
 }
 
@@ -1432,9 +1449,11 @@ export function bandSvgParts(
   const sessionPace = paceText(to?.session, FIVE_HOUR_MS, false, lang, now)
   const weeklyPace = paceText(to?.weekly, WEEK_MS, true, lang, now)
   const fablePace = paceText(to?.fable, WEEK_MS, true, lang, now)
-  const sessionPaceShort = paceCompact(to?.session, FIVE_HOUR_MS, false, lang, now)
-  const weeklyPaceShort = paceCompact(to?.weekly, WEEK_MS, true, lang, now)
-  const fablePaceShort = paceCompact(to?.fable, WEEK_MS, true, lang, now)
+  const sessionPaceShort = paceWhen(to?.session, FIVE_HOUR_MS, false, lang, now)
+  const weeklyPaceShort = paceWhen(to?.weekly, WEEK_MS, true, lang, now)
+  const fablePaceShort = paceWhen(to?.fable, WEEK_MS, true, lang, now)
+  const sessionResetsAt = Date.parse(to?.session?.resetsAt ?? '')
+  const sessionResetShort = sessionResetsAt > now ? clockText(new Date(sessionResetsAt)) : undefined
   const compactText = to?.contextTokens === undefined || to.compactAt === undefined
     ? undefined
     : to.contextTokens >= to.compactAt
@@ -1464,6 +1483,7 @@ export function bandSvgParts(
       from: from?.session?.percent,
       to: to?.session?.percent,
       pace: sessionPaceShort,
+      reset: sessionResetShort,
     },
     {
       id: 'w',
@@ -1532,12 +1552,12 @@ export function bandSvgParts(
   const mood = moodForClawd(isWorking || working, displayActivity, pet)
   const charging = isCharging(to?.session, now, isStressed, working, displayActivity?.kind, pet?.halloween === true)
   const onFire = isOnFire(to?.session, now, working, displayActivity?.kind, pet?.halloween === true)
-  const { content: gaugesContent, canShowActivityIcon, shown: shownGauges, hidden, hasPace } = miniGaugeContent(gauges, width, lang)
+  const { content: gaugesContent, canShowActivityIcon, shown: shownGauges, hidden, hasNote } = miniGaugeContent(gauges, width, lang)
   const showActivityIcon = displayActivity?.icon !== undefined && canShowActivityIcon
   const gaugesStyle =
     GAUGE_BASE_STYLE +
     MINI_GAUGE_STYLE +
-    (hasPace || shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
+    (hasNote || shownGauges.some(g => g.timerMs !== undefined) ? TIMER_STYLE : '') +
     (showDither ? DITHER_STYLE + DITHER_GAUGE_STYLE : '') +
     (sweepBands ? sweepStyle(width, cut, sweepBands) : '')
 
@@ -1590,6 +1610,8 @@ export function bandSvgParts(
   const shownForKey = shownGauges.map(g => ({
     id: g.id,
     timer: g.timerMs === undefined ? null : { ttlMs: g.timerTtlMs ?? g.timerMs, expired: g.timerMs <= 0, startedAt: g.timerStartedAt },
+    // The reset time goes out once it passes; the time itself is already in bars
+    reset: g.reset !== undefined,
   }))
   const paceKey = (window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, weekly: boolean) => {
     const at = paceWarningAt(window, lengthMs, now)
