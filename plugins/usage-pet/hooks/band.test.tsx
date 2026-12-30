@@ -593,7 +593,7 @@ test('样式分块：普通细条不带倒计时或万圣节样式，按需渲�
   expect(plain).not.toContain('.tm{font-weight:600;')
   expect(plain).not.toContain('@keyframes beg{')
   expect(timer).toContain('.tm{font-weight:600;')
-  expect(timer).toContain('@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm.cold{fill:#C2603F}')
+  expect(timer).toContain('@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm .warn{fill:#B26E12}}')
   expect(halloween).toContain('@keyframes beg{')
   expect(halloween).toContain('@media (prefers-color-scheme:light){.hw-q{fill:#C2603F}')
 })

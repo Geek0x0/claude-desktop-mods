@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.19.1',
+    notes: {
+      zh: ['浅色模式下，过期的缓存倒计时（「已过期」）统一为一种灰色：不管是画的时候就已过期，还是在屏幕上走到点'],
+      en: ['In light mode the expired cache countdown ("cold") now has one grey look, whether it was already expired when drawn or ran out on screen'],
+    },
+  },
+  {
     version: '2.19.0',
     notes: {
       zh: [

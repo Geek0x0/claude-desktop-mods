@@ -1015,7 +1015,7 @@ const MINI_GAUGE_STYLE =
 
 const TIMER_STYLE =
   `.tm{font-weight:600;fill:#A8A59C;font-variant-numeric:tabular-nums}.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}` +
-  `@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm.cold{fill:#C2603F}.tm .warn{fill:#B26E12}.tm .cold{fill:#B4B1A8}}` +
+  `@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm .warn{fill:#B26E12}}` +
   `.tm .rst{fill:#A8A59C}@media (prefers-color-scheme:light){.tm .rst{fill:#77746C}}`
 
 export const HALLOWEEN_COLOR_STYLE =

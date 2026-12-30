@@ -46,8 +46,18 @@ test('缓存倒计时：平时和重置时间同样的灰色（浅色、深色�
   const svg = bandSvgParts(BARS, false, 1100, 'en', undefined, { remainMs: 50 * 60000, ttlMs: HOUR }).gauges
   expect(svg).toContain('.tm{font-weight:600;fill:#A8A59C;')
   expect(svg).toContain('.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}')
-  expect(svg).toContain('@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm.cold{fill:#C2603F}.tm .warn{fill:#B26E12}.tm .cold{fill:#B4B1A8}}')
+  expect(svg).toContain('@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm .warn{fill:#B26E12}}')
   expect(svg).not.toContain('#F3B18F')
+})
+
+test('缓存倒计时：浅色下已过期只有一种灰色，不管是画的时候就过期还是在屏幕上走到点', () => {
+  for (const remainMs of [50 * 60000, -1000]) {
+    const svg = bandSvgParts(BARS, false, 1100, 'en', undefined, { remainMs, ttlMs: HOUR }).gauges
+    // the light overrides of the countdown: none may give either cold form a colour of its own
+    const light = svg.match(/@media \(prefers-color-scheme:light\)\{(?=\.tm\{)(?:[^{}]*\{[^{}]*\})*[^{}]*\}/)?.[0]
+    expect(light).toBeDefined()
+    expect(light).not.toContain('cold')
+  }
 })
 
 test('缓存倒计时：中文、收起的细条上也有，已过期直接显示', () => {
