@@ -1786,7 +1786,7 @@ const stripAt = (bars: Bars, width = 1100, now = PACE_NOW) => bandSvgParts(bars,
 test('strip: the 5-hour gauge shows its reset time as ↻HH:MM in muted grey, on the single-line baseline', () => {
   const svg = stripAt(resetBars({ weekly: 10 })).gauges
   expect(notesOf(svg)).toEqual([['18.80', tag('↻', clockOf(PACE_NOW + 4 * 3600000), 'rst')]])
-  expect(svg).toContain('.tm .rst{fill:#A8A59C;font-weight:500}')
+  expect(svg).toContain('.tm .rst{fill:#A8A59C}')
   expect(svg).toContain('@media (prefers-color-scheme:light){.tm .rst{fill:#77746C}}')
   // on the 5-hour gauge
   expect(svg).toMatch(/<title>5-hour 10%[^<]*<\/title>(?:(?!<title>).)*class="rst"/)

@@ -6,6 +6,13 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.18.1',
+    notes: {
+      zh: ['5 小时重置时间的字重改为和上方的预计用完时间一致'],
+      en: ['The 5-hour reset time is now the same weight as the run-out time above it'],
+    },
+  },
+  {
     version: '2.18.0',
     notes: {
       zh: ['5 小时的弧旁用灰色显示重置时间（如 ↻15:10），到点后消失；窗口变窄时最先收掉它', '最后一次读数在 80% 或以上的 5 小时窗口重置时，会通知一次（Linux 用 notify-send，其他系统用弹出提示）；需要至少开着一个会话'],
