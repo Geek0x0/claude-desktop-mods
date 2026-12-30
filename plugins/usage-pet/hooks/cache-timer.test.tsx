@@ -41,6 +41,15 @@ test('缓存倒计时：标题右边按分钟轮流显示，剩 5 分钟内变�
   expect(svg).toContain('The cache stays warm for about 1 hour')
 })
 
+test('缓存倒计时：平时和重置时间同样的灰色（浅色、深色），只有剩 5 分钟内是琥珀色', () => {
+  // the gauges only: Clawd's own picture has a coral of its own
+  const svg = bandSvgParts(BARS, false, 1100, 'en', undefined, { remainMs: 50 * 60000, ttlMs: HOUR }).gauges
+  expect(svg).toContain('.tm{font-weight:600;fill:#A8A59C;')
+  expect(svg).toContain('.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}')
+  expect(svg).toContain('@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm.cold{fill:#C2603F}.tm .warn{fill:#B26E12}.tm .cold{fill:#B4B1A8}}')
+  expect(svg).not.toContain('#F3B18F')
+})
+
 test('缓存倒计时：中文、收起的细条上也有，已过期直接显示', () => {
   const zh = bandSvg(BARS, false, 1100, 'zh', undefined, { remainMs: 3 * 60000 + 1, ttlMs: 5 * 60000 })
   expect(visibleFrom(zh, '4分')?.[1]).toBe('0.00')

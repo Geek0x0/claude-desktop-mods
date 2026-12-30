@@ -30,7 +30,7 @@ test('会话费用：细条和辅助文本显示 API 费用', () => {
 
   // 细条：费用数字用标签色、字重 600，其他读数不受影响
   expect(mini).toContain('class="mval mcost">$0.24</text>')
-  expect(mini).toContain('.mval.mcost{font-weight:600;fill:#8C8A84}')
+  expect(mini).toContain('.mval.mcost{font-weight:600;fill:#A8A59C}')
   expect(mini).toContain('.mval.mcost{fill:#77746C}')
   expect(mini.match(/class="mval mcost"/g)).toHaveLength(1)
   expect(mini.indexOf('<title>Cache hit')).toBeLessThan(mini.indexOf('<title>Cost $0.24'))
@@ -53,9 +53,9 @@ test('没有费用：信息栏输出保持旧样式和旧 alt 文本', () => {
   const parts = bandSvgParts(noCost, false, 1100, 'en', undefined, undefined, undefined, 0)
 
   expect(parts.clawd.length).toBe(13846)
-  expect(parts.gauges.length).toBe(4574)
+  expect(parts.gauges.length).toBe(4172)
   expect(fingerprint(parts.clawd)).toBe(686650639)
-  expect(fingerprint(parts.gauges)).toBe(2080882427)
+  expect(fingerprint(parts.gauges)).toBe(3013444283)
   expect(parts.gauges).not.toContain('cost-badge')
   expect(bandAlt(noCost.to, false, 'en')).toBe('Context 20%, 5-hour 30%, Weekly 40%, Cache hit 92%; Claude is resting')
 })

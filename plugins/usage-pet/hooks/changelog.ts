@@ -6,6 +6,21 @@ export type Release = { version: string; notes: Record<Lang, string[]> }
 
 export const CHANGELOG: Release[] = [
   {
+    version: '2.19.0',
+    notes: {
+      zh: [
+        '弧的颜色现在都表示离上限有多近：上下文弧和额度弧一样平滑变色；设了自动压缩时按离压缩阈值的距离算，最多到橙色、不脉动，没到阈值时填充停在缺口前',
+        '预计用完时间只有临近时（5 小时额度 1 小时内，每周类 24 小时内）才用琥珀色，否则是灰色；缓存倒计时改为灰色，剩 5 分钟内仍是琥珀色',
+        '标签和自己的弧或数值固定相距 8px；深色模式下标签和费用金额更亮一些',
+      ],
+      en: [
+        'Arc colour now always means how close a reading is to its ceiling: Context shifts smoothly like the limit arcs; with auto-compact on it is measured against the compaction mark, stops at orange without pulsing, and its fill stays short of the notch until the mark is reached',
+        'The run-out time is amber only when it is close (within 1 hour for the 5-hour limit, 24 hours for the weekly ones), grey otherwise; the cache countdown is now grey, still amber in the last 5 minutes',
+        'Each label sits 8px from its own arc or value; labels and the Cost amount are a little brighter in dark mode',
+      ],
+    },
+  },
+  {
     version: '2.18.1',
     notes: {
       zh: ['5 小时重置时间的字重改为和上方的预计用完时间一致'],

@@ -66,6 +66,8 @@ const MINI_LABEL_BASELINE = +(H_MINI / 2 + 13 * 0.36).toFixed(1)
 const MINI_ARC_CY = MINI_TEXT_BASELINE - MINI_ARC_VALUE_DROP
 // 压缩阈值缺口：径向 2px 宽，两端伸出描边之外，用 mask 真正切开轨道与填充
 const MINI_CUT_W = 2
+// What the round cap and half the notch take of the arc, in its pathLength units (100 = the 210° sweep)
+const MINI_CUT_CLEAR = ((MINI_ARC_STROKE + MINI_CUT_W) / 2 / (MINI_ARC_R * (210 * Math.PI) / 180)) * 100
 const MINI_ARC_START_DEG = -105 // 起点自正上方顺时针 -105°（= -(180 - 75)），弧共扫 210°
 const MINI_LABEL_SIZE = 13
 const MINI_VALUE_SIZE = 13
@@ -275,13 +277,13 @@ function moodEffectsSvg(mood: Mood | undefined, pose?: Activity['kind'], kite = 
 // 两边永远一致；浅色配色在 STYLE 末尾的 prefers-color-scheme:light 里。
 // 不铺底色：此前用填色 #232323 去抵消 App 的色彩转换，但转换结果随显示器变，换屏就对不上。
 
-type Tier = 'ok' | 'warn' | 'danger' | 'calm'
+type Tier = 'warn' | 'calm'
 
 // 信息栏上 Clawd 的养成状态：等级决定装扮，title 是鼠标悬停的提示
 // halloween：万圣节装扮；askAgo：答完一轮后 Clawd 讨糖开始了几秒（负数 = 还没开始，undefined = 不讨糖）；reviewing：主对话正在审代码；waiting：主对话有命令已经跑满一分钟
 export type PetView = { level: number; title: string; halloween?: boolean; askAgo?: number; mood?: Mood; reviewing?: true; waiting?: true }
 
-// Limit gauges (5h / weekly / Fable): colour varies continuously with the percentage.
+// Context and limit gauges (5h / weekly / Fable): colour varies continuously with the percentage.
 // Stops: [percent, hue, saturation%, dark lightness%, light lightness%]
 const RAMP: [number, number, number, number, number][] = [[0, 152, 36, 48, 38], [40, 152, 36, 48, 38], [62, 58, 52, 52, 36], [78, 36, 80, 58, 42], [90, 18, 72, 58, 46], [97, 357, 75, 60, 50], [100, 357, 75, 60, 50]]
 
@@ -299,8 +301,6 @@ export function rampColors(percent: number): { dark: string; light: string } {
 
   return { dark: hsl(3), light: hsl(4) }
 }
-
-const tier = (p: number): Tier => (p >= 95 ? 'danger' : p >= 80 ? 'warn' : 'ok')
 
 export function tokensText(n: number): string {
   // 近 7 天的合计能上十亿（缓存读取占大头）
@@ -447,6 +447,8 @@ type Gauge = {
   timerStartedAt?: number
   // Run-out time next to the arc (14:30, drawn as ~14:30; the full sentence stays in the hover title); unset without a warning
   pace?: string
+  // The run-out time is close (within 1 h for 5-hour, 24 h for the weekly windows): amber, otherwise muted grey
+  paceSoon?: boolean
   // Reset time next to the arc (15:10, drawn as ↻15:10); 5-hour limit only, while the reset is still ahead
   reset?: string
 }
@@ -996,7 +998,7 @@ const STYLE =
 const GAUGE_BASE_STYLE =
   BASE_STYLE +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}` +
-  `@media (prefers-color-scheme:light){#grad-ok stop+stop{stop-color:#EC9A78}#grad-calm stop{stop-color:#A8A59C}#grad-calm stop+stop{stop-color:#B4B1A8}#grad-warn stop+stop{stop-color:#F2B04E}#grad-danger stop+stop{stop-color:#F2705C}}`
+  `@media (prefers-color-scheme:light){#grad-calm stop{stop-color:#A8A59C}#grad-calm stop+stop{stop-color:#B4B1A8}#grad-warn stop+stop{stop-color:#F2B04E}}`
 
 const MINI_CLAWD_STYLE =
   // 转身绕 Clawd 自己的中心（x=8 格），不是连工具图标在内的整组中心：否则每次转身都会横跳一下，还会压到子代理徽章
@@ -1007,13 +1009,13 @@ const MINI_CLAWD_STYLE =
   `@keyframes step{from{--ty:0}to{--ty:-.9}}`
 
 const MINI_GAUGE_STYLE =
-  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#8C8A84}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#4A4843;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#8C8A84}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:13px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}.mval.marc.warn{fill:#FFCB7A}.mval.marc.danger{fill:#FF9A82}.mfill.ramp{stroke:var(--cd)}.mval.marc.ramp{fill:var(--cd)}` +
+  `.mlab{font-size:${MINI_LABEL_SIZE}px;fill:#A8A59C;text-anchor:end}.mval{font-size:${MINI_VALUE_SIZE}px;font-weight:700;fill:#ECEAE4;font-variant-numeric:tabular-nums}.mtrack{fill:none;stroke:#4A4843;stroke-width:${MINI_ARC_STROKE};stroke-linecap:round}.mval.mcost{font-weight:600;fill:#A8A59C}.mval.marc{font-size:${MINI_ARC_VALUE_SIZE}px;stroke:none}.mval.marc.w3{font-size:13px}.mfill.danger{animation:mpulse 1.6s ease-in-out infinite}.mval.marc.warn{fill:#FFCB7A}.mfill.ramp{stroke:var(--cd)}.mval.marc.ramp{fill:var(--cd)}` +
   `@keyframes mpulse{0%,100%{opacity:.6}50%{opacity:1}}` +
-  `@media (prefers-color-scheme:light){.mtrack{stroke:#D9D6CC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}.mval.marc.warn{fill:#B26E12}.mval.marc.danger{fill:#C4363B}.mfill.ramp{stroke:var(--cl)}.mval.marc.ramp{fill:var(--cl)}}`
+  `@media (prefers-color-scheme:light){.mtrack{stroke:#D9D6CC}.mlab{fill:#77746C}.mval{fill:#2D2C2A}.mval.mcost{fill:#77746C}.mval.marc.warn{fill:#B26E12}.mfill.ramp{stroke:var(--cl)}.mval.marc.ramp{fill:var(--cl)}}`
 
 const TIMER_STYLE =
-  `.tm{font-weight:600;fill:#F3B18F;font-variant-numeric:tabular-nums}.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}` +
-  `@media (prefers-color-scheme:light){.tm,.tm.cold{fill:#C2603F}.tm .warn{fill:#B26E12}.tm .cold{fill:#B4B1A8}}` +
+  `.tm{font-weight:600;fill:#A8A59C;font-variant-numeric:tabular-nums}.tm .warn{fill:#FFCB7A}.tm.cold,.tm .cold{fill:#6E6C66;font-weight:500}` +
+  `@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm.cold{fill:#C2603F}.tm .warn{fill:#B26E12}.tm .cold{fill:#B4B1A8}}` +
   `.tm .rst{fill:#A8A59C}@media (prefers-color-scheme:light){.tm .rst{fill:#77746C}}`
 
 export const HALLOWEEN_COLOR_STYLE =
@@ -1104,10 +1106,8 @@ function activityStyle(activity?: Activity, showIcon = true): string {
 
 const GAUGE_DEFS =
   `<defs>` +
-  `<linearGradient id="grad-ok" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D97757"/><stop offset="1" stop-color="#F5BC98"/></linearGradient>` +
   `<linearGradient id="grad-calm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8C8A84"/><stop offset="1" stop-color="#B4B1A8"/></linearGradient>` +
   `<linearGradient id="grad-warn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9963F"/><stop offset="1" stop-color="#FFD58A"/></linearGradient>` +
-  `<linearGradient id="grad-danger" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E5484D"/><stop offset="1" stop-color="#FF9A82"/></linearGradient>` +
   `</defs>`
 
 const CLAWD_DEFS =
@@ -1254,8 +1254,8 @@ function noteSvg(x: number, texts: string, dy = 0): string {
   return `<g class="tm" transform="translate(${x.toFixed(1)} ${y})" style="font-size:${TIMER_SIZE}px">${texts}</g>`
 }
 
-// Run-out time, in the warning colour of .tm
-const paceSvg = (x: number, text: string) => noteSvg(x, `<text class="warn">${text}</text>`)
+// Run-out time: cls is warn (amber) when it is close, rst (the reset time's grey) otherwise
+const paceSvg = (x: number, text: string, cls: string) => noteSvg(x, `<text class="${cls}">${text}</text>`)
 
 // With a reset time, two columns: mark right-aligned and time left-aligned at one boundary, so the first digits of both lines
 // line up. Stacked, the run-out time is TAG_DY above the single-line baseline and the reset time TAG_DY below it
@@ -1314,24 +1314,29 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
   let x = MINI_X + layoutWidth + gap
   const parts: string[] = []
   selected.forEach(({ g, value, label, labelW, valueW, showBar, showLabel, pace, reset, w }, gi) => {
-    // limit gauges (5h / weekly / Fable) use a continuous colour ramp; no reading stays ok
-    const ramp = g.tier === undefined && g.to !== undefined && ['s', 'w', 'f'].includes(g.id) ? rampColors(g.to) : undefined
+    // Colour, pulse and number tint follow the level: the percent, or for Context with a compaction mark the percent of
+    // that mark, capped at orange because compacting is routine
+    const level = g.to === undefined || g.tickAt === undefined ? (g.to ?? 0) : Math.min(90, g.to / g.tickAt)
+    // Context and the limit gauges use a continuous colour ramp
+    const ramp = g.tier === undefined && g.to !== undefined && g.kind !== 'cost' ? rampColors(level) : undefined
     const rampStyle = ramp ? ` style="--cd:${ramp.dark};--cl:${ramp.light}"` : ''
-    const t = g.tier ?? tier(g.to ?? 0)
     const barX = x + (showLabel ? labelW + 8 : 0)
-    const fill = (Math.min(100, Math.max(0, g.to ?? 0)) / 100) * 100
+    const percent = Math.min(100, Math.max(0, g.to ?? 0))
+    // Below the mark the round cap must not poke past the notch
+    const fill = g.tickAt !== undefined && percent < g.tickAt * 100 ? Math.max(0.1, Math.min(percent, g.tickAt * 100 - MINI_CUT_CLEAR)) : percent
     const cx = barX + MINI_ARC_W / 2
     const arcValue = value.replace(/%$/, '')
     const arc = `M${(cx - MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}A${MINI_ARC_R} ${MINI_ARC_R} 0 1 1 ${(cx + MINI_ARC_DX).toFixed(2)} ${(MINI_ARC_CY + MINI_ARC_DY).toFixed(2)}`
     const cutId = showBar && g.tickAt !== undefined ? `compact-cut-${gi}` : undefined
     const cutAttr = cutId ? ` mask="url(#${cutId})"` : ''
     const noteX = barX + (showBar ? MINI_ARC_W : valueW) + 6
+    const paceCls = g.paceSoon ? 'warn' : 'rst'
     const note =
       reset === undefined
-        ? pace === undefined ? '' : paceSvg(noteX, `~${pace}`)
+        ? pace === undefined ? '' : paceSvg(noteX, `~${pace}`, paceCls)
         : pace === undefined
           ? tagSvg(noteX, '↻', reset, 'rst', 0)
-          : tagSvg(noteX, '~', pace, 'warn', -TAG_DY) + tagSvg(noteX, '↻', reset, 'rst', TAG_DY)
+          : tagSvg(noteX, '~', pace, paceCls, -TAG_DY) + tagSvg(noteX, '↻', reset, 'rst', TAG_DY)
     const cutDeg = (MINI_ARC_START_DEG + 210 * Math.min(1, Math.max(0, g.tickAt ?? 0))).toFixed(2)
     parts.push(
       `<g><title>${g.title}</title>` +
@@ -1339,13 +1344,13 @@ function miniGaugeContent(gauges: Gauge[], width: number, lang: Lang): {
           ? `<mask id="${cutId}" maskUnits="userSpaceOnUse" x="${(cx - MINI_ARC_W).toFixed(2)}" y="-2" width="${(2 * MINI_ARC_W).toFixed(2)}" height="${H_MINI + 4}"><rect x="${(cx - MINI_ARC_W).toFixed(2)}" y="-2" width="${(2 * MINI_ARC_W).toFixed(2)}" height="${H_MINI + 4}" fill="#fff"/><line x1="${cx.toFixed(2)}" y1="${(MINI_ARC_CY - MINI_ARC_R - MINI_ARC_STROKE).toFixed(2)}" x2="${cx.toFixed(2)}" y2="${(MINI_ARC_CY - MINI_ARC_R + MINI_ARC_STROKE).toFixed(2)}" stroke="#000" stroke-width="${MINI_CUT_W}" transform="rotate(${cutDeg} ${cx.toFixed(2)} ${MINI_ARC_CY})"/></mask>`
           : '') +
         `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H_MINI}" fill="transparent"/>` +
-        (showLabel ? `<text x="${x.toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mlab">${label}</text>` : '') +
+        (showLabel ? `<text x="${(barX - 8).toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mlab">${label}</text>` : '') +
         (showBar ? `<path d="${arc}" pathLength="100" class="mtrack"${cutAttr}/>` : '') +
         (showBar && (g.to ?? 0) > 0.4
-          ? `<path d="${arc}" pathLength="100" fill="none" ${ramp ? '' : `stroke="url(#grad-${t})" `}stroke-width="${MINI_ARC_STROKE}" stroke-linecap="round" stroke-dasharray="${fill.toFixed(1)} 100" class="mfill ${ramp ? `ramp${(g.to ?? 0) >= 95 ? ' danger' : ''}` : t}"${rampStyle}${cutAttr}/>`
+          ? `<path d="${arc}" pathLength="100" fill="none" ${ramp ? '' : `stroke="url(#grad-${g.tier})" `}stroke-width="${MINI_ARC_STROKE}" stroke-linecap="round" stroke-dasharray="${fill.toFixed(1)} 100" class="mfill ${ramp ? `ramp${level >= 95 ? ' danger' : ''}` : g.tier}"${rampStyle}${cutAttr}/>`
           : '') +
         (showBar
-          ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}${ramp ? ((g.to ?? 0) >= 80 ? ' ramp' : '') : t === 'warn' || t === 'danger' ? ` ${t}` : ''}"${ramp && (g.to ?? 0) >= 80 ? rampStyle : ''}>${arcValue}</text>`
+          ? `<text x="${cx.toFixed(1)}" y="${MINI_TEXT_BASELINE}" text-anchor="middle" class="mval marc${arcValue.length >= 3 ? ' w3' : ''}${ramp ? (level >= 80 ? ' ramp' : '') : g.tier === 'warn' ? ' warn' : ''}"${ramp && level >= 80 ? rampStyle : ''}>${arcValue}</text>`
           : `<text x="${barX.toFixed(1)}" y="${MINI_LABEL_BASELINE}" class="mval${g.kind === 'cost' ? ' mcost' : ''}">${value}</text>`) +
         (g.timerMs === undefined ? '' : cacheTimerSvg(barX + (showBar ? MINI_ARC_W : valueW) + 6, MINI_LABEL_BASELINE, g.timerMs, lang, TIMER_SIZE, MINI_VALUE_SIZE, g.timerStartedAt)) +
         note +
@@ -1452,6 +1457,11 @@ export function bandSvgParts(
   const sessionPaceShort = paceWhen(to?.session, FIVE_HOUR_MS, false, lang, now)
   const weeklyPaceShort = paceWhen(to?.weekly, WEEK_MS, true, lang, now)
   const fablePaceShort = paceWhen(to?.fable, WEEK_MS, true, lang, now)
+  const isPaceSoon = (window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, withinMs: number) => {
+    const at = paceWarningAt(window, lengthMs, now)
+
+    return at !== undefined && at - now <= withinMs
+  }
   const sessionResetsAt = Date.parse(to?.session?.resetsAt ?? '')
   const sessionResetShort = sessionResetsAt > now ? clockText(new Date(sessionResetsAt)) : undefined
   const compactText = to?.contextTokens === undefined || to.compactAt === undefined
@@ -1483,6 +1493,7 @@ export function bandSvgParts(
       from: from?.session?.percent,
       to: to?.session?.percent,
       pace: sessionPaceShort,
+      paceSoon: isPaceSoon(to?.session, FIVE_HOUR_MS, 3600000),
       reset: sessionResetShort,
     },
     {
@@ -1495,6 +1506,7 @@ export function bandSvgParts(
       from: from?.weekly?.percent,
       to: to?.weekly?.percent,
       pace: weeklyPaceShort,
+      paceSoon: isPaceSoon(to?.weekly, WEEK_MS, 86400000),
     },
     ...(to?.fable
       ? [
@@ -1508,6 +1520,7 @@ export function bandSvgParts(
             from: from?.fable?.percent,
             to: to.fable.percent,
             pace: fablePaceShort,
+            paceSoon: isPaceSoon(to?.fable, WEEK_MS, 86400000),
           },
         ]
       : []),
@@ -1612,6 +1625,8 @@ export function bandSvgParts(
     timer: g.timerMs === undefined ? null : { ttlMs: g.timerTtlMs ?? g.timerMs, expired: g.timerMs <= 0, startedAt: g.timerStartedAt },
     // The reset time goes out once it passes; the time itself is already in bars
     reset: g.reset !== undefined,
+    // The run-out time turns from amber to grey (or back) without any bar changing
+    paceSoon: g.paceSoon === true,
   }))
   const paceKey = (window: { percent: number; resetsAt?: string } | undefined, lengthMs: number, weekly: boolean) => {
     const at = paceWarningAt(window, lengthMs, now)

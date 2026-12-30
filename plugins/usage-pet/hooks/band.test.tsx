@@ -20,6 +20,7 @@ import {
   textWidth,
   paceWarningAt,
   headDrop,
+  rampColors,
 } from './band'
 import { T } from './i18n'
 import { gearOf, NEW_PET, onTurn } from './pet'
@@ -408,8 +409,8 @@ test('细条：弧内数字在 warn/danger 档随档位变色，ok/calm 不变',
   expect(mk(8)).toContain('class="mval marc">8</text>')
   expect(mk(8, 30)).toContain('class="mval marc warn">30</text>')
   const css = mk(8)
-  expect(css).toContain('.mval.marc.warn{fill:#FFCB7A}.mval.marc.danger{fill:#FF9A82}')
-  expect(css).toContain('.mval.marc.warn{fill:#B26E12}.mval.marc.danger{fill:#C4363B}')
+  expect(css).toContain('.mval.marc.warn{fill:#FFCB7A}')
+  expect(css).toContain('.mval.marc.warn{fill:#B26E12}')
   expect(css).not.toMatch(/\.mval\.marc\.(warn|danger)\{[^}]*animation/)
 })
 
@@ -489,7 +490,7 @@ test('自动压缩：圆环标记阈值，悬停详情显示距压缩或即将�
   expect(Number(y1)).toBeLessThan(Number(rcy) - 18 - 2.35) // 径向线两端伸出描边外缘与内缘
   expect(Number(y2)).toBeGreaterThan(Number(rcy) - 18 + 2.35)
   expect(mini).toContain(`class="mtrack" mask="url(#${id})"`)
-  expect(mini).toMatch(new RegExp(`class="mfill [a-z]+" mask="url\\(#${id}\\)"`))
+  expect(mini).toMatch(new RegExp(`class="mfill [a-z]+"(?: style="[^"]*")? mask="url\\(#${id}\\)"`))
   const quarter = bandSvg(bars(150000), false, 1100).match(/<line [^>]*transform="rotate\((-?[\d.]+) /)!
   expect(Number(quarter[1])).toBe(52.5)
   expect(bandSvg(bars(), false, 1100)).not.toContain('<mask')
@@ -592,7 +593,7 @@ test('样式分块：普通细条不带倒计时或万圣节样式，按需渲�
   expect(plain).not.toContain('.tm{font-weight:600;')
   expect(plain).not.toContain('@keyframes beg{')
   expect(timer).toContain('.tm{font-weight:600;')
-  expect(timer).toContain('@media (prefers-color-scheme:light){.tm,.tm.cold{fill:#C2603F}')
+  expect(timer).toContain('@media (prefers-color-scheme:light){.tm{fill:#77746C}.tm.cold{fill:#C2603F}')
   expect(halloween).toContain('@keyframes beg{')
   expect(halloween).toContain('@media (prefers-color-scheme:light){.hw-q{fill:#C2603F}')
 })
@@ -1845,6 +1846,97 @@ test('strip: the note slot is as wide as the wider of its two lines, measured as
   expect(Math.abs(widthOf(resetBars({ session: 50 })) - plain - slot)).toBeLessThan(0.11)
 })
 
+// ───────── colour means closeness to the gauge's own ceiling ─────────
+
+// One gauge of the strip: from its title to the next one
+const gaugeOf = (svg: string, title: string) => svg.slice(svg.indexOf(`<title>${title} `)).split('<title>')[1]!
+// The Context gauge at `percent`; compactAt is in tokens of a 200,000 window (160000 = the mark at 80%), 0 leaves it unset
+const contextAt = (percent: number, compactAt = 160000) => {
+  const bars = {
+    from: null,
+    to: { contextPercent: percent, contextTokens: percent * 2000, contextWindow: 200000, ...(compactAt ? { compactAt } : {}), session: { percent: 10 } },
+  } as unknown as Bars
+  const svg = gaugeOf(bandSvgParts(bars, false, 1180, 'en').gauges, 'Context')
+  return {
+    fill: svg.match(/class="mfill ([^"]*)"/)?.[1],
+    colour: svg.match(/class="mfill [^"]*" style="--cd:([^;]+);/)?.[1],
+    dash: Number(svg.match(/stroke-dasharray="([\d.]+) 100"/)?.[1]),
+    number: svg.match(/text-anchor="middle" class="mval marc([^"]*)"/)?.[1],
+  }
+}
+
+test('strip: Context is coloured by how close it is to the compaction mark, never past orange', () => {
+  // far from the mark: green, number plain
+  expect(contextAt(20)).toMatchObject({ fill: 'ramp', colour: 'hsl(152 36% 48%)', number: '' })
+  // 62.4% of an 80% mark is level 78, 64% is level 80: the number takes the colour from there
+  expect(contextAt(62.4)).toMatchObject({ colour: 'hsl(36 80% 58%)', number: '' })
+  expect(contextAt(64)).toMatchObject({ number: ' ramp' })
+  // near, at and past the mark: orange at most, no pulse
+  for (const percent of [72, 79, 80, 96, 100]) {
+    expect(contextAt(percent)).toMatchObject({ fill: 'ramp', colour: 'hsl(18 72% 58%)', number: percent === 100 ? ' w3 ramp' : ' ramp' })
+  }
+})
+
+test('strip: without a compaction mark Context turns red and pulses like the limits', () => {
+  expect(contextAt(96, 0)).toMatchObject({ fill: 'ramp danger', number: ' ramp' })
+  expect(contextAt(96, 0).colour).toBe(rampColors(96).dark)
+  expect(contextAt(72, 0)).toMatchObject({ fill: 'ramp', colour: rampColors(72).dark, number: '' })
+})
+
+test('strip: the Context fill stops before the compaction notch until the mark is reached', () => {
+  const arc = (18 * 210 * Math.PI) / 180
+  // where the round cap ends, and where the 2px notch starts, in px along the arc
+  const capEnd = (dash: number) => (dash / 100) * arc + 4.7 / 2
+  for (const percent of [76, 78, 79, 79.9]) expect(capEnd(contextAt(percent).dash)).toBeLessThanOrEqual(0.8 * arc - 1 + 0.05)
+  // well below the mark, and from the mark on, the dash is the percent itself
+  for (const percent of [1, 20, 74, 80, 90]) expect(contextAt(percent).dash).toBe(percent)
+  // a mark lower than the cap itself still leaves a visible dot
+  expect(contextAt(0.5, 2000).dash).toBeGreaterThan(0)
+})
+
+test('strip: the run-out time is amber only within 1 h for 5-hour and 24 h for the weekly windows', () => {
+  const HOUR = 3600000
+  // at 75% the run-out is a third of the elapsed time away: 1 h after 3 h of 5, 24 h after 3 days of 7
+  const at = (now: number) => {
+    const bars = paceBars(10)
+    bars.to!.session = { percent: 75, resetsAt: new Date(PACE_NOW + 2 * HOUR).toISOString() }
+    bars.to!.weekly = { percent: 75, resetsAt: new Date(PACE_NOW + 4 * 24 * HOUR).toISOString() }
+    bars.to!.fable = bars.to!.weekly
+    return stripAt(bars, 1600, now)
+  }
+  const classes = (now: number) => ['5-hour', 'Weekly', 'Fable weekly'].map(title => gaugeOf(at(now).gauges, title).match(/class="(\w+)"[^>]*>~/)?.[1])
+  // exactly 1 h and 24 h away
+  expect(classes(PACE_NOW)).toEqual(['warn', 'warn', 'warn'])
+  // three minutes later each is a minute further away than that
+  expect(classes(PACE_NOW + 3 * 60000)).toEqual(['rst', 'rst', 'rst'])
+  // same bars, only the closeness differs
+  const one = (now: number) => {
+    const bars = paceBars(10)
+    bars.to!.session = { percent: 75, resetsAt: new Date(PACE_NOW + 2 * HOUR).toISOString() }
+    return stripAt(bars, 1100, now).gaugesKey
+  }
+  expect(one(PACE_NOW + 3 * 60000)).not.toBe(one(PACE_NOW))
+  expect(one(PACE_NOW - 60000)).toBe(one(PACE_NOW))
+})
+
+test('strip: each label ends 8px before its own arc or value, light greys unchanged', () => {
+  const bars = paceBars(10)
+  const labelEnds = (svg: string) => [...svg.matchAll(/<text x="([\d.]+)" y="19\.7" class="mlab">/g)].map(m => Number(m[1]))
+  const wide = stripAt(bars, 1100).gauges
+  const arcs = [...wide.matchAll(/<path d="M([\d.]+) [\d.]+A18 18 0 1 1 ([\d.]+) [\d.]+" pathLength="100" class="mtrack"/g)]
+  expect(labelEnds(wide)).toHaveLength(arcs.length)
+  labelEnds(wide).forEach((end, i) => {
+    const left = (Number(arcs[i]![1]) + Number(arcs[i]![2])) / 2 - 18 - 4.7 / 2
+    expect(Math.abs(left - end - 8)).toBeLessThan(0.11)
+  })
+  // the label + percent tier
+  const narrow = [360, 340, 320, 300, 280].map(width => stripAt(bars, width).gauges).find(svg => !svg.includes('class="mtrack"') && svg.includes('class="mlab"'))!
+  const values = [...narrow.matchAll(/<text x="([\d.]+)" y="19\.7" class="mval">/g)].map(m => Number(m[1]))
+  labelEnds(narrow).forEach((end, i) => expect(Math.abs(values[i]! - end - 8)).toBeLessThan(0.11))
+  expect(wide).toContain('.mlab{font-size:13px;fill:#A8A59C;text-anchor:end}')
+  expect(wide).toContain('.mlab{fill:#77746C}')
+})
+
 // Cells of spritePath output, in its own sprite pixels
 const spriteCells = (svg: string) =>
   [...svg.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)].flatMap(m => Array.from({ length: +m[3]! }, (_, i) => ({ x: +m[1]! + i, y: +m[2]! })))
@@ -2230,25 +2322,27 @@ test('变窄时先收起次要读数、保住标签和弧：不会退成一排�
   expect(narrow.hidden.length).toBe(4)
 })
 
-test('缓存命中：>= 50% 用灰色 calm 渐变且不脉动，< 50% 仍是 warn，消耗类仍是 ok', () => {
+test('缓存命中：>= 50% 用灰色 calm 渐变且不脉动，< 50% 仍是 warn，消耗类走连续色', () => {
   const at = (rate: number) => {
     const bars: Bars = { from: null, to: { contextPercent: 20, contextTokens: 40000, contextWindow: 200000, session: { percent: 30 }, weekly: { percent: 19 }, cache: { rate, read: 1000, write: 100, fresh: 10 } } }
     return bandSvgParts(bars, false, 1180, 'en')
   }
   const fills = (src: string) => [...src.matchAll(/stroke="url\(#grad-(\w+)\)"[^>]*class="mfill (\w+)"/g)].map(m => [m[1], m[2]])
-  // the two limit gauges are ramp-coloured (no gradient), so only Context and Cache hit match
-  expect(fills(at(96).gauges)).toEqual([['ok', 'ok'], ['calm', 'calm']])
-  expect(fills(at(30).gauges)).toEqual([['ok', 'ok'], ['warn', 'warn']])
+  // Context and the limit gauges are ramp-coloured (no gradient), so only Cache hit matches
+  expect(fills(at(96).gauges)).toEqual([['calm', 'calm']])
+  expect(fills(at(30).gauges)).toEqual([['warn', 'warn']])
   expect(at(96).gauges).not.toContain('class="mfill calm danger"')
 })
 
-test('限额仪表盘：颜色随百分比连续变化；上下文仍用渐变档；数字 >= 80 才染色', () => {
+test('限额仪表盘：颜色随百分比连续变化；上下文同样连续变色；数字 >= 80 才染色', () => {
   const at = (pct: number) => {
     const p = { percent: pct }
     const bars: Bars = { from: null, to: { contextPercent: 30, contextTokens: 60000, contextWindow: 200000, session: p, weekly: p, fable: p } }
     return bandSvgParts(bars, false, 1180, 'en').gauges
   }
-  const ramp = (pct: number) => at(pct).match(/class="mfill ramp[^"]*" style="--cd:([^;]+);--cl:([^"]+)"/)?.slice(1)
+  // the 5-hour gauge onwards: Context, drawn before it, is ramp-coloured too
+  const limits = (pct: number) => at(pct).slice(at(pct).indexOf('<title>5-hour'))
+  const ramp = (pct: number) => limits(pct).match(/class="mfill ramp[^"]*" style="--cd:([^;]+);--cl:([^"]+)"/)?.slice(1)
   const green = ['hsl(152 36% 48%)', 'hsl(152 36% 38%)']
   expect(ramp(20)).toEqual(green)
   expect(ramp(40)).toEqual(green)
@@ -2263,13 +2357,15 @@ test('限额仪表盘：颜色随百分比连续变化；上下文仍用渐变�
   expect(at(20)).not.toContain('url(#grad-fresh)')
   expect(at(95)).toContain('class="mfill ramp danger"')
   expect(at(94)).not.toContain('class="mfill ramp danger"')
-  expect(at(94)).toContain('class="mfill ramp"')
+  expect(limits(94)).toContain('class="mfill ramp"')
   expect(at(79)).toContain('class="mval marc">79</text>')
   expect(at(80)).toMatch(/class="mval marc ramp" style="--cd:hsl\([^"]+\);--cl:hsl\([^"]+\)">80<\/text>/)
   expect(at(97)).toMatch(/class="mval marc ramp" style="--cd:hsl\(357 75% 60%\)[^"]*">97<\/text>/)
   expect(at(97)).not.toMatch(/mval marc[^"]*(warn|danger)/)
-  expect(at(30)).toContain('stroke="url(#grad-ok)"')
-  expect(at(30)).toContain('class="mfill ok"')
+  // Context at 30% without a compaction mark is the same green, with no gradient left over
+  expect(at(30).match(/class="mfill ramp" style="--cd:hsl\(152 36% 48%\)/g)).toHaveLength(4)
+  expect(at(30)).not.toContain('grad-ok')
+  expect(at(30)).not.toContain('grad-danger')
   expect(at(30)).not.toContain('grad-fresh')
   expect(at(30)).toContain('.mfill.ramp{stroke:var(--cd)}.mval.marc.ramp{fill:var(--cd)}')
   expect(at(30)).toContain('.mfill.ramp{stroke:var(--cl)}.mval.marc.ramp{fill:var(--cl)}}')
